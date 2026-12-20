@@ -103,4 +103,36 @@ struct LocalRostaExternalSyncTests {
     #expect(local.sessions.filter { $0.name == "agent-worker-1" }.count == 1)
     #expect(local.sessions.filter { $0.name == existing.name }.count == 1)
   }
+
+  /// An agent CLI that updates itself in place can leave `proc_pidpath` failing with ENOENT for its processes
+  /// started before the update, and discovery then reads the path the process was started from. macOS kills an
+  /// ad-hoc signed process within a fraction of a second once its file is removed, so a test cannot keep one alive
+  /// that way; this forces the `proc_pidpath` failure on a live child instead.
+  @Test func agentExecutableFallsBackToTheStartedPathWhenProcPidpathFails() throws {
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let agent = root.appending(path: "codex")
+    let compiler = Process()
+    compiler.executableURL = URL(filePath: "/usr/bin/cc")
+    compiler.arguments = ["-x", "c", "-o", agent.path, "-"]
+    let source = Pipe()
+    compiler.standardInput = source
+    try compiler.run()
+    try source.fileHandleForWriting.write(contentsOf: Data("#include <unistd.h>\nint main(void) { sleep(20); }\n".utf8))
+    try source.fileHandleForWriting.close()
+    compiler.waitUntilExit()
+    try #require(compiler.terminationStatus == 0)
+    let child = Process()
+    child.executableURL = agent
+    try child.run()
+    defer {
+      child.terminate()
+      child.waitUntilExit()
+    }
+    let pid = child.processIdentifier
+    try #require(LocalRostaExternalDiscovery.executablePath(pid) == agent.path)
+
+    let started = LocalRostaExternalDiscovery.executablePath(pid) { _ in nil }
+    #expect(started.map { URL(filePath: $0).lastPathComponent } == "codex")
+  }
 }
