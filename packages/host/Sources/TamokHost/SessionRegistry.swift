@@ -77,6 +77,8 @@ public actor SessionRegistry {
   var hookActivities: [String: String] = [:]
   /// Streaming reply text from `MessageDisplay` hooks (TAM-44), by agent session id.
   var streamingReplies = StreamingReplyStore()
+  /// Subagents at work per agent session id, from hooks (SessionRegistry+ActiveSubagents.swift).
+  var activeSubagents = ActiveSubagents()
   /// Which agent session id each wire session's hooks came from, as matched in the last `recompute`.
   var hookKeys: [String: String] = [:]
   /// PR badges for inbox rows (TAM-32); nil = none.
@@ -341,6 +343,7 @@ public actor SessionRegistry {
     }
     checkScreenEvidence(&next, keys: matchedKeys)
     decorateRows(&next, hookLines: hookLines)
+    decorateActiveSubagents(&next, keys: matchedKeys, at: current)
     decorateModels(&next)
     decorateSheetInput(&next)
     decorateBroadcasts(&next, hookRevisions: hookRevisions)
