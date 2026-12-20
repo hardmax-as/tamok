@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Interrupting an agent during heavy redraw no longer leaves a rosta tab on "Terminal disconnected" while the session runs on. The keeper holds a keystroke the program has no room for instead of dropping the tab's connection, and when the keeper drops a viewer that fell behind, Workspace reattaches the same tab within about a second and repaints its screen. It shows the disconnected state only when the session is gone or keeps dropping the viewer, and says so when another viewer, such as `rosta attach` in a terminal, has taken control.
+
 ## 0.3.4
 
 - Added **opt-in built-in Voice Dictation, Auto-Send, per-tab Hands-Free mode, and Read Aloud** under **Settings → Voice** (off by default with unassigned shortcut so macOS Dictation, Wispr Flow, Superwhisper, and Claude Code `/voice` stay untouched), featuring built-in Mac microphone pinning to keep AirPods in stereo A2DP, output-only `AVAudioRoutingArbiter` Read Aloud, sanitized bracketed paste, a cancelable countdown where any key cancels, and a hard safety firewall that never approves permission prompts or auto-submits into plain shells.

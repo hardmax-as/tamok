@@ -46,7 +46,10 @@ nonisolated extension LocalRostaTransport {
   private static func queueWriteLocked(_ state: inout IOState, bytes: [UInt8]) -> WriteAction {
     guard state.phase != .closed, state.fd >= 0 else { return .ignore }
     let pending = state.pendingWrites.count - state.writeOffset
-    guard pending + bytes.count <= Self.maxPendingWriteBytes else { return .fail(refused: false) }
+    guard pending + bytes.count <= Self.maxPendingWriteBytes else {
+      state.inputOverflowed = true
+      return .fail(refused: false)
+    }
     if pending == 0 {
       let written = Self.writeNonblocking(fd: state.fd, bytes: bytes, offset: 0)
       if written < 0 {
@@ -100,15 +103,33 @@ nonisolated extension LocalRostaTransport {
       connectOnQueue(cols: retrySize.0, rows: retrySize.1)
       return
     }
+    if !refused, !busy {
+      // A write can fail before the read side sees the keeper's last bytes, such as the release trailer.
+      drainOnQueue()
+    }
+    let (released, overflowed) = io.withLock { state in (state.tail == Self.releasedTrailer, state.inputOverflowed) }
     guard closeOnQueue() else { return }
     let onRefused = onRefused
     let onDisconnect = onDisconnect
+    let reason: Disconnect = busy ? .busy : released ? .released : overflowed ? .inputOverflow : .dropped
     DispatchQueue.main.async {
       if refused {
         onRefused()
       } else {
-        onDisconnect(busy)
+        onDisconnect(reason)
       }
+    }
+  }
+
+  /// Reads what the attached socket still holds, at most 64 KiB, without waiting.
+  private func drainOnQueue() {
+    let descriptor = io.withLock { state in state.phase == .attached ? state.fd : Int32(-1) }
+    guard descriptor >= 0 else { return }
+    var buffer = [UInt8](repeating: 0, count: 16384)
+    for _ in 0 ..< 4 {
+      let count = Darwin.read(descriptor, &buffer, buffer.count)
+      guard count > 0 else { return }
+      consumeReadBytesOnQueue(Array(buffer[0 ..< count]))
     }
   }
 
@@ -293,7 +314,9 @@ extension LocalTerminal {
   func startRostaDirect(
     socketPath: String,
     expectedIdentity: SocketIdentity,
-    onRefused: @escaping @MainActor () -> Void
+    after delay: Duration = .zero,
+    onRefused: @escaping @MainActor () -> Void,
+    onEnded: @escaping @MainActor (LocalRostaTransport.Disconnect) -> Void
   ) {
     stopTransports()
     let transport = LocalRostaTransport(
@@ -307,25 +330,30 @@ extension LocalTerminal {
         rostaTransport = nil
         onRefused()
       },
-      onDisconnect: { [weak self] _ in
+      onDisconnect: { [weak self] reason in
         guard let self, !isClosed else { return }
         rostaTransport = nil
-        didExit?()
+        onEnded(reason)
       }
     )
     rostaTransport = transport
     let size = getWindowSize()
-    transport.start(columns: Int(size.ws_col), rows: Int(size.ws_row))
+    transport.start(columns: Int(size.ws_col), rows: Int(size.ws_row), after: delay)
   }
 }
 
 extension LocalWorkspace {
-  func startRostaProcess(on view: LocalTerminal, shell: LocalShell, rosta: RostaInstallation) {
+  func startRostaProcess(
+    on view: LocalTerminal, shell: LocalShell, rosta: RostaInstallation, after delay: Duration = .zero
+  ) {
     if let identity = shell.socket, environment["TAMOK_ROSTA_FORCE_SUBPROCESS"] != "1" {
-      let socketPath = rosta.socketPath(for: shell.name)
-      view.startRostaDirect(socketPath: socketPath, expectedIdentity: identity) { [weak self, weak view] in
+      let path = rosta.socketPath(for: shell.name)
+      view.startRostaDirect(socketPath: path, expectedIdentity: identity, after: delay) { [weak self, weak view] in
         guard let self, let view, attachments[shell.id] === view else { return }
         startRostaSubprocess(on: view, shell: shell, rosta: rosta)
+      } onEnded: { [weak self, weak view] reason in
+        guard let self, let view, attachments[shell.id] === view else { return }
+        rostaViewerEnded(shell, on: view, reason: reason)
       }
       return
     }

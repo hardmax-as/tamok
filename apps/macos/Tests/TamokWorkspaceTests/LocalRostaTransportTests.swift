@@ -129,6 +129,67 @@ struct LocalRostaTransportTests {
     #expect(String(bytes: received, encoding: .utf8)?.contains("HELLO") == true)
   }
 
+  @concurrent private static func acceptGrantAndReadInput(listenFD: Int32) async -> ([UInt8]?, [UInt8]?) {
+    let client = Darwin.accept(listenFD, nil, nil)
+    guard client >= 0 else { return (nil, nil) }
+    defer { Darwin.close(client) }
+    let claim = readExact(client, count: 8)
+    var grant: [UInt8] = [1, 0x47, 0, 0]
+    _ = Darwin.write(client, &grant, grant.count)
+    return (claim, readExact(client, count: 4))
+  }
+
+  /// A reattach waits before it connects. Input typed meanwhile must reach the keeper after the grant, not be lost.
+  @Test func inputSentBeforeADelayedConnectArrivesAfterTheGrant() async throws {
+    let server = try MockSocketServer()
+    defer { server.close() }
+    let identity = try #require(SocketIdentity(server.path))
+    let transport = LocalRostaTransport(
+      socketPath: server.path, expectedIdentity: identity, onOutput: { _ in }, onRefused: {}, onDisconnect: { _ in }
+    )
+    transport.start(columns: 80, rows: 24, after: .milliseconds(300))
+    transport.send(Array("x".utf8))
+    let (claim, input) = await Self.acceptGrantAndReadInput(listenFD: server.listenFD)
+    transport.close()
+
+    #expect(claim == [1, 0x4E, 0, 0, 0, 80, 0, 24])
+    #expect(input == [1, 0x49, UInt8(ascii: "x"), 0])
+  }
+
+  @concurrent private static func acceptGrantAndHold(listenFD: Int32) async -> Int32 {
+    let client = Darwin.accept(listenFD, nil, nil)
+    guard client >= 0 else { return -1 }
+    _ = readExact(client, count: 8)
+    var grant: [UInt8] = [1, 0x47, 0, 0]
+    _ = Darwin.write(client, &grant, grant.count)
+    return client
+  }
+
+  /// A keeper that holds a keystroke reads nothing more from the controller. Input queued past the transport's
+  /// bound is lost, and the transport says so instead of reporting a plain drop that Workspace would reattach.
+  @Test func inputQueuedPastTheBoundEndsWithItsOwnReason() async throws {
+    let server = try MockSocketServer()
+    defer { server.close() }
+    let identity = try #require(SocketIdentity(server.path))
+    var ended: LocalRostaTransport.Disconnect?
+    let transport = LocalRostaTransport(
+      socketPath: server.path, expectedIdentity: identity, onOutput: { _ in }, onRefused: {},
+      onDisconnect: { ended = $0 }
+    )
+    transport.start(columns: 80, rows: 24)
+    let client = await Self.acceptGrantAndHold(listenFD: server.listenFD)
+    defer { Darwin.close(client) }
+    try await Task.sleep(for: .milliseconds(100))
+    for _ in 0 ..< 10 {
+      transport.send([UInt8](repeating: UInt8(ascii: "x"), count: 8000))
+    }
+    for _ in 0 ..< 250 where ended == nil {
+      try? await Task.sleep(for: .milliseconds(20))
+    }
+    transport.close()
+    #expect(ended == .inputOverflow)
+  }
+
   @Test func wideAttachEOFBeforeGrantFallsBackToLegacyAttach() async throws {
     let server = try MockSocketServer()
     defer { server.close() }
@@ -196,7 +257,7 @@ struct LocalRostaTransportTests {
     async let accepted = Self.acceptAndReply(listenFD: server.listenFD, requestBytes: 8, reply: [1, 0x42, 0, 0])
 
     var refused = false
-    var busySeen: Bool?
+    var busySeen: LocalRostaTransport.Disconnect?
     let transport = LocalRostaTransport(
       socketPath: server.path,
       expectedIdentity: identity,
@@ -212,6 +273,6 @@ struct LocalRostaTransportTests {
     transport.close()
 
     #expect(!refused)
-    #expect(busySeen == true)
+    #expect(busySeen == .busy)
   }
 }

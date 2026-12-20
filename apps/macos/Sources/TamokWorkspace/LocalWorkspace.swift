@@ -80,6 +80,8 @@ final class LocalWorkspace {
   private var ended: Set<UUID> = []
   /// Shells whose viewer exited or could not start. They reattach only through Resume Terminal.
   @ObservationIgnored var waitingForResume: Set<UUID> = []
+  /// Rosta viewers being reattached after their keeper dropped them (`LocalRosta+Reattach.swift`).
+  @ObservationIgnored var rostaReattach: [UUID: LocalRostaReattach] = [:]
   /// The splits' shells from the last `display`, attached once a backend is found.
   @ObservationIgnored var displayed: (visible: [UUID], focused: UUID?) = ([], nil)
   /// Shells currently mounted in detached windows, where key-window state gates keyboard input.
@@ -334,13 +336,21 @@ extension LocalWorkspace {
     observeTitle(shell)
     view.didExit = { [weak self, weak view] in
       guard let self, let view, attachments[shell.id] === view else { return }
-      if activeID == shell.id {
-        message = "Terminal disconnected. Choose Resume Terminal to reconnect if the child is still running."
-      }
-      waitingForResume.insert(shell.id)
-      closeAttachment(shell.id)
+      viewerEnded(shell)
     }
     return view
+  }
+
+  /// The viewer ended for good. Its tab offers Resume Terminal.
+  func viewerEnded(
+    _ shell: LocalShell,
+    message text: String = "Terminal disconnected. Choose Resume Terminal to reconnect if the child is still running."
+  ) {
+    if activeID == shell.id {
+      message = text
+    }
+    waitingForResume.insert(shell.id)
+    closeAttachment(shell.id)
   }
 
   /// Makes the focused split's terminal the input target. The others keep drawing but never accept input.
@@ -359,6 +369,7 @@ extension LocalWorkspace {
 
   func closeAttachment(_ id: UUID) {
     attachmentChecks.removeValue(forKey: id)?.cancel()
+    rostaReattach[id] = nil
     conversationTitles[id] = nil
     let view = attachments.removeValue(forKey: id)
     view?.didExit = nil
