@@ -87,12 +87,26 @@ public extension WireLimits {
   /// At most this many subagents per session on the wire: every running one first, then the most recent.
   static let maxSubagents = 12
   static let maxSubagentIDCharacters = 64
+  /// `SessionSummary.activeSubagentCount` never goes above this.
+  static let maxActiveSubagents = 99
 }
 
 public extension SessionSummary {
   /// Subagents that are running now, for the inbox row's "N running" badge.
   var runningSubagentCount: Int {
     subagents?.count { $0.status == .running } ?? 0
+  }
+
+  /// True while the host reports subagents at work in this session, whatever the main agent's state. Unlike
+  /// `runningSubagentCount`, read from transcripts (a killed run can look running for an hour), the count comes
+  /// from the agent's hooks and drops a subagent that has been silent for 30 minutes.
+  var hasActiveSubagents: Bool {
+    (activeSubagentCount ?? 0) > 0
+  }
+
+  /// Sets `activeSubagentCount`, capped at `WireLimits.maxActiveSubagents`; nil when there are none.
+  mutating func setActiveSubagents(_ count: Int) {
+    activeSubagentCount = count > 0 ? min(count, WireLimits.maxActiveSubagents) : nil
   }
 
   /// Returns a copy with `subagents` ordered, capped to `WireLimits.maxSubagents` and their texts capped;
