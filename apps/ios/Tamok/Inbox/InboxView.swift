@@ -271,7 +271,7 @@ extension InboxView {
       expandAll: { setGroupsCollapsed(false, merged: merged) },
       manageGroups: effectiveMode == .folder && HostedFolderSection
         .supportsGroups(in: hosts) ? { managesGroups = true } : nil,
-      activeOnly: $activeOnly,
+      activeOnly: groupEditor == nil ? $activeOnly : nil,
       activeCount: InboxActivity.count(in: merged.sessions)
     )
     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("inbox-content")).maxY } action: {
@@ -287,13 +287,14 @@ extension InboxView {
         HostedFolderEditingBanner { groupEditor = nil }
       }
       ForEach(sections) { section in hostedSection(section, now: now) }
-    } else if reordered.groups.isEmpty, activeOnly {
+    } else if reordered.groups.isEmpty, filtersToActive {
       InboxActiveEmptyState(searching: !query.isEmpty) { activeOnly = false }
     } else if reordered.groups.isEmpty {
       ContentUnavailableView("No matching sessions", systemImage: "magnifyingglass")
         .accessibilityIdentifier("inbox-search-empty")
     } else {
-      groups(reordered.groups, merged: merged, now: now, moves: moveControls(reordered))
+      // Moving rows or folders while some are hidden would save an order without them; the filter turns moves off.
+      groups(reordered.groups, merged: merged, now: now, moves: filtersToActive ? nil : moveControls(reordered))
         .opacity(anyLive ? 1 : 0.5)
     }
   }

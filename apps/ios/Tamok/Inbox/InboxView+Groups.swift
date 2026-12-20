@@ -25,7 +25,8 @@ extension InboxView {
       content: {
         groups(
           section.folders, merged: section.inbox, now: now,
-          moves: section.localOrder.map(moveControls), actions: actions, prefix: section.id
+          moves: filtersToActive ? nil : section.localOrder.map(moveControls), actions: actions,
+          prefix: section.id
         )
       }
     )
@@ -65,13 +66,19 @@ extension InboxView {
       }
     }
     .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: mode)
-    .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: activeOnly)
+    .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: filtersToActive)
+  }
+
+  /// The stored Active filter, paused while host groups are edited: editing needs the empty groups and idle
+  /// folders as drop targets.
+  var filtersToActive: Bool {
+    activeOnly && groupEditor == nil
   }
 
   var preferences: InboxPreferences {
     InboxPreferences(
       mode: effectiveMode, sort: sort, pinned: StoredSet.decode(pinned), favourites: StoredSet.decode(favourites),
-      activeOnly: activeOnly
+      activeOnly: filtersToActive
     )
   }
 
