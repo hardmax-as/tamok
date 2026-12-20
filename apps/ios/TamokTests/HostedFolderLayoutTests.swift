@@ -51,7 +51,7 @@ struct HostedFolderLayoutTests {
     host.store.apply(.groups(InboxGroups(groups: [projects, quiet], folders: ["/p": projects.id, "/q": quiet.id])))
     func names(activeOnly: Bool) -> [String?] {
       HostedFolderSection.make(
-        hosts: [host], preferences: InboxPreferences(mode: .folder, activeOnly: activeOnly), now: now, query: ""
+        hosts: [host], preferences: InboxPreferences(mode: .folder), now: now, query: "", activeOnly: activeOnly
       ).map(\.definition?.name)
     }
     #expect(names(activeOnly: false) == ["Projects", "Quiet", nil])

@@ -9,16 +9,20 @@ import TamokProtocol
 /// (`Workspace.subagentsKeepWorking`): a session whose main agent merely stopped stays active while its subagents
 /// work. A failure stays a failure.
 public nonisolated enum InboxActivity {
-  public static func isActive(_ session: SessionSummary) -> Bool {
-    switch session.state {
+  /// Working or waiting for the user.
+  public static func isActive(_ state: SessionState) -> Bool {
+    switch state {
     case .working, .needsYou: true
-    case .idle, .done, .unknown: session.hasActiveSubagents
-    case .failed: false
+    case .idle, .done, .failed, .unknown: false
     }
+  }
+
+  public static func isActive(_ session: SessionSummary) -> Bool {
+    isActive(session.state) || (session.state != .failed && session.hasActiveSubagents)
   }
 
   /// Every active session in `sessions`, parked and snoozed ones included.
   public static func count(in sessions: [SessionSummary]) -> Int {
-    sessions.count(where: isActive)
+    sessions.count { isActive($0) }
   }
 }

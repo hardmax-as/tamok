@@ -25,8 +25,7 @@ extension InboxView {
       content: {
         groups(
           section.folders, merged: section.inbox, now: now,
-          moves: filtersToActive ? nil : section.localOrder.map(moveControls), actions: actions,
-          prefix: section.id
+          moves: section.localOrder.map(moveControls), actions: actions, prefix: section.id
         )
       }
     )
@@ -77,8 +76,7 @@ extension InboxView {
 
   var preferences: InboxPreferences {
     InboxPreferences(
-      mode: effectiveMode, sort: sort, pinned: StoredSet.decode(pinned), favourites: StoredSet.decode(favourites),
-      activeOnly: filtersToActive
+      mode: effectiveMode, sort: sort, pinned: StoredSet.decode(pinned), favourites: StoredSet.decode(favourites)
     )
   }
 

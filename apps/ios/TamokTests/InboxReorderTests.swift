@@ -8,13 +8,14 @@ struct InboxReorderFixture {
   let now = Date(timeIntervalSince1970: 1000)
   let inbox: MergedInbox
 
-  init(hosts: [String] = ["one"]) {
+  init(hosts: [String] = ["one"], working: Set<String> = []) {
     let sources = hosts.map { host in
       let rows = ["Alpha", "Bravo", "Charlie", "Delta", "Echo"].enumerated().map { index, name in
         SessionSummary(
           id: name, title: name, agent: "codex", source: "fixture",
           cwd: "/\(host)/\(index < 2 ? "Notes" : (index == 2 ? "API" : "Web"))",
-          state: .idle, statusSource: .hook, updatedAt: Date(timeIntervalSince1970: Double(index))
+          state: working.contains(name) ? .working : .idle, statusSource: .hook,
+          updatedAt: Date(timeIntervalSince1970: Double(index))
         )
       }
       return HostInboxSource(host: InboxHost(id: host, name: host), sessions: rows, catalog: nil)
@@ -24,14 +25,14 @@ struct InboxReorderFixture {
 
   func layout(
     order: InboxManualOrder = .init(), sort: InboxSort = .nameAZ,
-    pinTitles: Set<String> = ["Alpha", "Bravo"], query: String = ""
+    pinTitles: Set<String> = ["Alpha", "Bravo"], query: String = "", activeOnly: Bool = false
   ) -> InboxReorderLayout {
     let pins = Set(inbox.sessions.filter { pinTitles.contains($0.title) }.map(\.id))
     let groups = InboxLayout.make(
       sessions: inbox.sessions, catalog: inbox.catalog,
       preferences: .init(mode: .folder, sort: sort, pinned: pins), now: now, hosts: inbox.hosts
     )
-    return InboxReorderLayout(groups: groups, merged: inbox, order: order, query: query)
+    return InboxReorderLayout(groups: groups, merged: inbox, order: order, query: query, activeOnly: activeOnly)
   }
 
   func reordered() throws -> InboxManualOrder {
@@ -83,6 +84,18 @@ struct InboxReorderTests {
     filtered.move(last, to: first, in: &order)
     let restored = fixture.layout(order: order, pinTitles: titles)
     #expect(restored.groups.first?.sessions.map(\.title) == ["Alpha", "Bravo", "Charlie", "Echo", "Delta"])
+  }
+
+  @Test func movingUnderTheActiveFilterKeepsTheOrderOfHiddenPins() throws {
+    let fixture = InboxReorderFixture(working: ["Charlie", "Echo"])
+    let titles = Set(fixture.inbox.sessions.map(\.title))
+    let filtered = fixture.layout(pinTitles: titles, activeOnly: true)
+    let rows = try #require(filtered.groups.first).sessions.compactMap { filtered.pin($0.id) }
+    #expect(rows.map(\.id) == ["Charlie", "Echo"])
+    var order = InboxManualOrder()
+    try filtered.move(#require(rows.last), to: #require(rows.first), in: &order)
+    let restored = fixture.layout(order: order, pinTitles: titles)
+    #expect(restored.groups.first?.sessions.map(\.title) == ["Alpha", "Bravo", "Echo", "Charlie", "Delta"])
   }
 
   @Test func retiredPinLosesItsRankWhileOtherPinsAndFoldersKeepTheirs() throws {

@@ -47,17 +47,7 @@ struct InboxActiveFilterBar: View {
     .lineLimit(1)
     .padding(.horizontal, 12)
     .frame(minHeight: 32)
-    .background {
-      if isOn {
-        SelectedCapsule()
-      }
-    }
-    .controlGlass(interactive: true)
-    .overlay {
-      if !isOn {
-        Capsule().strokeBorder(Palette.controlBorder).allowsHitTesting(false)
-      }
-    }
+    .toggleCapsule(isOn: isOn)
     .frame(minHeight: 44)
     .contentShape(.rect)
   }
@@ -79,11 +69,7 @@ struct InboxActiveFilterBar: View {
   }
 
   static func accessibilityLabel(count: Int) -> String {
-    switch count {
-    case 0: "Active, no sessions"
-    case 1: "Active, 1 session"
-    default: "Active, \(count) sessions"
-    }
+    count == 0 ? "Active, no sessions" : "Active, \(InboxLayout.plural(count, "session"))"
   }
 
   static func accessibilityValue(isOn: Bool) -> String {
@@ -97,11 +83,10 @@ struct InboxActiveEmptyState: View {
   let clear: () -> Void
 
   var body: some View {
-    ContentUnavailableView {
-      Label(searching ? "No matching active sessions" : "No active sessions", systemImage: "moon.zzz")
-    } description: {
-      Text("No session is working or waiting for you right now.")
-    } actions: {
+    EmptyStateView(
+      title: searching ? "No matching active sessions" : "No active sessions", symbol: "moon.zzz",
+      message: "No session is working or waiting for you right now."
+    ) {
       Button("Show all sessions", action: clear)
         .buttonStyle(.chip)
         .accessibilityIdentifier("inbox-active-empty-clear")

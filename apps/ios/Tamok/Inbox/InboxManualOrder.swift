@@ -85,7 +85,10 @@ struct InboxReorderLayout {
   private var siblings: [InboxOrderItem.Scope: [InboxOrderItem]] = [:]
   private var visibleSiblings: [InboxOrderItem.Scope: [InboxOrderItem]] = [:]
 
-  init(groups: [InboxGroup], merged: MergedInbox, order: InboxManualOrder, query: String = "") {
+  /// `query` and `activeOnly` narrow the shown groups after the order is applied; moves still save every sibling.
+  init(
+    groups: [InboxGroup], merged: MergedInbox, order: InboxManualOrder, query: String = "", activeOnly: Bool = false
+  ) {
     self.groups = groups
     for (index, group) in groups.enumerated() {
       if group.kind == .repo, let repo = group.repo {
@@ -113,10 +116,10 @@ struct InboxReorderLayout {
     }
     order.apply(&self.groups) { folders[$0.id] }
     siblings = members(in: self.groups)
-    if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+    if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !activeOnly {
       visibleSiblings = siblings
     } else {
-      self.groups = merged.matchingGroups(self.groups, query: query)
+      self.groups = merged.matchingGroups(self.groups, query: query, activeOnly: activeOnly)
       visibleSiblings = members(in: self.groups)
     }
   }

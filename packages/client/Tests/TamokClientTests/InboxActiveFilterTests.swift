@@ -21,15 +21,26 @@ struct InboxActiveFilterTests {
     return session
   }
 
-  func layout(
-    _ mode: InboxMode, _ sessions: [SessionSummary], activeOnly: Bool = true, pinned: Set<String> = [],
-    favourites: Set<String> = []
+  /// The layout of `sessions` on one host, narrowed by the Active filter as the inbox narrows it.
+  func filtered(
+    _ mode: InboxMode, _ sessions: [SessionSummary], pinned: Set<String> = [], favourites: Set<String> = [],
+    query: String = ""
   ) -> [InboxGroup] {
-    InboxLayout.make(
-      sessions: sessions, catalog: InboxLayoutTests.catalog,
-      preferences: InboxPreferences(mode: mode, pinned: pinned, favourites: favourites, activeOnly: activeOnly),
+    let inbox = InboxMerge.merge([
+      HostInboxSource(host: InboxHost(id: "h", name: "Host"), sessions: sessions, catalog: InboxLayoutTests.catalog),
+    ])
+    let groups = InboxLayout.make(
+      sessions: inbox.sessions, catalog: inbox.catalog,
+      preferences: InboxPreferences(
+        mode: mode, pinned: Set(pinned.map { "h/\($0)" }), favourites: favourites
+      ),
       now: Self.now, calendar: InboxLayoutTests.calendar
     )
+    return inbox.matchingGroups(groups, query: query, activeOnly: true)
+  }
+
+  func ids(_ groups: [InboxGroup]) -> [String] {
+    groups.flatMap(\.sessions).map { String($0.id.dropFirst(2)) }
   }
 
   // MARK: - Which sessions count
@@ -69,45 +80,33 @@ struct InboxActiveFilterTests {
 
   // MARK: - Composition
 
-  @Test func offShowsEverySessionAsBefore() {
-    let sessions = InboxLayoutTests.sessions
-    for mode in InboxMode.allCases {
-      let off = layout(mode, sessions, activeOnly: false)
-      let before = InboxLayout.make(
-        sessions: sessions, catalog: InboxLayoutTests.catalog, preferences: InboxPreferences(mode: mode),
-        now: Self.now, calendar: InboxLayoutTests.calendar
-      )
-      #expect(off == before, "\(mode)")
-    }
-  }
-
   @Test func onKeepsOnlyActiveSessionsInEveryGrouping() {
     let sessions = InboxLayoutTests.sessions + [Self.session("helpers", .done, subagents: 3)]
     for mode in InboxMode.allCases {
-      let groups = layout(mode, sessions)
-      #expect(Set(groups.flatMap(\.sessions).map(\.id)) == ["ask", "work", "helpers"], "\(mode)")
+      let groups = filtered(mode, sessions)
+      #expect(Set(ids(groups)) == ["ask", "work", "helpers"], "\(mode)")
       #expect(!groups.contains { $0.sessions.isEmpty }, "no empty groups or idle entry points in \(mode)")
     }
   }
 
   @Test func onKeepsTheGroupingOrder() {
-    #expect(layout(.status, InboxLayoutTests.sessions).map(\.title) == ["Needs you", "Working"])
-    let folders = layout(.folder, InboxLayoutTests.sessions)
+    #expect(filtered(.status, InboxLayoutTests.sessions).map(\.title) == ["Needs you", "Working"])
+    let folders = filtered(.folder, InboxLayoutTests.sessions)
     #expect(folders.map(\.title) == ["api", "shop"])
     #expect(folders[1].sections.map(\.title) == ["feat/auth"], "worktree sections without active rows drop out")
   }
 
   @Test func onHidesIdleReposAndFavouritesWithoutActiveSessions() {
-    let groups = layout(.folder, InboxLayoutTests.sessions, favourites: ["/dev/alpha", InboxLayoutTests.shop])
+    let groups = filtered(.folder, InboxLayoutTests.sessions, favourites: ["/dev/alpha", InboxLayoutTests.shop])
     #expect(groups.map(\.title) == ["shop", "api"], "the favourite shop stays first; idle alpha drops out")
     #expect(!groups.contains { [.idleRepos, .otherFolders].contains($0.kind) })
   }
 
   @Test func pinnedSessionsStayPinnedOnlyWhileActive() {
-    let groups = layout(.status, InboxLayoutTests.sessions, pinned: ["work", "idle"])
+    let groups = filtered(.status, InboxLayoutTests.sessions, pinned: ["work", "idle"])
     #expect(groups.first?.kind == .pinned)
-    #expect(groups.first?.sessions.map(\.id) == ["work"])
-    #expect(!groups.flatMap(\.sessions).map(\.id).contains("idle"))
+    #expect(ids(Array(groups.prefix(1))) == ["work"])
+    #expect(!ids(groups).contains("idle"))
   }
 
   @Test func parkedActiveSessionsStayInTheCollapsedParkedGroup() {
@@ -118,36 +117,18 @@ struct InboxActiveFilterTests {
       Self.session("snoozedIdle", .done, parkedUntil: .some(Self.now.addingTimeInterval(3600))),
     ]
     for mode in InboxMode.allCases {
-      let groups = layout(mode, sessions)
+      let groups = filtered(mode, sessions)
       #expect(groups.last?.kind == .parked, "\(mode)")
       #expect(groups.last?.collapsedByDefault == true)
-      #expect(groups.last?.sessions.map(\.id) == ["parkedWorking"], "\(mode)")
-      #expect(groups.dropLast().flatMap(\.sessions).map(\.id) == ["live"], "\(mode)")
+      #expect(ids(Array(groups.suffix(1))) == ["parkedWorking"], "\(mode)")
+      #expect(ids(Array(groups.dropLast())) == ["live"], "\(mode)")
     }
-    let quiet = layout(.status, [Self.session("live", .working), Self.session("p", .idle, parkedUntil: .some(nil))])
+    let quiet = filtered(.status, [Self.session("live", .working), Self.session("p", .idle, parkedUntil: .some(nil))])
     #expect(!quiet.contains { $0.kind == .parked }, "no Parked group when nothing parked is active")
   }
 
   @Test func searchNarrowsTheActiveSessionsFurther() {
-    let host = InboxHost(id: "demo", name: "Demo")
-    let inbox = InboxMerge.merge([
-      HostInboxSource(host: host, sessions: InboxLayoutTests.sessions, catalog: InboxLayoutTests.catalog),
-    ])
-    let groups = InboxLayout.make(
-      sessions: inbox.sessions, catalog: inbox.catalog,
-      preferences: InboxPreferences(mode: .status, activeOnly: true), now: Self.now
-    )
-    func ids(_ query: String) -> [String] {
-      inbox.matchingGroups(groups, query: query).flatMap(\.sessions).map(\.id)
-    }
-    #expect(ids("") == ["demo/ask", "demo/work"])
-    #expect(ids("middleware") == ["demo/work"])
-    #expect(ids("Billing").isEmpty, "an idle match stays hidden while the filter is on")
-  }
-
-  @Test func preferencesDifferWhenOnlyTheFilterDiffers() {
-    // The scroll-frozen order (`InboxScrollOrder`) rebuilds when the preferences change.
-    #expect(InboxPreferences(activeOnly: true) != InboxPreferences())
-    #expect(InboxPreferences().activeOnly == false, "off by default")
+    #expect(ids(filtered(.status, InboxLayoutTests.sessions, query: "middleware")) == ["work"])
+    #expect(filtered(.status, InboxLayoutTests.sessions, query: "Billing").isEmpty, "an idle match stays hidden")
   }
 }

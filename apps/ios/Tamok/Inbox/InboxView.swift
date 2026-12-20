@@ -230,9 +230,11 @@ extension InboxView {
   func folderSnapshot(_ merged: MergedInbox, now: Date) -> (InboxReorderLayout, [HostedFolderSection]) {
     let layout = scrollOrder?.layout(inbox: merged, preferences: preferences, now: now) ?? groupLayout(merged, now: now)
     let order = InboxManualOrder(data: manualOrder)
-    let reordered = InboxReorderLayout(groups: layout, merged: merged, order: order, query: query)
+    let reordered = InboxReorderLayout(
+      groups: layout, merged: merged, order: order, query: query, activeOnly: filtersToActive
+    )
     let sections = mode == .folder && HostedFolderSection.hasGroups(in: hosts) ? HostedFolderSection.make(
-      hosts: hosts, preferences: preferences, now: now, query: query, order: order
+      hosts: hosts, preferences: preferences, now: now, query: query, activeOnly: filtersToActive, order: order
     ) : []
     return (reordered, sections)
   }
@@ -271,8 +273,7 @@ extension InboxView {
       expandAll: { setGroupsCollapsed(false, merged: merged) },
       manageGroups: effectiveMode == .folder && HostedFolderSection
         .supportsGroups(in: hosts) ? { managesGroups = true } : nil,
-      activeOnly: groupEditor == nil ? $activeOnly : nil,
-      activeCount: InboxActivity.count(in: merged.sessions)
+      activeFilter: groupEditor == nil ? ($activeOnly, InboxActivity.count(in: merged.sessions)) : nil
     )
     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("inbox-content")).maxY } action: {
       headerScroll.measuredControls(bottom: $0)
@@ -293,8 +294,7 @@ extension InboxView {
       ContentUnavailableView("No matching sessions", systemImage: "magnifyingglass")
         .accessibilityIdentifier("inbox-search-empty")
     } else {
-      // Moving rows or folders while some are hidden would save an order without them; the filter turns moves off.
-      groups(reordered.groups, merged: merged, now: now, moves: filtersToActive ? nil : moveControls(reordered))
+      groups(reordered.groups, merged: merged, now: now, moves: moveControls(reordered))
         .opacity(anyLive ? 1 : 0.5)
     }
   }

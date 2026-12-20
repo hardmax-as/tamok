@@ -33,12 +33,13 @@ struct HostedFolderSection: Identifiable {
     preferences: InboxPreferences,
     now: Date,
     query: String,
+    activeOnly: Bool = false,
     order: InboxManualOrder = .init()
   ) -> [Self] {
     var named: [Self] = []
     var ungrouped: [Self] = []
     // A search or the Active filter hides host groups and sections it leaves empty.
-    let narrowed = !query.isEmpty || preferences.activeOnly
+    let narrowed = !query.isEmpty || activeOnly
     for host in hosts {
       let inbox = InboxMerge.merge([inboxSource(for: host, sort: preferences.sort)])
       let state = host.store.inboxGroups.layout
@@ -50,13 +51,19 @@ struct HostedFolderSection: Identifiable {
         resources: inbox.resources
       ))
       if state.groups.isEmpty {
-        let local = InboxReorderLayout(groups: groups, merged: inbox, order: order, query: query)
+        let local = InboxReorderLayout(
+          groups: groups,
+          merged: inbox,
+          order: order,
+          query: query,
+          activeOnly: activeOnly
+        )
         if !narrowed || !local.groups.isEmpty {
           ungrouped.append(Self(host: host, definition: nil, inbox: inbox, folders: local.groups, localOrder: local))
         }
         continue
       }
-      let matches = inbox.matchingGroups(groups, query: query)
+      let matches = inbox.matchingGroups(groups, query: query, activeOnly: activeOnly)
       let buckets = partition(matches, inbox: inbox, state: state)
       for group in state.groups {
         let folders = buckets[group.id] ?? []

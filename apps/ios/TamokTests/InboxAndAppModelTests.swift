@@ -67,14 +67,11 @@ struct InboxViewsTests {
     #expect(InboxStorageKey.activeOnly == "inboxActiveOnly")
   }
 
-  @Test func theActiveFilterIsRememberedPerDeviceAndResetForUITests() throws {
+  @Test func theActiveFilterIsResetForUITests() throws {
     let suite = "tamok-inbox-active-filter-test"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
-    #expect(defaults.bool(forKey: InboxStorageKey.activeOnly) == false, "off until the user turns it on")
     defaults.set(true, forKey: InboxStorageKey.activeOnly)
-    #expect(UserDefaults(suiteName: suite)?.bool(forKey: InboxStorageKey.activeOnly) == true)
-    #expect(InboxStorageKey.all.contains(InboxStorageKey.activeOnly))
     defaults.set(true, forKey: "TamokResetInboxViews")
     InboxStorageKey.resetForUITestsIfAsked(defaults)
     #expect(defaults.object(forKey: InboxStorageKey.activeOnly) == nil)

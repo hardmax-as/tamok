@@ -26,7 +26,7 @@ struct InboxNavigationSnapshotTests {
       }
       InboxControls(
         mode: .constant(.folder), sort: .constant(.defaultOrder), collapseAll: {}, expandAll: {},
-        activeOnly: .constant(false), activeCount: 12
+        activeFilter: (.constant(false), 12)
       )
     }
     .environment(\._accessibilityReduceMotion, true)
