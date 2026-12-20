@@ -670,8 +670,11 @@ with the same controls as typed text. Tamok needs no microphone permission for t
     3 sizes) and the Today card per mood (`TodayCardSnapshotTests`; the Metal glass is not in the image).
   - Re-record after a deliberate visual change with `TAMOK_RECORD_SNAPSHOTS=1 scripts/test` (or only the
     snapshot suites with `TEST_RUNNER_SNAPSHOT_TESTING_RECORD=all xcodebuild test … -only-testing:TamokTests/
-    DiffSnapshotTests`), look at every changed PNG, then commit them. CI does not run app tests, so they run
-    locally in `scripts/test`.
+    DiffSnapshotTests`), look at every changed PNG, then commit them. `TEST_RUNNER_SNAPSHOT_TESTING_RECORD=failed`
+    re-records only the references that no longer match.
+  - The pixel gate is the local run on the pinned Simulator. Hosted CI renders every snapshot too, but its virtual
+    GPU and OS build differ from the reference Mac, so it runs with `TAMOK_PIXEL_SNAPSHOTS=advisory` and reports a
+    mismatch as a known issue instead of a failure (`TamokSnapshot.pixelComparisonIsAdvisory`).
 - **E2E:**
   - XCUITest (`FixtureHostE2EUITests`) drives the app against a real `tamok-host serve --fixtures`
     process: scripted in-process fake agents (`FixtureSource`) behind the real server, protocol and
@@ -695,8 +698,15 @@ with the same controls as typed text. Tamok needs no microphone permission for t
 
 ## CI and releases
 
-- GitHub Actions (`.github/workflows/ci.yml`) runs website checks (`ubuntu-latest`) and Swift lint,
-  package tests, iOS simulator tests, and fixture E2E (`xcode-27`) on pull requests and pushes to `main`.
+- GitHub Actions (`.github/workflows/ci.yml`) runs website checks (`ubuntu-latest`) and Swift lint and package
+  tests (`xcode-27`) on pull requests and pushes to `main`. Non-draft pull requests also run the iOS unit tests.
+  Three shards each of UI tests and fixture E2E (`scripts/ios-shard`) run nightly on `main` and on manual runs: on
+  the hosted VMs they take about an hour (an 18-minute build plus 30–60 s per UI test), so they report instead of
+  blocking pull requests, and the local `scripts/test` and `scripts/e2e` runs stay the gate for UI changes.
+  - The Simulator is booted fully before `xcodebuild` starts (`scripts/sim-boot`): hosted VMs missed xcodebuild's
+    120-second launch window when it cold-booted the device itself.
+  - A change that touches only documentation or the website skips the host and iOS jobs (`scripts/ci-changes`);
+    the site check and lint still run.
 - `.github/workflows/m1-benchmark.yml` is a manual workflow that runs the headless multiplexer suite
   (`prototypes/keeper-m0/backends.sh`) on GitHub's Apple-silicon runner (`macos-26`).
 - Official App Store, TestFlight, and notarized macOS Sparkle releases are signed and uploaded by
