@@ -19,20 +19,31 @@ enum HardenedRuntime {
     + #"and !(entitlement["com.apple.security.cs.allow-dyld-environment-variables"] exists) "#
     + #"and !(entitlement["com.apple.security.cs.disable-library-validation"] exists)"#
 
+  /// Pure status-bit evaluation: requires valid signature, hardened runtime, forced library validation,
+  /// and no `get-task-allow`.
+  static func isEnforced(flags: UInt32) -> Bool {
+    let required = valid | runtime | forcedLibraryValidation
+    return flags & required == required && flags & getTaskAllow == 0
+  }
+
   #if canImport(Security)
-    /// True when running `code` has the hardened runtime and library validation in force, and no debugger may take
-    /// its task port.
-    static func isEnforced(on code: SecCode) -> Bool {
+    /// Kernel code-signing status flags (`kSecCodeInfoStatus`) for a running process, or nil if unavailable.
+    static func statusFlags(on code: SecCode) -> UInt32? {
       var info: CFDictionary?
       // SecCode and SecStaticCode are the same CF type family: C passes a running code here directly, and only a
       // running code has a dynamic status.
       let running = unsafeBitCast(code, to: SecStaticCode.self)
       guard SecCodeCopySigningInformation(running, SecCSFlags(rawValue: kSecCSDynamicInformation), &info) ==
         errSecSuccess,
-        let status = (info as? [String: Any])?[kSecCodeInfoStatus as String] as? NSNumber else { return false }
-      let flags = status.uint32Value
-      let required = valid | runtime | forcedLibraryValidation
-      return flags & required == required && flags & getTaskAllow == 0
+        let status = (info as? [String: Any])?[kSecCodeInfoStatus as String] as? NSNumber else { return nil }
+      return status.uint32Value
+    }
+
+    /// True when running `code` has the hardened runtime and library validation in force, and no debugger may take
+    /// its task port.
+    static func isEnforced(on code: SecCode) -> Bool {
+      guard let flags = statusFlags(on: code) else { return false }
+      return isEnforced(flags: flags)
     }
 
     /// The running process `pid`, for the checks above.

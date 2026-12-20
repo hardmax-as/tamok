@@ -1,0 +1,83 @@
+#!/usr/bin/python3 -I
+"""Deterministically shard iOS UI and fixture E2E tests into balanced xcodebuild -only-testing selectors."""
+import re
+from pathlib import Path
+import sys
+
+UI_DIR = Path(__file__).resolve().parents[1] / "apps/ios/TamokUITests"
+E2E_CLASSES = {
+    "FixtureHostE2EUITests",
+    "FixtureHostChangesE2EUITests",
+    "FixtureHostViewsE2EUITests",
+    "FixtureHostStartE2EUITests",
+    "FixtureHostOnboardingE2EUITests",
+    "FixtureHostAttachmentE2EUITests",
+    "FixtureHostModelE2EUITests",
+    "FixtureMultiHostE2EUITests",
+}
+# PushBannerTapUITests runs via `scripts/e2e push-tap`, not plain `scripts/test`.
+EXCLUDED_UI_CLASSES = E2E_CLASSES | {"PushBannerTapUITests", "TimedUITestCase"}
+
+CLASS_RE = re.compile(r"^\s*(?:final\s+)?(?:class|extension)\s+(\w+UITests)\b", re.MULTILINE)
+TEST_RE = re.compile(r"^\s*func\s+(test[A-Za-z0-9_]+)\s*\(", re.MULTILINE)
+
+
+def collect():
+    by_class = {}
+    for path in sorted(UI_DIR.glob("*.swift")):
+        text = path.read_text(encoding="utf-8")
+        m = CLASS_RE.search(text)
+        if not m:
+            continue
+        cls = m.group(1)
+        methods = TEST_RE.findall(text)
+        if not methods:
+            continue
+        by_class.setdefault(cls, []).extend(methods)
+    for cls in by_class:
+        by_class[cls] = sorted(set(by_class[cls]))
+    return by_class
+
+
+def pack(items, total):
+    """Greedy longest-processing-time bin packing of (weight, selector) pairs."""
+    buckets = [[] for _ in range(total)]
+    loads = [0] * total
+    for weight, selector in sorted(items, key=lambda pair: (-pair[0], pair[1])):
+        idx = min(range(total), key=lambda i: (loads[i], i))
+        buckets[idx].append(selector)
+        loads[idx] += weight
+    return [sorted(b) for b in buckets], loads
+
+
+def main():
+    if len(sys.argv) != 3 or sys.argv[1] not in ("ui", "e2e") or "/" not in sys.argv[2]:
+        sys.exit("usage: scripts/ios-shard <ui|e2e> <shard>/<total>")
+    mode = sys.argv[1]
+    shard_s, total_s = sys.argv[2].split("/", 1)
+    shard, total = int(shard_s), int(total_s)
+    if total < 1 or shard < 1 or shard > total:
+        sys.exit(f"ios-shard: invalid shard {shard}/{total}")
+
+    by_class = collect()
+    if mode == "ui":
+        items = [
+            (len(methods), f"TamokUITests/{cls}")
+            for cls, methods in by_class.items()
+            if cls not in EXCLUDED_UI_CLASSES
+        ]
+    else:
+        # Shard E2E at method granularity so large classes (e.g. FixtureHostE2EUITests) split evenly.
+        items = []
+        for cls in sorted(E2E_CLASSES):
+            for method in by_class.get(cls, []):
+                items.append((1, f"TamokUITests/{cls}/{method}"))
+
+    buckets, loads = pack(items, total)
+    print(f"ios-shard ({mode} {shard}/{total}): weight={loads[shard - 1]} (all={loads})", file=sys.stderr)
+    for selector in buckets[shard - 1]:
+        print(f"-only-testing:{selector}")
+
+
+if __name__ == "__main__":
+    main()

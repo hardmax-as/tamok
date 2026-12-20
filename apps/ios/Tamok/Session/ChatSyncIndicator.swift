@@ -133,10 +133,18 @@ struct ChatSyncPill: View {
   @ViewBuilder private var leadingMark: some View {
     switch status {
     case .syncing:
-      ProgressView()
-        .controlSize(.mini)
-        .scaleEffect(0.75)
-        .frame(width: 11, height: 11)
+      if reduceMotion {
+        // A still glyph instead of the spinning indicator when the person asked for less motion.
+        Image(systemName: "arrow.triangle.2.circlepath")
+          .font(.system(size: 9, weight: .bold))
+          .foregroundStyle(Palette.inkSecondary)
+          .frame(width: 11, height: 11)
+      } else {
+        ProgressView()
+          .controlSize(.mini)
+          .scaleEffect(0.75)
+          .frame(width: 11, height: 11)
+      }
     case .upToDate:
       Image(systemName: "checkmark")
         .font(.system(size: 9, weight: .bold))
@@ -189,6 +197,7 @@ struct ChatSyncPill: View {
 struct ChatSyncBanner: View {
   let status: ChatSyncStatus
   let onRetry: () -> Void
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     if status.showsBanner {
@@ -245,9 +254,16 @@ struct ChatSyncBanner: View {
   @ViewBuilder private var leadingIcon: some View {
     switch status {
     case .reconnecting:
-      ProgressView()
-        .controlSize(.mini)
-        .accessibilityHidden(true)
+      if reduceMotion {
+        Image(systemName: "arrow.triangle.2.circlepath")
+          .font(.system(size: 12, weight: .semibold))
+          .foregroundStyle(Palette.inkSecondary)
+          .accessibilityHidden(true)
+      } else {
+        ProgressView()
+          .controlSize(.mini)
+          .accessibilityHidden(true)
+      }
     case .offline:
       Image(systemName: "wifi.slash")
         .font(.system(size: 12, weight: .semibold))
