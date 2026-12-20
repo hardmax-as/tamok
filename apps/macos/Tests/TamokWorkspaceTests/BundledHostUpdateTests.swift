@@ -40,6 +40,8 @@ struct BundledHostUpdateTests {
     let data = try Data(contentsOf: macPackage.appending(path: "Info.plist"))
     let plist = try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
     #expect(plist["SUEnableAutomaticChecks"] as? Bool == true)
+    // Every four hours instead of Sparkle's daily default, so a fix reaches people who never quit the app.
+    #expect(plist["SUScheduledCheckInterval"] as? Int == 4 * 60 * 60)
     #expect(plist["SUAutomaticallyUpdate"] as? Bool == false)
     #expect(plist["SUEnableSystemProfiling"] as? Bool == false)
     #expect(plist["SUFeedURL"] as? String == "https://tamok-notify.hardmax.no/v1/appcast.xml")
