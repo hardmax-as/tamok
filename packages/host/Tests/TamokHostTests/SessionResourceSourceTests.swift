@@ -48,8 +48,9 @@ struct SessionResourceSourceTests {
     defer { try? FileManager.default.removeItem(at: directory) }
     let mark = directory.appending(path: "done")
     let input = Pipe()
+    // The parent then waits on its input, not in a child process, so stopping it leaves no orphan behind.
     let parent = try spawn(
-      #"read go; /bin/sh -c 'i=0; while [ $i -lt 200000 ]; do i=$((i+1)); done'; : > "$1"; /bin/sleep 60"#,
+      #"read go; /bin/sh -c 'i=0; while [ $i -lt 200000 ]; do i=$((i+1)); done'; : > "$1"; read done"#,
       arguments: [mark.path], input: input
     )
     defer { stop(parent) }
@@ -156,13 +157,13 @@ struct SessionResourceSourceTests {
     return process
   }
 
+  /// SIGKILL, so a busy loop never outlives its test. `stopFixture` waits without `waitUntilExit()`, which can stay in
+  /// its run loop after the child was reaped and hold the test past its time limit.
   private func stop(_ process: Process) {
-    #if os(Linux)
+    if process.isRunning {
       kill(process.processIdentifier, SIGKILL)
-    #else
-      process.terminate()
-    #endif
-    process.waitUntilExit()
+    }
+    stopFixture(process)
   }
 
   private func cpu(of pid: pid_t) -> UInt64 {
