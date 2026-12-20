@@ -28,6 +28,15 @@ elif [ "$mode" = "push-tap" ]; then
 elif [ "$mode" = "activity" ]; then
   set -- -only-testing:TamokUITests/FixtureHostE2EUITests/testFixtureHostKeepsLiveActivityPushOff
   set -- "$@" -only-testing:TamokTests/InboxSurfaceTests -only-testing:TamokTests/PushCoordinatorTests
+elif [ "$mode" = "--shard" ]; then
+  shard_arg="${2-}"
+  [ -n "$shard_arg" ] || { echo "e2e: --shard requires <shard>/<total>" >&2; exit 2; }
+  set --
+  while IFS= read -r selector; do
+    [ -n "$selector" ] && set -- "$@" "$selector"
+  done <<EOF
+$(scripts/ios-shard e2e "$shard_arg")
+EOF
 elif [ "$#" -eq 0 ] && [ "${TAMOK_UI_SCOPE:-full}" = auto ]; then
   selection=$(scripts/test-scope)
   if [ "$selection" != TamokUITests ]; then

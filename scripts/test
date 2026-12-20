@@ -1,9 +1,11 @@
 #!/bin/sh
 # Run all tests: Swift packages, then the iOS app (unit, snapshot and UI) in the Simulator.
-#   scripts/test            everything
-#   scripts/test packages   only the Swift packages (fast)
-#   scripts/test ios        only the iOS app (unit, snapshot and UI) in the Simulator
-#   scripts/test keeper     only the keeper's own suites (scripts/test-keeper)
+#   scripts/test                  everything
+#   scripts/test packages         only the Swift packages (fast)
+#   scripts/test ios              only the iOS app (unit, snapshot and UI) in the Simulator
+#   scripts/test ios-unit         only TamokTests (unit and snapshot tests)
+#   scripts/test ios-ui S/N       only shard S of N of non-fixture TamokUITests
+#   scripts/test keeper           only the keeper's own suites (scripts/test-keeper)
 # The keeper suites also run after the packages when the change touches prototypes/keeper-m0/ or the host's keeper
 # adapter (compared with origin/main), or when TAMOK_KEEPER_TESTS=1; TAMOK_KEEPER_TESTS=0 skips them.
 # Env: TAMOK_SIM_ID (a Simulator UDID; wins over the name), TAMOK_SIM (default "iPhone 18 Pro"),
@@ -23,44 +25,60 @@ touches_keeper() {
   { git diff --name-only "$base"; git ls-files --others --exclude-standard; } | grep -qE \
     '^prototypes/keeper-m0/|^packages/host/Sources/TamokHost/Adapters/Keeper/|^packages/host/Sources/TamokHost/Rosta/|^packages/host/Tests/TamokHostTests/Keeper'
 }
-if [ "${1-}" != "ios" ]; then
-  for p in protocol client host; do
-    echo "== swift test packages/$p"
-    (
-      cd "packages/$p"
-      if [ "$p" = protocol ]; then
-        ../../scripts/test-package --quiet
-      else
-        # Client and host fixtures exercise connections, hooks and deadlines on this machine.
-        ../../scripts/test-package --quiet --no-parallel
-      fi
-    )
-  done
-  case "${TAMOK_KEEPER_TESTS-}" in
-    1) scripts/test-keeper ;;
-    0) ;;
-    *) if touches_keeper; then
-         echo "== the change touches the keeper; running its suites"
-         scripts/test-keeper
-       fi ;;
-  esac
-  [ "${1-}" = "packages" ] && exit 0
-fi
+mode="${1-}"
+shard_arg="${2-}"
+case "$mode" in
+  ios|ios-unit|ios-ui) ;;
+  *)
+    for p in protocol client host; do
+      echo "== swift test packages/$p"
+      (
+        cd "packages/$p"
+        if [ "$p" = protocol ]; then
+          ../../scripts/test-package --quiet
+        else
+          # Client and host fixtures exercise connections, hooks and deadlines on this machine.
+          ../../scripts/test-package --quiet --no-parallel
+        fi
+      )
+    done
+    case "${TAMOK_KEEPER_TESTS-}" in
+      1) scripts/test-keeper ;;
+      0) ;;
+      *) if touches_keeper; then
+           echo "== the change touches the keeper; running its suites"
+           scripts/test-keeper
+         fi ;;
+    esac
+    [ "$mode" = "packages" ] && exit 0
+    ;;
+esac
 set --
-case "${TAMOK_UI_SCOPE:-full}" in
-  full) ;;
-  auto)
-    selection=$(scripts/test-scope)
-    printf '== selected iPhone UI tests\n%s\n' "$selection"
-    set -- -only-testing:TamokTests
-    while IFS= read -r selector; do
-      set -- "$@" "-only-testing:$selector"
-    done <<EOF
+if [ "$mode" = "ios-unit" ]; then
+  set -- -only-testing:TamokTests
+elif [ "$mode" = "ios-ui" ]; then
+  [ -n "$shard_arg" ] || { echo "test: ios-ui requires <shard>/<total>" >&2; exit 2; }
+  while IFS= read -r selector; do
+    [ -n "$selector" ] && set -- "$@" "$selector"
+  done <<EOF
+$(scripts/ios-shard ui "$shard_arg")
+EOF
+else
+  case "${TAMOK_UI_SCOPE:-full}" in
+    full) ;;
+    auto)
+      selection=$(scripts/test-scope)
+      printf '== selected iPhone UI tests\n%s\n' "$selection"
+      set -- -only-testing:TamokTests
+      while IFS= read -r selector; do
+        set -- "$@" "-only-testing:$selector"
+      done <<EOF
 $selection
 EOF
-    ;;
-  *) echo "test: TAMOK_UI_SCOPE must be auto or full" >&2; exit 2 ;;
-esac
+      ;;
+    *) echo "test: TAMOK_UI_SCOPE must be auto or full" >&2; exit 2 ;;
+  esac
+fi
 case "${TAMOK_UI_WORKERS-}" in
   '') ;;
   0*|*[!0-9]*) echo "test: TAMOK_UI_WORKERS must be a positive integer" >&2; exit 2 ;;
