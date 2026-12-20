@@ -1,6 +1,9 @@
 # Tamok CI on the public repository (free GitHub standard runners, sharded in parallel):
 # - pushes to main: site + swift-core (lint, protocol, client) + swift-host in parallel;
-# - pull requests (not drafts) and manual runs: also ios-unit, ios-ui (3 shards), and ios-e2e (3 shards).
+# - pull requests (not drafts): also ios-unit;
+# - nightly on main and manual runs: also ios-ui (3 shards) and ios-e2e (3 shards). They take about an hour on the
+#   hosted VMs (an 18-minute build plus 30-60 s per UI test), so they report nightly instead of blocking pull requests;
+#   `scripts/test` and `scripts/e2e` on the reference Mac stay the gate for UI changes.
 # - `changes` skips swift-host and the iOS jobs when only documentation or the website changed
 #   (scripts/ci-changes); site and swift-core always run. A skipped job counts as passed for branch protection.
 # - ios-unit compares snapshots in advisory mode (TAMOK_PIXEL_SNAPSHOTS=advisory): the hosted VM's virtual GPU
@@ -14,6 +17,8 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
+  schedule:
+    - cron: "17 2 * * *"
   workflow_dispatch:
 
 permissions:
@@ -143,9 +148,9 @@ jobs:
 
   ios-ui:
     needs: changes
-    if: github.event_name != 'push' && needs.changes.outputs.apple == 'true'
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.changes.outputs.apple == 'true'
     runs-on: xcode-27
-    timeout-minutes: 35
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
@@ -179,9 +184,9 @@ jobs:
 
   ios-e2e:
     needs: changes
-    if: github.event_name != 'push' && needs.changes.outputs.apple == 'true'
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.changes.outputs.apple == 'true'
     runs-on: xcode-27
-    timeout-minutes: 35
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
@@ -199,7 +204,7 @@ jobs:
           key: spm-e2e-${{ runner.os }}-${{ hashFiles('packages/host/Package.*', 'apps/ios/Tamok.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
           restore-keys: spm-e2e-${{ runner.os }}-
       - name: E2E against tamok-host serve --fixtures (shard ${{ matrix.shard }}/3)
-        timeout-minutes: 30
+        timeout-minutes: 90
         env:
           TAMOK_DERIVED: ${{ runner.temp }}/tamok-dd
           TAMOK_E2E_BUILD: ${{ runner.temp }}/host-build
