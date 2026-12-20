@@ -53,7 +53,7 @@ struct KeepAwakeControllerTests {
     let controller = KeepAwakeController(
       mode: .whileWorking,
       backend: backend,
-      releaseDebounce: .milliseconds(80)
+      releaseDebounce: .milliseconds(400)
     )
 
     await controller.setWorkingSessionCount(1)
@@ -61,10 +61,10 @@ struct KeepAwakeControllerTests {
 
     // Brief drop to 0 followed by working again keeps the same assertion without releasing.
     await controller.setWorkingSessionCount(0)
-    try await Task.sleep(for: .milliseconds(25))
+    try await Task.sleep(for: .milliseconds(50))
     #expect(await controller.isActive)
     await controller.setWorkingSessionCount(1)
-    try await Task.sleep(for: .milliseconds(90))
+    try await Task.sleep(for: .milliseconds(450))
     #expect(await controller.isActive)
     #expect(backend.snapshot.acquiredReasons.count == 1)
     #expect(backend.snapshot.releasedIDs.isEmpty)

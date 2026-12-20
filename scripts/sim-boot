@@ -1,0 +1,41 @@
+#!/bin/sh
+# Boot a Simulator and wait until it has finished booting, so xcodebuild never cold-boots it inside its own
+# 120-second launch window. Hosted CI VMs regularly missed that window ("unable to connect to
+# com.apple.instruments.deviceservice.lockdown - timed out after 120 seconds").
+#   scripts/sim-boot <udid> [timeout-seconds, default 600]
+#   scripts/sim-boot --resolve <name> <os>   print the UDID of the available device <name> on iOS <os>
+set -eu
+
+if [ "${1-}" = "--resolve" ]; then
+  [ "$#" -eq 3 ] || { echo "usage: scripts/sim-boot --resolve <name> <os>" >&2; exit 2; }
+  xcrun simctl list devices available --json | /usr/bin/python3 -I -c '
+import json, sys
+name, version = sys.argv[1:]
+runtime_id = "com.apple.CoreSimulator.SimRuntime.iOS-" + version.replace(".", "-")
+for device in json.load(sys.stdin)["devices"].get(runtime_id, []):
+    if device["name"] == name and device.get("isAvailable", True):
+        print(device["udid"])
+        sys.exit(0)
+sys.exit("sim-boot: no available %s on iOS %s" % (name, version))
+' "$2" "$3"
+  exit
+fi
+
+udid="${1:?usage: scripts/sim-boot <udid> [timeout-seconds]}"
+limit="${2:-600}"
+case "$limit" in '' | *[!0-9]*) echo "sim-boot: timeout must be whole seconds" >&2; exit 2 ;; esac
+# `bootstatus -b` boots the device when needed and returns once SpringBoard and data migration are done.
+xcrun simctl bootstatus "$udid" -b >/dev/null &
+pid=$!
+waited=0
+while kill -0 "$pid" 2>/dev/null; do
+  if [ "$waited" -ge "$limit" ]; then
+    kill "$pid" 2>/dev/null || true
+    echo "sim-boot: $udid did not finish booting within ${limit}s" >&2
+    exit 1
+  fi
+  sleep 2
+  waited=$((waited + 2))
+done
+wait "$pid"
+echo "sim-boot: $udid booted in about ${waited}s"
