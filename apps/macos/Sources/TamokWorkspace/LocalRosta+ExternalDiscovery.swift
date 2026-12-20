@@ -221,41 +221,13 @@ nonisolated enum LocalRostaExternalDiscovery {
     let count = Int(proc_listchildpids(keeperPID, &children, Int32(children.count * MemoryLayout<pid_t>.stride)))
     guard count > 0 else { return nil }
     for child in children.prefix(min(count, children.count)) where child > 0 {
-      guard let exe = executablePath(child),
+      // The exec path when the agent replaced its binary in place since it started (`agy` updating itself).
+      guard let exe = LocalTitleProcess.executableIdentity(of: child),
             let matched = agentFromProgramName(URL(filePath: exe).lastPathComponent)
       else { continue }
       return matched
     }
     return nil
-  }
-
-  /// The child's executable. An agent CLI that updated itself in place can leave `proc_pidpath` failing with ENOENT
-  /// for processes started before the update; the path the process was started from is then read from its arguments.
-  static func executablePath(_ pid: pid_t, pidPath: (pid_t) -> String? = pidPath) -> String? {
-    pidPath(pid) ?? startedPath(pid)
-  }
-
-  private static func pidPath(_ pid: pid_t) -> String? {
-    var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
-    guard proc_pidpath(pid, &path, UInt32(path.count)) > 0, let end = path.firstIndex(of: 0) else { return nil }
-    return String(bytes: path[..<end].map(UInt8.init(bitPattern:)), encoding: .utf8)
-  }
-
-  /// `KERN_PROCARGS2` holds argc, then the path given to `execve`, NUL-terminated. The kernel needs a buffer of
-  /// `KERN_ARGMAX` bytes; a size query without one fails.
-  private static func startedPath(_ pid: pid_t) -> String? {
-    var argmax: Int32 = 0
-    var length = MemoryLayout<Int32>.size
-    var limit: [Int32] = [CTL_KERN, KERN_ARGMAX]
-    guard sysctl(&limit, 2, &argmax, &length, nil, 0) == 0, argmax > 0, argmax <= 4 << 20 else { return nil }
-    var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
-    var size = Int(argmax)
-    var buffer = [UInt8](repeating: 0, count: size)
-    let start = MemoryLayout<Int32>.size
-    guard sysctl(&mib, 3, &buffer, &size, nil, 0) == 0, size > start else { return nil }
-    let end = buffer[start ..< size].prefix(Int(MAXPATHLEN)).firstIndex(of: 0) ?? start
-    guard end > start else { return nil }
-    return String(bytes: buffer[start ..< end], encoding: .utf8)
   }
 
   private static func agentFromProgramName(_ name: String) -> StartAgent? {
