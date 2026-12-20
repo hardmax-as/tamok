@@ -5,7 +5,7 @@ section: start-here
 order: 2
 popular: true
 popularDesc: Direct macOS Universal2 DMG download, iPhone App Store QR code, and system requirements.
-keywords: [download, install, dmg, app store, qr, sparkle, requirements, macos, ios, linux]
+keywords: [download, install, dmg, homebrew, brew, app store, qr, sparkle, requirements, macos, ios, linux]
 showInstallCards: true
 ---
 
@@ -23,6 +23,7 @@ showInstallCards: true
 <div class="code-tabs" data-code-tabs data-sync-key="install-method">
   <div class="code-tabs-bar" role="tablist" aria-label="Install method">
     <button type="button" role="tab" data-tab="dmg" aria-selected="true">macOS DMG (Recommended)</button>
+    <button type="button" role="tab" data-tab="brew" aria-selected="false">Homebrew</button>
     <button type="button" role="tab" data-tab="cli" aria-selected="false">Terminal / curl</button>
     <button type="button" role="tab" data-tab="linux" aria-selected="false">Linux / WSL2 Host</button>
   </div>
@@ -32,6 +33,17 @@ showInstallCards: true
       <p>2. Open the DMG and drag <strong>Tamok Workspace.app</strong> into <code>/Applications</code>.</p>
       <p>3. Launch from <code>/Applications</code>. Both <code>tamok-host</code> and <code>tamok-keeper</code> (rosta) are bundled inside the app — nothing else to install.</p>
     </div>
+  </div>
+  <div class="code-tabs-panel" role="tabpanel" data-tab="brew" hidden>
+
+```sh
+# Homebrew 7 loads casks from third-party taps only after you trust them
+brew trust --cask hardmax-as/tap/tamok
+brew install --cask hardmax-as/tap/tamok
+```
+
+The cask installs the same notarized DMG and puts **Tamok Workspace.app** in `/Applications`. Workspace then updates itself through Sparkle, so `brew upgrade` is not needed to stay current. Tap source: [hardmax-as/homebrew-tap](https://github.com/hardmax-as/homebrew-tap).
+
   </div>
   <div class="code-tabs-panel" role="tabpanel" data-tab="cli" hidden>
 

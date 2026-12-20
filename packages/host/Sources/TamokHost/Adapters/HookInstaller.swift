@@ -215,7 +215,7 @@ struct HookFileEditor {
 public struct ClaudeHookInstaller: Sendable {
   public static let eventHooks = [
     "Notification", "Stop", "StopFailure", "PreToolUse", "PostToolUse", "PermissionDenied", "SessionStart",
-    "SessionEnd", "MessageDisplay", "UserPromptSubmit",
+    "SessionEnd", "MessageDisplay", "UserPromptSubmit", "SubagentStart", "SubagentStop",
   ]
   /// Seconds Claude Code waits on `MessageDisplay` (TAM-44). It holds each batch of reply text until the hook
   /// returns; the host answers at once, and a host that is down costs at most this before the text shows.

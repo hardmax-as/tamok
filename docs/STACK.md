@@ -670,8 +670,11 @@ with the same controls as typed text. Tamok needs no microphone permission for t
     3 sizes) and the Today card per mood (`TodayCardSnapshotTests`; the Metal glass is not in the image).
   - Re-record after a deliberate visual change with `TAMOK_RECORD_SNAPSHOTS=1 scripts/test` (or only the
     snapshot suites with `TEST_RUNNER_SNAPSHOT_TESTING_RECORD=all xcodebuild test … -only-testing:TamokTests/
-    DiffSnapshotTests`), look at every changed PNG, then commit them. CI does not run app tests, so they run
-    locally in `scripts/test`.
+    DiffSnapshotTests`), look at every changed PNG, then commit them. `TEST_RUNNER_SNAPSHOT_TESTING_RECORD=failed`
+    re-records only the references that no longer match.
+  - The pixel gate is the local run on the pinned Simulator. Hosted CI renders every snapshot too, but its virtual
+    GPU and OS build differ from the reference Mac, so it runs with `TAMOK_PIXEL_SNAPSHOTS=advisory` and reports a
+    mismatch as a known issue instead of a failure (`TamokSnapshot.pixelComparisonIsAdvisory`).
 - **E2E:**
   - XCUITest (`FixtureHostE2EUITests`) drives the app against a real `tamok-host serve --fixtures`
     process: scripted in-process fake agents (`FixtureSource`) behind the real server, protocol and
@@ -695,8 +698,15 @@ with the same controls as typed text. Tamok needs no microphone permission for t
 
 ## CI and releases
 
-- GitHub Actions (`.github/workflows/ci.yml`) runs website checks (`ubuntu-latest`) and Swift lint,
-  package tests, iOS simulator tests, and fixture E2E (`xcode-27`) on pull requests and pushes to `main`.
+- GitHub Actions (`.github/workflows/ci.yml`) runs website checks (`ubuntu-latest`) and Swift lint and package
+  tests (`xcode-27`) on pull requests and pushes to `main`. Non-draft pull requests also run the iOS unit tests.
+  Three shards each of UI tests and fixture E2E (`scripts/ios-shard`) run nightly on `main` and on manual runs: on
+  the hosted VMs they take about an hour (an 18-minute build plus 30–60 s per UI test), so they report instead of
+  blocking pull requests, and the local `scripts/test` and `scripts/e2e` runs stay the gate for UI changes.
+  - The Simulator is booted fully before `xcodebuild` starts (`scripts/sim-boot`): hosted VMs missed xcodebuild's
+    120-second launch window when it cold-booted the device itself.
+  - A change that touches only documentation or the website skips the host and iOS jobs (`scripts/ci-changes`);
+    the site check and lint still run.
 - `.github/workflows/m1-benchmark.yml` is a manual workflow that runs the headless multiplexer suite
   (`prototypes/keeper-m0/backends.sh`) on GitHub's Apple-silicon runner (`macos-26`).
 - Official App Store, TestFlight, and notarized macOS Sparkle releases are signed and uploaded by
@@ -1067,7 +1077,7 @@ with `thread/resume` (writes to the user's session state).
 
 ## Workspace updates with Sparkle 2 (TAM-153)
 
-Sparkle 2 and Hardmax-hosted distribution on Cloudflare R2 were adopted on 5 December 2026. The Mac package pins 2.10.1 exactly. Workspace uses the standard updater to verify, replace and relaunch the app. Scheduled checks show a quiet version notice. **View Update…** and **Check for Updates…** open Sparkle’s release notes and installation controls. Settings enables automatic checks by default and leaves automatic downloads off. [Updater and settings](../apps/macos/Sources/TamokWorkspace/WorkspaceUpdates.swift) · [Settings defaults test](../apps/macos/Tests/TamokWorkspaceTests/BundledHostUpdateTests.swift)
+Sparkle 2 and Hardmax-hosted distribution on Cloudflare R2 were adopted on 5 December 2026. The Mac package pins 2.10.1 exactly. Workspace uses the standard updater to verify, replace and relaunch the app. Scheduled checks show a quiet version notice. **View Update…** and **Check for Updates…** open Sparkle’s release notes and installation controls. Settings enables automatic checks by default, every four hours (`SUScheduledCheckInterval`), and leaves automatic downloads off. [Updater and settings](../apps/macos/Sources/TamokWorkspace/WorkspaceUpdates.swift) · [Settings defaults test](../apps/macos/Tests/TamokWorkspaceTests/BundledHostUpdateTests.swift)
 
 The framework adds about 3 MB and four nested helpers. Releases require Developer ID signing, notarization, an Ed25519 key in the release owner’s Keychain, and a public HTTPS feed. The packaging step signs the nested code before the app. The release owner staples the DMG before generating the signed feed with the notes for that version. Checks use the feed URL and disable system profiling. [Packaging](../apps/macos/Distribution/build-dmg) · 
 
@@ -1090,6 +1100,10 @@ The framework adds about 3 MB and four nested helpers. Releases require Develope
   - **Mac App Store:** the sandbox rules out the terminal and process work Workspace does and the bundled LaunchAgent
     host, and review delays every fix.
   - **Homebrew cask only:** no notice inside the app; users have to know to run `brew upgrade`.
+- **Homebrew tap (adopted 2026-12-20, in addition to the DMG):** `hardmax-as/homebrew-tap` carries a `tamok` cask that
+  installs the release DMG from GitHub Releases with `auto_updates true`, so Sparkle stays the updater. It buys a
+  one-line install for people who manage apps with Homebrew; it costs a version and SHA-256 bump in the tap after each
+  Workspace release. The official `homebrew/homebrew-cask` is for later, once the project meets its notability bar.
   - **Squirrel.Mac:** built for Electron apps, and little maintained.
   - **Manual DMG downloads (today):** no notice, and the host upgrade needs Disable and Enable by hand.
 - **Release signing.** Hardmax AS provisions the update domain and bucket, manages the Ed25519 signing key, and notarizes official releases.

@@ -10,6 +10,7 @@ import UIKit
 ///
 /// Re-record after a deliberate visual change: `TAMOK_RECORD_SNAPSHOTS=1 scripts/test`, look at every changed
 /// PNG in the diff, then commit them. A missing reference is recorded on the first run and fails that run.
+/// On hosted CI (`TAMOK_PIXEL_SNAPSHOTS=advisory`) a mismatch is a known issue instead of a failure; see below.
 enum TamokSnapshot {
   nonisolated enum Appearance: String, CaseIterable, Sendable {
     case light
@@ -80,14 +81,24 @@ enum TamokSnapshot {
       line: line,
       column: column
     )
-    if let failure {
-      Issue.record(
-        Comment(rawValue: failure),
-        sourceLocation: SourceLocation(
-          fileID: "\(fileID)", filePath: "\(filePath)", line: Int(line), column: Int(column)
-        )
-      )
+    guard let failure else { return }
+    let location = SourceLocation(fileID: "\(fileID)", filePath: "\(filePath)", line: Int(line), column: Int(column))
+    if pixelComparisonIsAdvisory {
+      // Hosted CI renders every view (a crash or layout loop still fails the run), but its virtual GPU and OS build
+      // differ from the pinned reference machine, so a pixel mismatch is reported as a known issue there. The local
+      // run (`scripts/test`) stays the pixel gate.
+      withKnownIssue("Pixel snapshots are gated locally; this runner renders differently", isIntermittent: true) {
+        Issue.record(Comment(rawValue: failure), sourceLocation: location)
+      }
+    } else {
+      Issue.record(Comment(rawValue: failure), sourceLocation: location)
     }
+  }
+
+  /// True when the test process runs with `TAMOK_PIXEL_SNAPSHOTS=advisory`. CI sets it through xcodebuild's
+  /// `TEST_RUNNER_` prefix (`.github/workflows/ci.yml`).
+  nonisolated static var pixelComparisonIsAdvisory: Bool {
+    ProcessInfo.processInfo.environment["TAMOK_PIXEL_SNAPSHOTS"] == "advisory"
   }
 }
 

@@ -47,6 +47,13 @@
     3. agent state files (`~/.claude/sessions/<pid>.json` `status`);
     4. transcript heuristics, last and flagged as such.
   - Every transition is an event with a monotonic sequence number.
+  - Subagents: the main agent can end its turn while subagents (Claude Code's Agent tool, often in the
+    background) still run. The host counts them from `SubagentStart`/`SubagentStop`, the subagents' own hook
+    events and the running `background_tasks` of a main `Stop`, and sends the count as the optional
+    `activeSubagentCount` without changing the session's state. A subagent silent for 30 minutes and `SessionEnd`
+    drop it, as does a new prompt where the agent forwards `UserPromptSubmit` to the host (Codex; Claude Code's
+    `Stop` list resets it instead) (`SubagentActivityTests`); the Workspace sidebar keeps an idle or done session's
+    working ring while the count is above zero (`SidebarSubagentActivityTests`).
 - **API.**
   - One WebSocket per client. On connect, the client sends `hello{protocolVersion, lastSeq}`;
     the host answers with a snapshot or with the deltas since `lastSeq`.

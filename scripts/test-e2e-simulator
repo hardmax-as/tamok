@@ -24,7 +24,7 @@ case "${0##*/}" in
       'simctl create')
         if [ "$test_case" = create-fails ]; then echo caller-device; exit 23; fi
         echo owned-device ;;
-      'simctl push'|'simctl delete') [ "$3" = owned-device ] ;;
+      'simctl push'|'simctl delete'|'simctl bootstatus') [ "$3" = owned-device ] ;;
       'xcresulttool export') ;;
       *) exit 1 ;;
     esac ;;
@@ -55,9 +55,12 @@ for test_case in passes test-fails create-fails; do
   if grep -Eq 'caller-device|^simctl (keychain|erase) ' "$commands"; then cat "$commands"; exit 1; fi
   grep -Eq '^simctl create .* test-device-type com.apple.CoreSimulator.SimRuntime.iOS-27-2$' "$commands"
   if [ "$test_case" = create-fails ]; then
-    if grep -Eq '^simctl (delete|push) |^test ' "$commands"; then cat "$commands"; exit 1; fi
+    if grep -Eq '^simctl (delete|push|bootstatus) |^test ' "$commands"; then cat "$commands"; exit 1; fi
   else
     grep -q ' -destination platform=iOS Simulator,id=owned-device ' "$commands"
+    # The owned device is fully booted before xcodebuild runs (scripts/sim-boot).
+    grep -qx 'simctl bootstatus owned-device -b' "$commands"
+    [ "$(grep -n '^simctl bootstatus owned-device' "$commands" | cut -d: -f1)" -lt "$(grep -n '^test ' "$commands" | head -1 | cut -d: -f1)" ]
     grep -q ' -only-testing:TamokUITests/PushBannerTapUITests$' "$commands"
     grep -q '^simctl push owned-device ' "$commands"
     [ "$(grep -cx 'simctl delete owned-device' "$commands")" = 1 ]

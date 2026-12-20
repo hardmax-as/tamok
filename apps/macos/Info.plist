@@ -24,6 +24,7 @@
   <key>SUFeedURL</key><string>https://tamok-notify.hardmax.no/v1/appcast.xml</string>
   <key>SUPublicEDKey</key><string></string>
   <key>SUEnableAutomaticChecks</key><true/>
+  <key>SUScheduledCheckInterval</key><integer>14400</integer>
   <key>SUAutomaticallyUpdate</key><false/>
   <key>SUEnableSystemProfiling</key><false/>
   <key>TamokSentryDSN</key><string></string>
