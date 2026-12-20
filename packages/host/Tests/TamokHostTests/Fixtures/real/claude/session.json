@@ -1,0 +1,25 @@
+{
+  "pid": 33428,
+  "sessionId": "de3acd34-ae7c-4abb-8f8d-c1e3b09e4e1c",
+  "cwd": "/Users/example/project-1",
+  "startedAt": 1795803211855,
+  "procStart": "procStart placeholder 2",
+  "version": "2.1.332",
+  "peerProtocol": 1,
+  "peerFeatures": [
+    "peerFeatures placeholder 3",
+    "peerFeatures placeholder 4",
+    "peerFeatures placeholder 5"
+  ],
+  "kind": "interactive",
+  "entrypoint": "cli",
+  "pidDomain": "darwin",
+  "asksForConvertedSkills": false,
+  "messagingSocketPath": "/Users/example/project-6",
+  "name": "name placeholder 7",
+  "nameSource": "user",
+  "nameSince": 1795803211859,
+  "updatedAt": 1795804145047,
+  "status": "idle",
+  "statusUpdatedAt": 1795804145047
+}

@@ -1,0 +1,43 @@
+{
+  "blocks": [
+    {
+      "block_id": "blk_claude01",
+      "type": "com.superlogical.terminal",
+      "session": "work",
+      "title": "claude — auth refactor",
+      "cwd": "/Users/example/src/demo-app",
+      "pid": 20001,
+      "tty": "/dev/ttys058",
+      "cols": 120,
+      "rows": 40
+    },
+    {
+      "block_id": "blk_codex02",
+      "type": "com.superlogical.terminal",
+      "session": "work",
+      "title": "codex — tests",
+      "cwd": "/Users/example/src/demo-app",
+      "pid": 20002,
+      "tty": "/dev/ttys060",
+      "cols": 120,
+      "rows": 40
+    },
+    {
+      "block_id": "blk_shell03",
+      "type": "com.superlogical.terminal",
+      "session": "work",
+      "title": "zsh",
+      "cwd": "/Users/example/src/demo-app",
+      "pid": 20003,
+      "tty": "/dev/ttys050",
+      "cols": 100,
+      "rows": 30
+    },
+    {
+      "block_id": "blk_files04",
+      "type": "com.superlogical.fs",
+      "session": "work",
+      "title": "Files"
+    }
+  ]
+}

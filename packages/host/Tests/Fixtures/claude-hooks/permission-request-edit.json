@@ -1,0 +1,12 @@
+{
+  "session_id": "abc123",
+  "cwd": "/Users/example/dev/project",
+  "permission_mode": "default",
+  "hook_event_name": "PermissionRequest",
+  "tool_name": "Edit",
+  "tool_input": {
+    "file_path": "/Users/example/dev/project/src/app.ts",
+    "old_string": "const port = 3000",
+    "new_string": "const port = 8080"
+  }
+}

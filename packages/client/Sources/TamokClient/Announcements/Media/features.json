@@ -1,0 +1,13 @@
+[
+  {
+    "id": "keeper-resume",
+    "title": "Pick up a saved conversation",
+    "paragraphs": [
+      "Open an ended keeper session to see its folder and resume command.",
+      "Choose Resume in New Terminal to continue on the same host. Try it in the preview with a sample conversation."
+    ],
+    "media": { "live": { "preview": "keeperResume" } },
+    "mediaDescription": "Interactive example of a saved Codex conversation in the trails folder. Its resume command opens a new terminal.",
+    "primaryTitle": "Got it"
+  }
+]

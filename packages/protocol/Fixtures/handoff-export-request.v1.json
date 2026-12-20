@@ -1,0 +1,7 @@
+{
+  "includeUncommitted" : true,
+  "includeUntracked" : true,
+  "note" : "Finish the failing test on the Linux host.",
+  "sessionId" : "zmx:supa-0001",
+  "version" : 1
+}

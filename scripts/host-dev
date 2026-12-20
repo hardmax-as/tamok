@@ -1,0 +1,5 @@
+#!/bin/sh
+# Run tamok-host from source in the foreground (phase 0: prints its version; phase 1 adds serving).
+set -eu
+cd "$(git rev-parse --show-toplevel)/packages/host"
+exec swift run tamok-host "$@"

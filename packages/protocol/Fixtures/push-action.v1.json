@@ -1,0 +1,14 @@
+{
+  "action": {
+    "session": "18c6bfdc519dcbbe804975a80be39781",
+    "subject": {
+      "permission": {
+        "digest": "d895c1a552c27d27d363128ec2935e6756b375055f641e778c79c197f2ed049f",
+        "id": "hook-fixture",
+        "kind": "tool"
+      }
+    }
+  },
+  "body": "Generic",
+  "title": "Generic"
+}

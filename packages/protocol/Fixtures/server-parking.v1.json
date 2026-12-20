@@ -1,0 +1,23 @@
+{
+  "sessionUpdated" : {
+    "seq" : 40,
+    "session" : {
+      "agent" : "codex",
+      "capabilities" : 65538,
+      "id" : "zmx:supa-0003",
+      "parking" : {
+        "since" : "2026-11-27T16:00:00Z",
+        "until" : "2026-11-27T19:00:00Z"
+      },
+      "source" : "zmx",
+      "state" : {
+        "done" : {
+
+        }
+      },
+      "statusSource" : "stateFile",
+      "title" : "Release notes",
+      "updatedAt" : "2026-11-27T16:00:00Z"
+    }
+  }
+}

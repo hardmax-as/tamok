@@ -1,0 +1,66 @@
+#!/bin/sh
+# Exercise the push runner's cleanup with fake host and Xcode commands; no simulator is booted.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+sandbox="$(mktemp -d)"
+trap 'rm -rf "$sandbox"' EXIT
+export TAMOK_SIM_ID=caller-device TAMOK_DERIVED="$sandbox/dd" TAMOK_E2E_BUILD="$sandbox/build"
+export commands="$sandbox/commands" PATH="$sandbox:$PATH"
+cat >"$sandbox/stub" <<'STUB'
+#!/bin/sh
+set -eu
+case "${0##*/}" in
+  swift)
+    case " $* " in *" --show-bin-path "*) dirname "$0" ;; esac ;;
+  tamok-host)
+    echo 'listening on http://127.0.0.1:11001'
+    exec sleep 60 ;;
+  curl) echo '{}' ;;
+  xcrun)
+    echo "$*" >>"$commands"
+    case "$1 $2" in
+      'simctl list')
+        echo '{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-27-2":[{"name":"iPhone 18 Pro","udid":"caller-device","deviceTypeIdentifier":"test-device-type"}]}}' ;;
+      'simctl create')
+        if [ "$test_case" = create-fails ]; then echo caller-device; exit 23; fi
+        echo owned-device ;;
+      'simctl push'|'simctl delete') [ "$3" = owned-device ] ;;
+      'xcresulttool export') ;;
+      *) exit 1 ;;
+    esac ;;
+  xcodebuild)
+    echo "$*" >>"$commands"
+    # The sender runs in the background. Give it time to try the push on either destination.
+    i=0
+    until grep -q '^simctl push ' "$commands"; do
+      i=$((i + 1)); [ "$i" -lt 100 ] || exit 1; sleep 0.05
+    done
+    [ "$test_case" != test-fails ] || exit 24 ;;
+esac
+STUB
+chmod +x "$sandbox/stub"
+for tool in swift tamok-host curl xcrun xcodebuild; do ln -s stub "$sandbox/$tool"; done
+
+for test_case in passes test-fails create-fails; do
+  export test_case
+  : >"$commands"
+  status=0
+  if [ "$test_case" = test-fails ]; then
+    TAMOK_SIM_ID='' TAMOK_SIM='iPhone 18 Pro' TAMOK_SIM_OS=27.2 scripts/test-push-tap >"$sandbox/output" 2>&1 || status=$?
+  else
+    scripts/test-push-tap >"$sandbox/output" 2>&1 || status=$?
+  fi
+  case "$test_case:$status" in passes:0|test-fails:24|create-fails:23) ;; *) cat "$sandbox/output"; exit 1 ;; esac
+  # Include attempted commands even if the runner ignored a cleanup failure.
+  if grep -Eq 'caller-device|^simctl (keychain|erase) ' "$commands"; then cat "$commands"; exit 1; fi
+  grep -Eq '^simctl create .* test-device-type com.apple.CoreSimulator.SimRuntime.iOS-27-2$' "$commands"
+  if [ "$test_case" = create-fails ]; then
+    if grep -Eq '^simctl (delete|push) |^test ' "$commands"; then cat "$commands"; exit 1; fi
+  else
+    grep -q ' -destination platform=iOS Simulator,id=owned-device ' "$commands"
+    grep -q ' -only-testing:TamokUITests/PushBannerTapUITests$' "$commands"
+    grep -q '^simctl push owned-device ' "$commands"
+    [ "$(grep -cx 'simctl delete owned-device' "$commands")" = 1 ]
+  fi
+done
+echo "e2e simulator guard: passed"

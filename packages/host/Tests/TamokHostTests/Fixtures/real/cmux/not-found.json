@@ -1,0 +1,8 @@
+{
+ "error": {
+  "message": "Workspace not found",
+  "code": "not_found"
+ },
+ "id": "1",
+ "ok": false
+}

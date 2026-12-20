@@ -1,0 +1,47 @@
+[
+  {
+    "sizeControl": {
+      "action": {
+        "take": {}
+      },
+      "owner": {
+        "claim": 1,
+        "epoch": "00000000-0000-0000-0000-000000000001",
+        "pane": "00000000-0000-0000-0000-000000000002"
+      },
+      "requestId": "0",
+      "sessionId": "keeper:one"
+    }
+  },
+  {
+    "sizeControl": {
+      "action": {
+        "resize": {
+          "columns": 83,
+          "rows": 26
+        }
+      },
+      "owner": {
+        "claim": 1,
+        "epoch": "00000000-0000-0000-0000-000000000001",
+        "pane": "00000000-0000-0000-0000-000000000002"
+      },
+      "requestId": "1",
+      "sessionId": "keeper:one"
+    }
+  },
+  {
+    "sizeControl": {
+      "action": {
+        "release": {}
+      },
+      "owner": {
+        "claim": 1,
+        "epoch": "00000000-0000-0000-0000-000000000001",
+        "pane": "00000000-0000-0000-0000-000000000002"
+      },
+      "requestId": "2",
+      "sessionId": "keeper:one"
+    }
+  }
+]

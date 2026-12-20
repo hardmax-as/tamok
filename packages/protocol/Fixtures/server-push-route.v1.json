@@ -1,0 +1,19 @@
+[
+  {
+    "pushRoute" : {
+      "_0" : {
+        "mode" : "direct",
+        "registered" : false
+      }
+    }
+  },
+  {
+    "pushRoute" : {
+      "_0" : {
+        "mode" : "relay",
+        "registered" : true,
+        "relay" : "https://tamok-push.hardmax.no"
+      }
+    }
+  }
+]

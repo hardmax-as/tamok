@@ -1,0 +1,51 @@
+{
+  "snapshot" : {
+    "seq" : 7,
+    "sessions" : [
+      {
+        "agent" : "claude",
+        "branch" : "fix/login",
+        "capabilities" : 31,
+        "cwd" : "/Users/example/dev/app",
+        "id" : "zmx:supa-0001",
+        "pendingPermission" : {
+          "askedAt" : "2026-11-27T16:00:00Z",
+          "choices" : [
+
+          ],
+          "detail" : "npm test -- --watch=false",
+          "evidenceComplete" : true,
+          "id" : "perm-1",
+          "kind" : "toolUse",
+          "summary" : "Run npm test",
+          "tool" : "Bash"
+        },
+        "preview" : "Claude wants to run: npm test",
+        "repoRoot" : "/Users/example/dev/app",
+        "source" : "zmx",
+        "state" : {
+          "needsYou" : {
+            "reason" : "permission"
+          }
+        },
+        "statusSource" : "hook",
+        "title" : "Fix login redirect",
+        "updatedAt" : "2026-11-27T16:00:00Z"
+      },
+      {
+        "agent" : "codex",
+        "capabilities" : 0,
+        "id" : "herdr:pane-2",
+        "source" : "herdr",
+        "state" : {
+          "working" : {
+
+          }
+        },
+        "statusSource" : "stateFile",
+        "title" : "Refactor parser",
+        "updatedAt" : "2026-11-27T16:00:00Z"
+      }
+    ]
+  }
+}

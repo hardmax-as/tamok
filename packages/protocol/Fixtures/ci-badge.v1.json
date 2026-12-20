@@ -1,0 +1,27 @@
+{
+  "checkRuns" : [
+    {
+      "durationSeconds" : 120,
+      "name" : "Unit tests",
+      "state" : "failing",
+      "url" : "https://github.com/example/shop/actions/runs/1"
+    }
+  ],
+  "checks" : "failing",
+  "failingCount" : 1,
+  "metadata" : {
+    "author" : "octocat",
+    "baseBranch" : "main",
+    "body" : "## Summary\n\nFix **checkout**.",
+    "bodyTruncated" : false,
+    "headBranch" : "fix/checkout",
+    "labels" : [
+      "bug"
+    ],
+    "reviewDecision" : "changesRequested"
+  },
+  "number" : 22,
+  "state" : "open",
+  "title" : "Fix checkout",
+  "url" : "https://github.com/example/shop/pull/22"
+}

@@ -1,0 +1,27 @@
+[
+  {
+    "hello" : {
+      "_0" : {
+        "agentSearchVersion" : 1,
+        "deviceId" : "phone",
+        "protocolVersion" : 1
+      }
+    }
+  },
+  {
+    "searchAgentSessions" : {
+      "query" : "lantern",
+      "requestId" : "q",
+      "scope" : {
+        "worktree" : {
+          "_0" : "/tree"
+        }
+      }
+    }
+  },
+  {
+    "deleteAgentSearchIndex" : {
+      "requestId" : "d"
+    }
+  }
+]

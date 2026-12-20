@@ -1,0 +1,36 @@
+{
+  "settings" : {
+    "_0" : {
+      "asOf" : "2026-11-27T16:00:00Z",
+      "canRestart" : false,
+      "devices" : [
+
+      ],
+      "hostName" : "Studio Mac",
+      "keepAwakeMode" : "whileWorking",
+      "njunisEnabled" : false,
+      "notificationPreferences" : {
+        "approvalPriority" : "timeSensitive",
+        "donePriority" : "passive",
+        "minimumDoneSeconds" : 300,
+        "mutedRepoPaths" : [
+          "/Users/example/dev/noisy-repo"
+        ],
+        "mutedSessionIds" : [
+          "zmx:supa-quiet"
+        ],
+        "tier" : "needsYouOnly"
+      },
+      "pushDone" : true,
+      "pushEnabled" : true,
+      "pushLimits" : false,
+      "pushPreview" : true,
+      "restartPending" : [
+
+      ],
+      "tools" : [
+
+      ]
+    }
+  }
+}

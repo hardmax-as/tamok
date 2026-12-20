@@ -1,0 +1,9 @@
+{
+  "readApprovalPage" : {
+    "digest" : "hash",
+    "offset" : 32768,
+    "permissionId" : "p",
+    "requestId" : "r",
+    "sessionId" : "s"
+  }
+}

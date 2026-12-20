@@ -1,0 +1,49 @@
+{
+  "workspaces": [
+    {
+      "id": "ws_auth01",
+      "name": "auth-refresh",
+      "type": "worktree",
+      "branch": "feat/auth-refresh",
+      "is_unread": 0,
+      "deleting_at": null,
+      "updated_at": 1764331200000,
+      "last_opened_at": 1764331200000,
+      "project_name": "demo-app",
+      "main_repo_path": "/Users/example/src/demo-app",
+      "worktree_path": "/Users/example/.paradev/worktrees/demo-app/auth-refresh",
+      "task_title": "Refresh OAuth tokens safely",
+      "task_status": "In Progress",
+      "task_status_type": "started"
+    },
+    {
+      "id": "ws_docs02",
+      "name": "release-notes",
+      "type": "worktree",
+      "branch": "docs/release-notes",
+      "is_unread": 1,
+      "deleting_at": null,
+      "updated_at": 1764330000000,
+      "last_opened_at": 1764330000000,
+      "project_name": "demo-app",
+      "main_repo_path": "/Users/example/src/demo-app",
+      "worktree_path": "/Users/example/.paradev/worktrees/demo-app/release-notes",
+      "task_title": null,
+      "task_status": null,
+      "task_status_type": null
+    },
+    {
+      "id": "ws_deleting03",
+      "name": "stale-cleanup",
+      "type": "worktree",
+      "branch": "chore/old",
+      "is_unread": 0,
+      "deleting_at": 1764329000000,
+      "updated_at": 1764329000000,
+      "last_opened_at": 1764329000000,
+      "project_name": "demo-app",
+      "main_repo_path": "/Users/example/src/demo-app",
+      "worktree_path": "/Users/example/.paradev/worktrees/demo-app/stale-cleanup"
+    }
+  ]
+}

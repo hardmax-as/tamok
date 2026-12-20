@@ -1,0 +1,13 @@
+{
+  "agentType": "web-fetch",
+  "isBuiltIn": true,
+  "description": "description placeholder 1",
+  "toolUseId": "toolu_682c864e0f2aad02e1c4c3d9",
+  "spawnDepth": 1,
+  "requestShape": "foreground",
+  "requestNonInteractive": false,
+  "model": "model placeholder 2",
+  "modelNotNamed": true,
+  "pickedEffortModel": "pickedEffortModel placeholder 3",
+  "finished": true
+}

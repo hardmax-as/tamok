@@ -1,0 +1,16 @@
+[
+  {
+    "closeSession" : {
+      "force" : false,
+      "requestId" : "close-1",
+      "sessionId" : "keeper:r-1234567890"
+    }
+  },
+  {
+    "closeSession" : {
+      "force" : true,
+      "requestId" : "close-2",
+      "sessionId" : "keeper:r-1234567890"
+    }
+  }
+]

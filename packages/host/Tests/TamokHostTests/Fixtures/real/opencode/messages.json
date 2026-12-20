@@ -1,0 +1,28 @@
+{
+  "data": [
+    {
+      "id": "msg_sample0",
+      "time": {
+        "created": 1796587870641
+      },
+      "type": "idle",
+      "outcome": "failed",
+      "error": {
+        "type": "provider.no-route",
+        "message": "Model unavailable: local/fixture"
+      }
+    },
+    {
+      "id": "msg_sample1",
+      "time": {
+        "created": 1796587870637
+      },
+      "text": "Sample user message",
+      "type": "user"
+    }
+  ],
+  "cursor": {
+    "previous": "fixture-cursor",
+    "next": "fixture-cursor"
+  }
+}

@@ -1,0 +1,37 @@
+[
+  {
+    "interruptAndSend" : {
+      "requestId" : "req-6",
+      "sessionId" : "zmx:supa-0001",
+      "text" : "Stop, use pnpm instead"
+    }
+  },
+  {
+    "paste" : {
+      "requestId" : "req-7",
+      "sessionId" : "zmx:supa-0001",
+      "text" : "/Users/example/dev/app/README.md"
+    }
+  },
+  {
+    "sendKey" : {
+      "key" : "backspace",
+      "requestId" : "req-8",
+      "sessionId" : "zmx:supa-0001"
+    }
+  },
+  {
+    "sendKey" : {
+      "key" : "9",
+      "requestId" : "req-9",
+      "sessionId" : "zmx:supa-0001"
+    }
+  },
+  {
+    "sendKey" : {
+      "key" : "ctrlR",
+      "requestId" : "req-10",
+      "sessionId" : "zmx:supa-0001"
+    }
+  }
+]

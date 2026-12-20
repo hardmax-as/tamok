@@ -1,0 +1,1 @@
+{"isDraft":true,"number":12,"state":"OPEN","statusCheckRollup":[{"__typename":"CheckRun","conclusion":"FAILURE","name":"swift","status":"COMPLETED"},{"__typename":"StatusContext","context":"ci/legacy","state":"PENDING"}],"url":"https://github.com/example/app/pull/12"}

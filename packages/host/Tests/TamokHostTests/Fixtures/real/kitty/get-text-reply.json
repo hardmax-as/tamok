@@ -1,0 +1,1 @@
+{"ok": true, "data": "\u001b[mLast login: Sat Nov 28 13:02:28 on ttys080\n\u001b[mexample% printf \"\\033[1;31mred\\033[0m \\342\\234\\263 done\\n\"\n\u001b[m\u001b[22;1;31mred\u001b[22;39m \u2733 done\n\u001b[mexample% \n\n\n\n\n\n\n\n\n\n\n\n"}

@@ -1,0 +1,42 @@
+{
+  "comment": "The push relay's key derivation and request signature (docs/PUSH-RELAY.md, \"Signatures\"), computed independently with openssl. The relay's own tests carry an identical copy; change both or neither.",
+  "registrationKey": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+  "handle": "dGFtb2stdGVzdC1oYW5kbA",
+  "ownerKey": "bES3krwJlDin1Kai0-Jvm7uUGtCYHmyZiki8hjNawjc",
+  "sendKey": "qF5YL4lGHWN1RbpKf2NJ83_j5JgdGphjhdGAHEdJrBs",
+  "requests": [
+    {
+      "name": "push",
+      "key": "send",
+      "method": "POST",
+      "path": "/v1/registrations/dGFtb2stdGVzdC1oYW5kbA/push",
+      "time": "1796342400",
+      "host": "aG9zdC1pbnN0YWxsLWlk",
+      "body": "{\"v\":1,\"kind\":\"needs-you\",\"agent\":\"claude\",\"session\":\"0123456789abcdef0123456789abcdef\"}",
+      "bodySha256": "bc5fe68b7311e631c79b16368c844f59a7e0cc1eb22ede63f1c179c31c2fff3e",
+      "signature": "OlOJS_MpN_R3j5GxgGuzZ1NPHFhU3AoqA8vEb2SeoiQ"
+    },
+    {
+      "name": "refresh",
+      "key": "owner",
+      "method": "PUT",
+      "path": "/v1/registrations/dGFtb2stdGVzdC1oYW5kbA",
+      "time": "1796342400",
+      "host": "",
+      "body": "{\"token\":\"00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff\",\"environment\":\"production\"}",
+      "bodySha256": "4b6935477c72945a4791803fe10ee9350a294eea2fa831a74dc4d24c68c2ba4b",
+      "signature": "pDxnTY0HNXNzXLaQLcC09oOgyvslpGGKo9HG6BwvibQ"
+    },
+    {
+      "name": "unregister",
+      "key": "send",
+      "method": "DELETE",
+      "path": "/v1/registrations/dGFtb2stdGVzdC1oYW5kbA",
+      "time": "1796342400",
+      "host": "aG9zdC1pbnN0YWxsLWlk",
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "signature": "5pH4Cl8A797eMLp_cg0R_PWnsX0K8qxLXMjyU4RHapg"
+    }
+  ]
+}

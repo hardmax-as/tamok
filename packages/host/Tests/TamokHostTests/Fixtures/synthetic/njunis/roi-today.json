@@ -1,0 +1,9 @@
+{
+  "rows": [
+    {"clientName": "Example Client", "repoName": "example-app", "unionMs": 5400000, "billedAmount": 1875, "billedCurrency": "NOK", "aiCosts": [], "marginAmount": 1875, "multiplier": null, "tokensInformational": false},
+    {"clientName": "Other Client", "repoName": "side-project", "unionMs": 1800000, "billedAmount": 475, "billedCurrency": "NOK", "aiCosts": [], "marginAmount": 475, "multiplier": null, "tokensInformational": false}
+  ],
+  "costsByCurrency": [],
+  "subscriptionByCurrency": [],
+  "perTokenUsd": 0
+}

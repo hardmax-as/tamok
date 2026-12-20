@@ -1,0 +1,23 @@
+{
+  "startTs": 1795737600000,
+  "endTs": 1795795200000,
+  "totalMs": 8100000,
+  "sumMs": 8100000,
+  "breakdown": [
+    {
+      "label": "example-app",
+      "unionMs": 5400000,
+      "sumMs": 5400000
+    },
+    {
+      "label": "side-project",
+      "unionMs": 1800000,
+      "sumMs": 1800000
+    },
+    {
+      "label": "notes",
+      "unionMs": 900000,
+      "sumMs": 900000
+    }
+  ]
+}

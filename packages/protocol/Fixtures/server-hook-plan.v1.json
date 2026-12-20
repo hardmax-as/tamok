@@ -1,0 +1,36 @@
+{
+  "hookPlan" : {
+    "_0" : {
+      "action" : "install",
+      "expiresAt" : "2026-11-27T16:05:00Z",
+      "files" : [
+        {
+          "agent" : "claude",
+          "backupPath" : "~/.claude/settings.json.tamok-backup-20261127-160000",
+          "change" : "modify",
+          "eventsAdded" : [
+            "PermissionRequest",
+            "Notification",
+            "Stop"
+          ],
+          "eventsRemoved" : [
+
+          ],
+          "path" : "~/.claude/settings.json"
+        },
+        {
+          "agent" : "codex",
+          "change" : "create",
+          "eventsAdded" : [
+            "SessionStart"
+          ],
+          "eventsRemoved" : [
+
+          ],
+          "path" : "~/.codex/hooks.json"
+        }
+      ],
+      "id" : "plan-1"
+    }
+  }
+}

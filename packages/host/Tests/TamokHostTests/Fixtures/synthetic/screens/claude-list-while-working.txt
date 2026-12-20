@@ -1,0 +1,11 @@
+⏺ There are two ways to fix it:
+  1. Keep the cache and add a TTL
+  2. Drop the cache entirely
+
+✻ Pondering… (12s · ↑ 1.2k tokens · esc to interrupt)
+
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ ❯ 1. keep it                                                                 │
+│   2. or drop it                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  ⏵⏵ accept edits on (shift+tab to cycle)

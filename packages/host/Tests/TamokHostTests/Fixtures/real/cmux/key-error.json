@@ -1,0 +1,11 @@
+{
+ "id": "1",
+ "ok": false,
+ "error": {
+  "code": "invalid_params",
+  "message": "Unknown key",
+  "data": {
+   "key": "1"
+  }
+ }
+}

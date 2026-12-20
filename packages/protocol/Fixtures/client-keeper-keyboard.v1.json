@@ -1,0 +1,26 @@
+[
+  {
+    "sendKey" : {
+      "key" : "escape",
+      "requestId" : "r-1",
+      "sessionId" : "keeper:build",
+      "terminalInstance" : "5E0F0C8A-7A57-4A9B-9C1E-3C1A0E6B2F10"
+    }
+  },
+  {
+    "interruptAndSend" : {
+      "requestId" : "r-2",
+      "sessionId" : "keeper:build",
+      "terminalInstance" : "5E0F0C8A-7A57-4A9B-9C1E-3C1A0E6B2F10",
+      "text" : "stop"
+    }
+  },
+  {
+    "paste" : {
+      "requestId" : "r-3",
+      "sessionId" : "keeper:build",
+      "terminalInstance" : "5E0F0C8A-7A57-4A9B-9C1E-3C1A0E6B2F10",
+      "text" : "make test"
+    }
+  }
+]

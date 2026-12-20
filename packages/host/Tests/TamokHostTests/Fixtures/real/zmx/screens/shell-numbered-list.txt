@@ -1,0 +1,11 @@
+
+
+
+
+Here is the plan:
+
+1. Read the config
+2. Update the parser
+3. Run the tests
+
+sh-3.2$

@@ -1,0 +1,9 @@
+# SwiftFormat config (version pinned in mise.toml). The pre-commit hook and CI run --lint; never auto-fix in hooks.
+--swift-version 6.0
+--language-mode 6
+--indent 2
+--maxwidth 120
+--wraparguments before-first
+--wrapcollections before-first
+--self remove
+--exclude **/.build,DerivedData

@@ -1,0 +1,25 @@
+{
+  "startOptions" : {
+    "_0" : {
+      "conversations" : [
+
+      ],
+      "launchModels" : {
+        "claude" : [
+          {
+            "efforts" : [
+              "high"
+            ],
+            "name" : "opus"
+          }
+        ]
+      },
+      "path" : "/example/shop",
+      "repoId" : "/example/shop",
+      "requestId" : "models",
+      "targets" : [
+
+      ]
+    }
+  }
+}

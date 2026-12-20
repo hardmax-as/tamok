@@ -1,0 +1,120 @@
+---
+import ChangelogLayout from "../../layouts/ChangelogLayout.astro";
+import { buildChangelogReleases, renderInlineMarkdown } from "../../lib/changelog";
+
+const releases = buildChangelogReleases();
+const workspaceCount = releases.filter((r) => r.platform === "workspace").length;
+const iphoneCount = releases.filter((r) => r.platform === "iphone").length;
+---
+
+<ChangelogLayout
+  title="Changelog — Tamok"
+  description="Release history for Tamok Workspace (macOS), Tamok for iPhone (iOS), tamok-host, and rosta — synced automatically from the repository changelogs."
+  canonicalPath="/changelog"
+>
+  <main class="changelog-shell">
+    <header class="changelog-hero">
+      <div class="docs-breadcrumb">
+        <a href="/">Tamok</a>
+        <span class="docs-breadcrumb-sep" aria-hidden="true">›</span>
+        <span>Changelog</span>
+      </div>
+      <h1>Changelog</h1>
+      <p>
+        Every release of Tamok Workspace (macOS) and Tamok for iPhone (iOS), published
+        automatically from the repository changelogs alongside our Sparkle update feed.
+      </p>
+
+      <div class="changelog-toolbar">
+        <div class="changelog-filters" role="group" aria-label="Filter releases by platform">
+          <button
+            type="button"
+            class="changelog-filter-btn"
+            data-changelog-filter="all"
+            aria-pressed="true"
+          >
+            All <span class="changelog-filter-count">{releases.length}</span>
+          </button>
+          <button
+            type="button"
+            class="changelog-filter-btn"
+            data-changelog-filter="workspace"
+            aria-pressed="false"
+          >
+            Workspace (macOS) <span class="changelog-filter-count">{workspaceCount}</span>
+          </button>
+          <button
+            type="button"
+            class="changelog-filter-btn"
+            data-changelog-filter="iphone"
+            aria-pressed="false"
+          >
+            iPhone (iOS) <span class="changelog-filter-count">{iphoneCount}</span>
+          </button>
+        </div>
+
+        <a class="changelog-rss-btn" href="/changelog.xml">
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M4 11a9 9 0 0 1 9 9"></path>
+            <path d="M4 4a16 16 0 0 1 16 16"></path>
+            <circle cx="5" cy="19" r="1"></circle>
+          </svg>
+          <span>RSS feed</span>
+        </a>
+      </div>
+    </header>
+
+    <section aria-label="Release timeline">
+      {
+        releases.map((release) => {
+          const previewBullets = release.bullets.slice(0, 4);
+          const remaining = release.bullets.length - previewBullets.length;
+          return (
+            <article
+              class="changelog-entry"
+              id={release.slug}
+              data-release-platform={release.platform}
+            >
+              <div class="changelog-entry-meta">
+                <time class="changelog-date" datetime={release.date}>
+                  {release.dateFormatted}
+                </time>
+                <span class="changelog-platform-pill" data-platform={release.platform}>
+                  {release.platformLabel}
+                </span>
+                <a class="changelog-version-link" href={`/changelog/${release.slug}`}>
+                  Version {release.version}
+                </a>
+              </div>
+
+              <div class="changelog-body">
+                <h2 class="changelog-entry-title">
+                  <a href={`/changelog/${release.slug}`}>{release.title}</a>
+                </h2>
+                <p class="changelog-entry-sub">{release.summary}</p>
+                <ul class="changelog-bullets">
+                  {previewBullets.map((bullet) => (
+                    <li set:html={renderInlineMarkdown(bullet)} />
+                  ))}
+                </ul>
+                <a class="changelog-more-link" href={`/changelog/${release.slug}`}>
+                  {remaining > 0 ? `Read all ${release.bullets.length} changes →` : "Read more →"}
+                </a>
+              </div>
+            </article>
+          );
+        })
+      }
+    </section>
+  </main>
+</ChangelogLayout>

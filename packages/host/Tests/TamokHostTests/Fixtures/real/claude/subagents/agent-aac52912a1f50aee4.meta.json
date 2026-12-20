@@ -1,0 +1,14 @@
+{
+  "agentType": "general-purpose",
+  "isBuiltIn": true,
+  "launchedWithDefaults": true,
+  "description": "description placeholder 1",
+  "toolUseId": "toolu_0e287c195ffb6f15b1d98ee6",
+  "spawnDepth": 1,
+  "requestShape": "background",
+  "requestNonInteractive": true,
+  "model": "model placeholder 2",
+  "pickedEffortModel": "pickedEffortModel placeholder 3",
+  "modelNotNamed": true,
+  "finished": true
+}

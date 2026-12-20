@@ -1,0 +1,5 @@
+{"type":"session","version":3,"id":"fixture-session","cwd":"/work/feature","timestamp":"2026-11-01T00:00:00Z","parentSession":"/ignored/parent.jsonl"}
+{"type":"message","id":"root","parentId":null,"timestamp":"2026-11-01T00:00:01Z","message":{"role":"user","content":"Choose a color"}}
+{"type":"message","id":"old","parentId":"root","timestamp":"2026-11-01T00:00:02Z","message":{"role":"assistant","content":[{"type":"text","text":"Abandoned branch"}]}}
+{"type":"branch_summary","id":"fork","parentId":"root","fromId":"old","summary":"Tried blue"}
+{"type":"message","id":"new","parentId":"fork","message":{"role":"assistant","content":[{"type":"thinking","thinking":"hidden"},{"type":"text","text":"Green"}]}}

@@ -1,0 +1,73 @@
+[
+  {
+    "snapshot" : {
+      "seq" : 19,
+      "sessions" : [
+        {
+          "agent" : "gemini",
+          "agentSessionID" : "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "branch" : "fix/parser-timeout",
+          "capabilities" : 79,
+          "cwd" : "/Users/example/dev/app",
+          "id" : "zmx:supa-gemini~11111111-2222-4333-8444-555555555555~aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "inboxRow" : {
+            "activityLine" : "Updated the parser timeout to 5 seconds and verified the fix.",
+            "lastActivityAt" : "2026-11-27T15:59:30Z"
+          },
+          "model" : {
+            "effort" : "xhigh",
+            "name" : "gemini-4-neon",
+            "observedAt" : "2026-11-27T16:00:00Z"
+          },
+          "preview" : "Updated the parser timeout to 5 seconds and verified the fix.",
+          "repoRoot" : "/Users/example/dev/app",
+          "source" : "zmx",
+          "state" : {
+            "idle" : {
+
+            }
+          },
+          "statusSource" : "stateFile",
+          "terminalInstance" : "11111111-2222-4333-8444-555555555555",
+          "title" : "Fix parser timeout",
+          "updatedAt" : "2026-11-27T16:00:00Z"
+        }
+      ]
+    }
+  },
+  {
+    "transcript" : {
+      "entries" : [
+        {
+          "id" : "step-0",
+          "role" : "user",
+          "text" : "Run the unit tests and fix the timeout.",
+          "timestamp" : "2026-11-27T15:59:00Z"
+        },
+        {
+          "id" : "step-1:tool:0",
+          "role" : "tool",
+          "text" : "swift test --filter ParserTests",
+          "timestamp" : "2026-11-27T15:59:15Z",
+          "toolName" : "run_command",
+          "toolResult" : {
+            "endedAt" : "2026-11-27T15:59:20Z",
+            "failed" : false,
+            "imageIDs" : [
+
+            ],
+            "output" : "All tests passed."
+          }
+        },
+        {
+          "id" : "step-2",
+          "role" : "assistant",
+          "text" : "Updated the parser timeout to 5 seconds and verified the fix.",
+          "timestamp" : "2026-11-27T15:59:30Z"
+        }
+      ],
+      "replace" : true,
+      "sessionId" : "zmx:supa-gemini~11111111-2222-4333-8444-555555555555~aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+    }
+  }
+]

@@ -1,0 +1,147 @@
+[
+  {
+    "pid": 5701,
+    "cwd": "/Users/example/project-1",
+    "kind": "interactive",
+    "startedAt": 1795724792296,
+    "sessionId": "65fda135-3c89-411b-8179-51e50423a9d4",
+    "name": "name placeholder 2",
+    "status": "idle"
+  },
+  {
+    "pid": 5851,
+    "cwd": "/Users/example/project-3",
+    "kind": "interactive",
+    "startedAt": 1795724818140,
+    "sessionId": "afae488a-02f6-4bfc-8f38-1d50338d37cc",
+    "name": "name placeholder 4",
+    "status": "idle"
+  },
+  {
+    "pid": 5992,
+    "cwd": "/Users/example/project-5",
+    "kind": "interactive",
+    "startedAt": 1795724828984,
+    "sessionId": "941ebfe1-b3ce-484d-83d4-2b3a6185cb6a",
+    "name": "name placeholder 6",
+    "status": "busy"
+  },
+  {
+    "pid": 6798,
+    "cwd": "/Users/example/project-7",
+    "kind": "interactive",
+    "startedAt": 1795724904413,
+    "sessionId": "512cb188-048e-424f-8949-d86f64534717",
+    "name": "name placeholder 8",
+    "status": "idle"
+  },
+  {
+    "pid": 83220,
+    "cwd": "/Users/example/project-9",
+    "kind": "interactive",
+    "startedAt": 1795759920953,
+    "sessionId": "47d1b1cc-525b-4d8d-832d-0d6091d84e3c",
+    "name": "name placeholder 10",
+    "status": "idle"
+  },
+  {
+    "pid": 29045,
+    "cwd": "/Users/example/project-11",
+    "kind": "interactive",
+    "startedAt": 1795762359372,
+    "sessionId": "3e4f50f4-27bf-4367-83f5-a4e27ee5051e",
+    "name": "name placeholder 12",
+    "status": "idle"
+  },
+  {
+    "pid": 29811,
+    "cwd": "/Users/example/project-13",
+    "kind": "interactive",
+    "startedAt": 1795771331494,
+    "sessionId": "44c4d6a5-40ca-4e3d-8536-78e537d81099",
+    "name": "name placeholder 14",
+    "status": "idle"
+  },
+  {
+    "pid": 15593,
+    "cwd": "/Users/example/project-15",
+    "kind": "interactive",
+    "startedAt": 1795784058257,
+    "sessionId": "bf32fd87-8632-4e74-8fed-5e560629234b",
+    "name": "name placeholder 16",
+    "status": "idle"
+  },
+  {
+    "pid": 39827,
+    "cwd": "/Users/example/project-17",
+    "kind": "interactive",
+    "startedAt": 1795785271113,
+    "sessionId": "e0d64005-9334-46c9-8327-822c135415b6",
+    "name": "name placeholder 18",
+    "status": "idle"
+  },
+  {
+    "pid": 47618,
+    "cwd": "/Users/example/project-19",
+    "kind": "interactive",
+    "startedAt": 1795786790548,
+    "sessionId": "99dffb96-d0d3-4590-8b6f-d380b8562e33",
+    "name": "name placeholder 20",
+    "status": "waiting",
+    "waitingFor": "dialog open"
+  },
+  {
+    "pid": 35266,
+    "cwd": "/Users/example/project-21",
+    "kind": "interactive",
+    "startedAt": 1795791814703,
+    "sessionId": "e191ce7e-b8ff-4500-8470-fdef6b145f25",
+    "name": "name placeholder 22",
+    "status": "idle"
+  },
+  {
+    "pid": 44760,
+    "cwd": "/Users/example/project-23",
+    "kind": "interactive",
+    "startedAt": 1795795237078,
+    "sessionId": "2dca92b2-f8e8-47c3-892a-25b00999e08a",
+    "name": "name placeholder 24",
+    "status": "busy"
+  },
+  {
+    "pid": 83152,
+    "cwd": "/Users/example/project-25",
+    "kind": "interactive",
+    "startedAt": 1795799935837,
+    "sessionId": "bb5d9f0b-0120-4048-8a63-ca517e66e1b8",
+    "name": "name placeholder 26",
+    "status": "idle"
+  },
+  {
+    "pid": 97894,
+    "cwd": "/Users/example/project-27",
+    "kind": "interactive",
+    "startedAt": 1795800045070,
+    "sessionId": "4d43fb54-e9eb-41ae-84c7-3c648025c577",
+    "name": "name placeholder 28",
+    "status": "idle"
+  },
+  {
+    "pid": 32251,
+    "cwd": "/Users/example/project-29",
+    "kind": "interactive",
+    "startedAt": 1795803208302,
+    "sessionId": "947f39c5-5227-4ec0-8a85-6c7301ec1123",
+    "name": "name placeholder 30",
+    "status": "busy"
+  },
+  {
+    "pid": 33428,
+    "cwd": "/Users/example/project-31",
+    "kind": "interactive",
+    "startedAt": 1795803211855,
+    "sessionId": "de3acd34-ae7c-4abb-8f8d-c1e3b09e4e1c",
+    "name": "name placeholder 32",
+    "status": "idle"
+  }
+]

@@ -1,0 +1,46 @@
+{
+  "worktreeCleanup" : {
+    "report" : {
+      "items" : [
+        {
+          "activeAgentNames" : [
+            "claude"
+          ],
+          "branch" : "main",
+          "dirtyFileCount" : 0,
+          "diskBytes" : 1240000000,
+          "hasLiveTerminal" : true,
+          "id" : "/Users/demo/dev/shop",
+          "isMainCheckout" : true,
+          "lastActivity" : "2025-12-14T15:59:00Z",
+          "path" : "/Users/demo/dev/shop",
+          "repositoryName" : "shop",
+          "repositoryRoot" : "/Users/demo/dev/shop"
+        },
+        {
+          "activeAgentNames" : [
+
+          ],
+          "branch" : "feat/auth",
+          "dirtyFileCount" : 0,
+          "diskBytes" : 420000000,
+          "hasLiveTerminal" : false,
+          "id" : "/Users/demo/.worktrees/shop/feat-auth",
+          "isMainCheckout" : false,
+          "lastActivity" : "2025-12-13T16:00:00Z",
+          "path" : "/Users/demo/.worktrees/shop/feat-auth",
+          "pullRequest" : {
+            "number" : 42,
+            "state" : "merged",
+            "title" : "Add OAuth PKCE"
+          },
+          "repositoryName" : "shop",
+          "repositoryRoot" : "/Users/demo/dev/shop"
+        }
+      ],
+      "scannedAt" : "2025-12-14T16:00:00Z",
+      "truncated" : false
+    },
+    "requestId" : "wt-read-1"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "fileDiff" : {
+    "_0" : {
+      "binary" : false,
+      "lines" : [
+        {
+          "kind" : "meta",
+          "text" : "diff --git a/Sources/Config/Parser.swift b/Sources/Config/Parser.swift"
+        },
+        {
+          "kind" : "hunk",
+          "text" : "@@ -10,3 +10,3 @@ struct Parser {"
+        },
+        {
+          "kind" : "context",
+          "newLine" : 10,
+          "oldLine" : 10,
+          "text" : "  let source: String"
+        },
+        {
+          "kind" : "removed",
+          "oldLine" : 11,
+          "text" : "  var index = 0"
+        },
+        {
+          "kind" : "added",
+          "newLine" : 11,
+          "text" : "  var lexer: Lexer"
+        }
+      ],
+      "path" : "Sources/Config/Parser.swift",
+      "sessionId" : "zmx:supa-0001",
+      "truncated" : false
+    }
+  }
+}

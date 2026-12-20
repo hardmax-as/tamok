@@ -1,0 +1,262 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout
+  title="Privacy Policy — Tamok"
+  description="Privacy policy for Tamok for iPhone, Tamok Workspace for macOS, and tamok-host by Hardmax AS. No Tamok account, no third-party analytics SDKs (aggregate update and download counters only), direct over your own Tailscale network."
+  canonicalPath="/privacy"
+>
+  <main class="prose">
+    <header class="prose-header">
+      <p class="eyebrow">Privacy Policy</p>
+      <h1>Privacy Policy</h1>
+      <p class="prose-meta">
+        Covers <strong>Tamok for iPhone</strong>,{" "}
+        <strong>Tamok Workspace for macOS</strong>, and standalone{" "}
+        <strong><code>tamok-host</code></strong> · Last updated{" "}
+        <time datetime="2026-12-19">19 December 2026</time>
+      </p>
+    </header>
+
+    <section class="prose-section" id="who-we-are">
+      <h2>1. Who we are</h2>
+      <p>
+        Tamok is built and operated by <strong>Hardmax AS</strong> (Norwegian
+        organization number <strong>936 143 202</strong>), Oslo, Norway.
+      </p>
+      <p>
+        If you have questions about privacy or want to exercise your rights,
+        email <a href="mailto:privacy@hardmax.no">privacy@hardmax.no</a> (or{" "}
+        <a href="mailto:support@hardmax.no">support@hardmax.no</a>).
+      </p>
+    </section>
+
+    <section class="prose-section" id="what-stays-with-you">
+      <h2>2. What stays with you</h2>
+      <p>
+        Tamok requires no Tamok account. Your iPhone connects directly to your
+        own computer over your own private Tailscale network (which uses your
+        free Tailscale account on both devices).
+      </p>
+      <ul>
+        <li>
+          <strong>Session data stays on your devices:</strong> conversations,
+          source code, terminal output, file changes, attachments, and device
+          pairing details stay between your own computer and your iPhone.
+        </li>
+        <li>
+          <strong>On-device voice:</strong> two-way voice transcription runs on
+          your iPhone using Apple’s on-device speech recognition. Audio is not
+          sent to Hardmax.
+        </li>
+        <li>
+          <strong>Camera and Photos:</strong> images you choose or capture are
+          uploaded only to your own paired computer over your private network.
+        </li>
+        <li>
+          <strong>Demo Mode:</strong> runs entirely locally on your iPhone
+          using bundled sample data.
+        </li>
+      </ul>
+      <p>
+        Third-party coding agents you run on your computer (such as Claude Code,
+        Codex, Google Antigravity, or OpenCode) and Tailscale are separate
+        services operated under their own privacy policies.
+      </p>
+    </section>
+
+    <section class="prose-section" id="what-hardmax-receives">
+      <h2>3. What Hardmax receives</h2>
+      <p>
+        We collect only the minimum technical data needed to keep the apps
+        reliable and deliver optional services you turn on:
+      </p>
+      <ul>
+        <li>
+          <strong>Crash reports (off by default, opt-in across iPhone,
+            Workspace, and <code>tamok-host</code>):</strong>{" "}
+          nothing is sent unless you turn crash reports on in{" "}
+          <strong>Settings → About → Crash reports</strong> on iPhone,{" "}
+          <strong>Settings → General → Crash reports</strong> in Tamok
+          Workspace, or set <code>"crashReportingEnabled": true</code> in{" "}
+          <code>tamok-host</code>’s <code>config.json</code>. When on, technical
+          stack traces, app version, OS version, and device model are sent to{" "}
+          <strong>Sentry (EU)</strong>. Reports never include prompts,
+          transcripts, diffs, or terminal output, and undergo best-effort local
+          scrubbing on your device before sending to strip identifiers, file
+          paths, network addresses, headers, and common API tokens. Turning the
+          setting off stops further reports immediately.
+        </li>
+        <li>
+          <strong>Support and feedback:</strong> only when you choose to email{" "}
+          <a href="mailto:support@hardmax.no">support@hardmax.no</a> or
+          submit the in-app <strong>Send Feedback</strong> form. Direct in-app
+          submissions post your message (and optional scrubbed diagnostics only
+          when you toggle them on; shown to you in full beforehand) to{" "}
+          <code>tamok-notify.hardmax.no</code> on <strong>Cloudflare</strong>,
+          which forwards the message to Hardmax’s internal{" "}
+          <strong>Slack</strong> support channel without storing IP addresses or
+          device identifiers.
+        </li>
+        <li>
+          <strong>Open-source contributions (DCO 1.1):</strong> if you contribute
+          code to Tamok, your name and e-mail address in commits and{" "}
+          <code>Signed-off-by</code> lines become part of the public git
+          history, where they are kept permanently to record where the code
+          came from.
+        </li>
+        <li>
+          <strong>Push relay (opt-in, off unless enabled):</strong> if you turn
+          on push notifications through the Hardmax push relay, the relay stores
+          only your iPhone push token, a random registration ID, and creation
+          and last-used timestamps on <strong>Cloudflare (EU)</strong>.
+          Notification previews are end-to-end encrypted using a key held only
+          by your computer and your iPhone. The relay stores no message content
+          and no IP addresses. Notifications are delivered through Apple Push
+          Notification service (APNs).
+        </li>
+        <li>
+          <strong>Workspace update checks and website download counts (macOS):</strong>{" "}
+          Tamok Workspace periodically checks the signed Sparkle feed at{" "}
+          <code>tamok-notify.hardmax.no/v1/appcast.xml</code> to see whether a
+          newer signed release is available (you can disable automatic update
+          checks in Settings). That endpoint increments an aggregate daily check
+          counter by app version (stored in the EU with no IP addresses, cookies,
+          or device identifiers) and proxies the signed <code>appcast.xml</code>{" "}
+          from <code>tamok-updates.hardmax.no</code>. Download buttons on{" "}
+          <code>tamok.dev</code> pass through <code>tamok-notify.hardmax.no</code>{" "}
+          to increment an aggregate daily download counter (stored in the EU
+          with no IP addresses, cookies, user-agent strings, or device
+          identifiers) and post a transient internal release notification with
+          coarse request metadata (country/region, OS/browser family, primary
+          language, and referring domain) before redirecting to the signed DMG
+          on <code>tamok-updates.hardmax.no</code>.
+        </li>
+      </ul>
+      <div class="callout">
+        <p>
+          <strong>Zero tracking:</strong> Tamok contains zero advertising, zero
+          analytics SDKs, zero third-party behavioral tracking, and zero sale or
+          sharing of personal data for marketing.
+        </p>
+      </div>
+    </section>
+
+    <section class="prose-section" id="purpose-and-legal-basis">
+      <h2>4. Purpose and legal basis</h2>
+      <ul>
+        <li>
+          <strong>Consent (GDPR Art. 6(1)(a) and the Norwegian Electronic
+            Communications Act (ekomloven) § 3-15):</strong>{" "}
+          scrubbed crash reporting, which stores and reads crash data on your
+          device. It stays off until you turn it on, and you can withdraw
+          consent at any time in Settings; withdrawing does not affect reports
+          already sent.
+        </li>
+        <li>
+          <strong>Legitimate interest (GDPR Art. 6(1)(f)):</strong> signed macOS
+          update checks to deliver security and bug fixes (can be turned off in
+          Settings), and keeping contributors’ names and e-mail addresses in the
+          public git history for code provenance.
+        </li>
+        <li>
+          <strong>Performance of a requested service (GDPR Art. 6(1)(b)):</strong>{" "}
+          delivering notifications through the opt-in push relay when you enable
+          it, and responding to support or feedback messages you initiate.
+        </li>
+      </ul>
+    </section>
+
+    <section class="prose-section" id="processors">
+      <h2>5. Processors and international transfers</h2>
+      <p>Hardmax AS uses the following infrastructure processors:</p>
+      <ul>
+        <li>
+          <strong>Sentry (EU data residency):</strong> stores locally scrubbed
+          crash reports, only when you have turned crash reports on.
+        </li>
+        <li>
+          <strong>Cloudflare:</strong> hosts the opt-in push relay registration
+          state and aggregate daily update-check and website DMG download counts
+          in the EU, relays user-initiated in-app feedback, and serves the static
+          website <code>tamok.dev</code> and signed macOS update feed over
+          Cloudflare’s global network (no user accounts or session data).
+        </li>
+        <li>
+          <strong>Slack:</strong> receives user-initiated messages you submit
+          through the in-app <strong>Send Feedback</strong> form in Hardmax’s
+          internal support channel.
+        </li>
+        <li>
+          <strong>Apple (APNs):</strong> delivers push notifications to your
+          iPhone when push notifications are enabled.
+        </li>
+      </ul>
+      <p>
+        Where any processor transfers data outside the EEA, transfers rely on
+        European Commission Standard Contractual Clauses (SCCs) or an applicable
+        adequacy decision.
+      </p>
+    </section>
+
+    <section class="prose-section" id="retention">
+      <h2>6. Retention</h2>
+      <ul>
+        <li>
+          <strong>Crash reports:</strong> retained for up to <strong>90
+            days</strong> in Sentry, then deleted automatically.
+        </li>
+        <li>
+          <strong>Push relay registrations:</strong> deleted immediately when
+          you unpair a device or turn off the push relay, immediately if APNs
+          reports an invalid token, or automatically after <strong>60
+            days</strong> of inactivity.
+        </li>
+        <li>
+          <strong>In-app feedback:</strong> messages sent with{" "}
+          <strong>Send Feedback</strong> are deleted from Hardmax’s Slack
+          support channel when your request is resolved, and no later than{" "}
+          <strong>12 months</strong> after we receive them.
+        </li>
+        <li>
+          <strong>Support correspondence:</strong> retained only for as long as
+          needed to resolve your request and comply with applicable legal
+          obligations.
+        </li>
+        <li>
+          <strong>Open-source contributions:</strong> names and e-mail addresses
+          in commits and DCO sign-offs are kept permanently as part of the
+          public project history.
+        </li>
+      </ul>
+    </section>
+
+    <section class="prose-section" id="your-rights">
+      <h2>7. Your rights</h2>
+      <p>
+        Under the General Data Protection Regulation (GDPR), you have the right
+        to request access to, correction of, deletion of, restriction of, or
+        portability of your personal data, to object to processing based on
+        legitimate interest, and to withdraw consent at any time. Contact{" "}
+        <a href="mailto:privacy@hardmax.no">privacy@hardmax.no</a> to make a
+        request.
+      </p>
+      <p>
+        You also have the right to lodge a complaint with the Norwegian Data
+        Protection Authority (<strong>Datatilsynet</strong>) at{" "}
+        <a href="https://www.datatilsynet.no/" rel="noopener noreferrer"
+          >datatilsynet.no</a
+        >.
+      </p>
+    </section>
+
+    <section class="prose-section" id="changes">
+      <h2>8. Changes to this policy</h2>
+      <p>
+        When Tamok for iPhone or Tamok Workspace changes in a way that affects
+        how data is handled, we update this page and set a new date at the top.
+      </p>
+    </section>
+  </main>
+</BaseLayout>

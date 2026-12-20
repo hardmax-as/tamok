@@ -1,0 +1,20 @@
+{
+  "id": "assistant:0",
+  "role": "tool",
+  "text": "~/notes/example.png",
+  "timestamp": "2026-10-23T18:42:23Z",
+  "toolName": "Read",
+  "toolResult": {
+    "endedAt": "2026-10-23T18:42:25Z",
+    "failed": false,
+    "imageIDs": [
+      "image:52faeddd9dd22765c23ab437bee910e35e4c37143b7807e676b744a375b8ebf5"
+    ]
+  },
+  "toolFilePaths": [
+    "~/notes/example.png"
+  ],
+  "fileRefusals": {
+    "~/notes/example.png": "outsideFolders"
+  }
+}

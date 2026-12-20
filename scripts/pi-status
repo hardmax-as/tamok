@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Install or remove the optional Pi status extension in the selected global agent directory."""
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import sys
+
+if sys.argv[1:] not in (["install"], ["remove"]):
+    sys.exit("usage: scripts/pi-status install|remove")
+agent = Path(os.environ.get("PI_CODING_AGENT_DIR") or "~/.pi/agent").expanduser()
+if not agent.is_absolute():
+    sys.exit("Pi agent directory must be absolute")
+source = Path(__file__).resolve().parents[1] / "packages/host/pi/status.ts"
+folder = agent / "extensions" / "tamok-status"
+entry = folder / "index.ts"
+if sys.argv[1] == "install":
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        folder.mkdir(mode=0o700)
+    except FileExistsError:
+        if folder.is_symlink() or not entry.is_symlink() or entry.readlink() != source:
+            sys.exit("The extension directory already exists; leaving it intact.")
+    else:
+        try:
+            entry.symlink_to(source)
+        except OSError:
+            folder.rmdir()
+            raise
+else:
+    if not folder.exists():
+        sys.exit(0)
+    if folder.is_symlink() or not entry.is_symlink() or entry.readlink() != source:
+        sys.exit("The extension is not this checkout's link; leaving it intact.")
+    entry.unlink()
+    for snapshot in folder.iterdir():
+        match = re.fullmatch(r"live-([1-9][0-9]*)-[0-9a-f-]{36}\.json", snapshot.name)
+        if not match:
+            continue
+        try:
+            with os.fdopen(os.open(snapshot, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW), "rb") as f:
+                st = os.fstat(f.fileno())
+                if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or st.st_size != 1024:
+                    continue
+                report = json.loads(f.read(1024))
+                if (isinstance(report, dict) and report.get("version") == 1 and report.get("pid") == int(match[1])
+                        and os.path.samestat(st, snapshot.lstat())):
+                    snapshot.unlink()
+        except (OSError, ValueError):
+            continue
+    if not any(folder.iterdir()):
+        folder.rmdir()
+print("Reload Pi extensions or use the next Pi session for this change.")

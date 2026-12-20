@@ -1,0 +1,215 @@
+#!/usr/bin/python3 -I
+"""scrub-fixture: turn a real session file into a committable test fixture.
+
+Keeps the JSON shape and the field set; replaces every message text, title, path, name, id and
+command with deterministic placeholders. Only values under an allow-list of structural keys
+(type, role, status, kind, timestamps, booleans, numbers) survive unchanged.
+
+  scripts/scrub-fixture <kind> <input> <output> [--max-lines N] [--types t1,t2]
+
+Kinds:
+  json      one JSON document (Claude ~/.claude/sessions/<pid>.json, `claude agents --json`, herdr replies)
+  jsonl     JSON Lines (Claude transcripts, Codex rollouts, Codex session_index.jsonl)
+  zmx-ls    `zmx ls` output (tab-separated key=value lines)
+
+--max-lines keeps at most N lines per top-level `type` (jsonl) so fixtures stay small;
+--types keeps only lines whose top-level `type` is listed.
+
+Never commit the input. Review the output (grep for your name, paths, repo names) before committing.
+"""
+import argparse
+import hashlib
+import json
+import re
+import sys
+
+KEEP_KEYS = {
+    "type", "role", "status", "kind", "entrypoint", "nameSource", "stop_reason", "subtype",
+    "agent_status", "source", "format", "originator", "model_provider", "history_mode",
+    "thread_source", "permissionMode", "userType", "peerProtocol", "phase", "collaboration_mode_kind",
+    "timestamp", "started_at", "completed_at", "updated_at", "waitingFor", "pidDomain", "version",
+    "cli_version", "level", "operation", "mode", "effort", "reason", "sessionKind", "requestShape",
+    # Usage limits (Codex `rate_limits`, Claude `cachedUsageUtilization.utilization.limits[]`).
+    "limit_id", "plan_type", "rate_limit_reached_type", "group", "severity", "resets_at",
+}
+TOOL_NAMES = {
+    "Bash", "Read", "Edit", "Write", "Grep", "Glob", "Task", "Agent", "WebFetch", "WebSearch",
+    "TodoWrite", "AskUserQuestion", "ExitPlanMode", "Skill", "apply_patch", "exec_command",
+    "shell", "write_stdin", "update_plan", "view_image", "local_shell",
+}
+SAFE_KEY = re.compile(r"^(?!.*__)[A-Za-z_][A-Za-z0-9_]{0,48}$")
+DROP_TYPES = {"world_state", "api-request", "api-request-blob", "attachment", "file-history-snapshot"}
+TOOL_CALL_TYPES ={"tool_use", "function_call", "custom_tool_call", "local_shell_call"}
+# Claude Code subagent ids and tool-use ids link files to each other (docs/versions/2026-11-28-claude-subagents.md),
+# so they map to deterministic fakes: the same real id gives the same fake in every fixture.
+AGENT_ID = re.compile(r"^a[0-9a-f]{16}$")
+TOOL_USE_ID = re.compile(r"^toolu_[A-Za-z0-9]{8,64}$")
+BUILTIN_AGENT_TYPES = {"general-purpose", "Explore", "Plan", "fork", "web-fetch", "claude-code-guide", "statusline-setup"}
+NOTIFICATION_TAGS = ("task-id", "tool-use-id", "status")
+UUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+ISO = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z?$")
+_counter = {"n": 0}
+
+
+def fake_uuid(value):
+    h = hashlib.sha256(("tamok-fixture:" + value).encode()).hexdigest()
+    return f"{h[0:8]}-{h[8:12]}-4{h[13:16]}-8{h[17:20]}-{h[20:32]}"
+
+
+def fake_id(value, prefix, length):
+    return prefix + hashlib.sha256(("tamok-fixture:" + value).encode()).hexdigest()[:length]
+
+
+def scrub_notification(value):
+    """A <task-notification> keeps its tag skeleton: ids (faked), the status, placeholders for the rest."""
+    _counter["n"] += 1
+    parts = ["<task-notification>"]
+    for tag in re.findall(r"<([a-z-]+)>", value):
+        if tag == "task-notification" or f"<{tag}>" in "".join(parts[1:]):
+            continue
+        match = re.search(rf"<{tag}>([^<]{{0,200}})</{tag}>", value)
+        inner = match.group(1).strip() if match else ""
+        if tag in NOTIFICATION_TAGS:
+            inner = placeholder(inner, tag) if tag != "status" else re.sub(r"[^a-z_]", "", inner)[:20]
+        else:
+            inner = f"{tag} placeholder {_counter['n']}"
+        parts.append(f"<{tag}>{inner}</{tag}>")
+    return "\n".join(parts + ["</task-notification>"])
+
+
+def placeholder(value, key):
+    if UUID.match(value):
+        return fake_uuid(value)
+    if AGENT_ID.match(value):
+        return fake_id(value, "a", 16)
+    if TOOL_USE_ID.match(value):
+        return fake_id(value, "toolu_", 24)
+    if key in ("agentType", "subagent_type"):
+        return value if value in BUILTIN_AGENT_TYPES else "custom-agent"
+    if "<task-notification>" in value:
+        return scrub_notification(value)
+    if ISO.match(value):
+        return value
+    _counter["n"] += 1
+    n = _counter["n"]
+    if value.startswith("/"):
+        return f"/Users/example/project-{n}"
+    if value.lstrip().startswith("<"):
+        return f"<scrubbed-tag>placeholder {n}</scrubbed-tag>"
+    return f"{key or 'text'} placeholder {n}"
+
+
+def scrub(value, key=None, parent=None):
+    if isinstance(value, dict):
+        out = {}
+        for k, v in value.items():
+            if not SAFE_KEY.match(k):
+                # Dynamic keys (MCP server names, paths, repo names) are data, not schema.
+                _counter["n"] += 1
+                out[f"key_{_counter['n']}"] = scrub(v, "key", value)
+                continue
+            if k == "name" and isinstance(v, str) and value.get("type") in TOOL_CALL_TYPES:
+                out[k] = v if v in TOOL_NAMES else "mcp__example__tool"
+            elif k == "model" and isinstance(v, dict) and isinstance(v.get("display_name"), str):
+                # A usage limit's model scope ({"id", "display_name": "Fable"}): the model name is schema.
+                name = v["display_name"]
+                out[k] = scrub(v, k, value)
+                if len(name) <= 32 and re.fullmatch(r"[A-Za-z0-9 .-]+", name):
+                    out[k]["display_name"] = name
+            else:
+                out[k] = scrub(v, k, value)
+        return out
+    if isinstance(value, list):
+        return [scrub(v, key, parent) for v in value]
+    if isinstance(value, str):
+        if key in KEEP_KEYS and len(value) <= 64 and "/" not in value:
+            return value
+        return placeholder(value, key)
+    return value  # numbers, booleans, null keep their type and value
+
+
+def line_shape(obj):
+    """(payload type, role, first content block type): --max-lines applies per shape, so a sample
+    keeps user text, assistant text and tool calls instead of the first N lines of one kind."""
+    if not isinstance(obj, dict):
+        return (None, None, None)
+    payload = obj.get("payload") if isinstance(obj.get("payload"), dict) else {}
+    message = obj.get("message") if isinstance(obj.get("message"), dict) else {}
+    content = message.get("content", payload.get("content"))
+    first = None
+    if isinstance(content, str):
+        first = "str"
+    elif isinstance(content, list) and content and isinstance(content[0], dict):
+        first = content[0].get("type")
+    return (payload.get("type"), payload.get("role") or message.get("role"), first)
+
+
+def scrub_jsonl(lines, max_lines, types):
+    seen = {}
+    out = []
+    for line in lines:
+        try:
+            obj = json.loads(line)
+        except ValueError:
+            continue
+        t = obj.get("type") if isinstance(obj, dict) else None
+        # --types also admits a normally dropped type (attachment lines carry subagent notifications).
+        if (types and t not in types) or (t in DROP_TYPES and t not in types):
+            continue
+        bucket = (t,) + line_shape(obj)
+        seen[bucket] = seen.get(bucket, 0) + 1
+        if max_lines and seen[bucket] > max_lines:
+            continue
+        out.append(json.dumps(scrub(obj), ensure_ascii=False, separators=(",", ":")))
+    return "\n".join(out) + "\n"
+
+
+def scrub_zmx_ls(text):
+    out = []
+    for i, raw in enumerate(text.splitlines()):
+        prefix = "→ " if raw.strip().startswith("→") else ("  " if raw.startswith("  ") else "")
+        fields = []
+        for part in raw.strip().lstrip("→").strip().split("\t"):
+            if "=" not in part:
+                continue
+            k, v = part.split("=", 1)
+            if k == "name":
+                v = "supa-" + fake_uuid(v) if v.startswith("supa-") else f"session-{i}"
+            elif k == "pid":
+                v = str(10000 + i)
+            elif k == "cwd":
+                v = f"/Users/example/project-{i}"
+            elif k == "cmd":
+                v = "/usr/bin/login -flp example /bin/bash --noprofile --norc -c 'exec -l /bin/zsh'"
+            elif k not in ("clients", "created", "ended", "exit_code", "err", "status"):
+                v = f"label{i}"
+            fields.append(f"{k}={v}")
+        if fields:
+            out.append(prefix + "\t".join(fields))
+    return "\n".join(out) + "\n"
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("kind", choices=["json", "jsonl", "zmx-ls"])
+    ap.add_argument("input")
+    ap.add_argument("output")
+    ap.add_argument("--max-lines", type=int, default=0)
+    ap.add_argument("--types", default="")
+    a = ap.parse_args()
+    types = set(t for t in a.types.split(",") if t)
+    with open(a.input, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    if a.kind == "json":
+        result = json.dumps(scrub(json.loads(text)), ensure_ascii=False, indent=2) + "\n"
+    elif a.kind == "jsonl":
+        result = scrub_jsonl(text.splitlines(), a.max_lines, types)
+    else:
+        result = scrub_zmx_ls(text)
+    with open(a.output, "w", encoding="utf-8") as f:
+        f.write(result)
+    print(f"scrub-fixture: wrote {a.output} ({len(result)} bytes)", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

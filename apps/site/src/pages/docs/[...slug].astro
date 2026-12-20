@@ -1,0 +1,54 @@
+---
+import { render } from "astro:content";
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import {
+  adjacentDocs,
+  docHref,
+  docRawHref,
+  loadAllDocs,
+  sectionLabel,
+  type DocEntry,
+  type DocNavGroup,
+  type DocNavItem,
+} from "../../lib/docs-collection";
+
+export async function getStaticPaths() {
+  const { entries, items, groups } = await loadAllDocs();
+  return entries
+    .filter((entry) => entry.id.replace(/\.md$/, "") !== "index")
+    .map((entry) => {
+      const slug = entry.id.replace(/\.md$/, "");
+      return {
+        params: { slug },
+        props: { entry, items, groups, slug },
+      };
+    });
+}
+
+interface Props {
+  entry: DocEntry;
+  items: DocNavItem[];
+  groups: DocNavGroup[];
+  slug: string;
+}
+
+const { entry, items, groups, slug } = Astro.props;
+const { Content, headings } = await render(entry);
+const pager = adjacentDocs(items, slug);
+---
+
+<DocsLayout
+  title={entry.data.title}
+  description={entry.data.description}
+  sectionLabel={sectionLabel(entry.data.section)}
+  currentHref={docHref(slug)}
+  rawHref={docRawHref(slug)}
+  groups={groups}
+  headings={headings}
+  prev={pager.prev}
+  next={pager.next}
+  showInstallCards={entry.data.showInstallCards ?? false}
+  media={entry.data.media}
+>
+  <Content />
+</DocsLayout>

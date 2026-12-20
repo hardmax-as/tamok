@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Generate a local signed appcast for a notarized Workspace release."""
+
+import argparse
+import html
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+from xml.etree import ElementTree
+
+MAC = Path(__file__).resolve().parents[1] / "apps/macos"
+SPARKLE = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
+MAX_VERSIONS = "100"
+DOWNLOAD_URL_PREFIX = "https://tamok-updates.hardmax.no/"
+
+
+GITHUB_MENTION = re.compile(r"(?<![A-Za-z0-9._%+-])@([A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38})\b")
+
+
+def link_contributors(escaped_html):
+    """Turn GitHub @username credits in already-escaped HTML into clickable profile links."""
+    return GITHUB_MENTION.sub(r'<a href="https://github.com/\1">@\1</a>', escaped_html)
+
+
+def release_notes(changelog, version):
+    sections = re.split(r"^## (.+)$", changelog, flags=re.MULTILINE)
+    matches = [body.strip() for heading, body in zip(sections[1::2], sections[2::2]) if heading.strip() == version]
+    if len(matches) != 1 or not matches[0]:
+        raise ValueError(f"Expected one nonempty '## {version}' section in the Workspace changelog")
+    lines = [line.strip() for line in matches[0].splitlines() if line.strip()]
+    if any(not line.startswith("- ") or not line[2:].strip() for line in lines):
+        raise ValueError("Write each release note as one Markdown bullet")
+    return "<ul>\n" + "".join(f"<li>{link_contributors(html.escape(line[2:]))}</li>\n" for line in lines) + "</ul>\n"
+
+
+def sparkle_tools(home=None):
+    """The installed copy of the pinned Sparkle tools (`scripts/install-sparkle-tools`), else the resolved package's.
+
+    The tools read the signing key from the login Keychain. One fixed copy keeps the Keychain's answer across
+    worktrees and cleaned `.build` folders (docs/OPERATIONS.md, Workspace updates, step 5).
+    """
+    package = MAC / ".build/artifacts/sparkle/Sparkle/bin"
+    try:
+        pins = json.loads((MAC / "Package.resolved").read_text())["pins"]
+        version = next(pin["state"]["version"] for pin in pins if pin["identity"] == "sparkle")
+    except (OSError, ValueError, KeyError, StopIteration):
+        return package
+    installed = (home or Path.home()) / ".local/libexec/tamok-sparkle" / version / "bin"
+    return installed if (installed / "generate_appcast").is_file() else package
+
+
+def generate(directory, version):
+    if not re.fullmatch(r"[0-9]+(?:\.[0-9]+){0,2}", version):
+        raise ValueError("Expected a version such as 2 or 1.4.0")
+    archive = directory / f"Tamok-Workspace-{version}.dmg"
+    if not archive.is_file():
+        raise ValueError(f"Missing {archive.name}")
+    notes = release_notes((MAC / "CHANGELOG.md").read_text(), version)
+    prefix = DOWNLOAD_URL_PREFIX
+    tool = sparkle_tools() / "generate_appcast"
+    subprocess.run(["/usr/bin/xcrun", "stapler", "validate", archive], check=True)
+    destination = directory / "appcast.xml"
+    # Give the generator only this archive and a copy of the previous feed. Publish the new file atomically.
+    with tempfile.TemporaryDirectory(dir=directory) as temp:
+        stage = Path(temp)
+        os.link(archive, stage / archive.name)
+        (stage / archive.with_suffix(".html").name).write_text(notes)
+        candidate = stage / destination.name
+        if destination.exists():
+            candidate.write_bytes(destination.read_bytes())
+        subprocess.run([tool, "--account", "tamok-workspace", "--versions", version,
+                        "--maximum-versions", MAX_VERSIONS, "--maximum-deltas", "0",
+                        "--embed-release-notes", "--download-url-prefix", prefix, stage], check=True)
+        for item in ElementTree.parse(candidate).findall("./channel/item"):
+            enclosure = item.find("enclosure")
+            if (item.findtext(SPARKLE + "version") == version and enclosure is not None
+                    and enclosure.get("url") == prefix + archive.name and enclosure.get(SPARKLE + "edSignature")
+                    and enclosure.get("length") == str(archive.stat().st_size)
+                    and item.findtext("description", "").strip() == notes.strip()):
+                subprocess.run([tool.with_name("sign_update"), "--account", "tamok-workspace",
+                                "--verify", candidate], check=True)
+                candidate.replace(destination)
+                return
+        raise ValueError("Generated feed lacks the signed archive and changelog notes for this version")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path, help="Local release directory containing the DMG and previous appcast")
+    parser.add_argument("version", help="CFBundleVersion and changelog heading")
+    args = parser.parse_args()
+    try:
+        generate(args.directory.resolve(), args.version)
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        parser.exit(1, f"{parser.prog}: {error}\n")

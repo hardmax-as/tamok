@@ -1,0 +1,2 @@
+{"type":"response_item","timestamp":"2026-11-28T18:24:48.826Z","ordinal":35,"payload":{"type":"custom_tool_call","name":"example_tool","input":"example","call_id":"call-1"}}
+{"type":"token_usage_record","timestamp":"2026-11-28T18:24:49.505Z","ordinal":36,"payload":{"thread_id":"thread-1","turn_id":"turn-1","session_id":"thread-1","root_turn_id":"turn-1"}}

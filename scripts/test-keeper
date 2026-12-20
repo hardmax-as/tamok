@@ -1,0 +1,67 @@
+#!/bin/sh
+# Build Tamok's keeper with its pinned toolchain and run the keeper's own suites (TAM-173).
+#   scripts/test keeper       this profile alone
+#   scripts/test-keeper       the same
+# The pinned toolchain (Zig 0.17.1 and the libghostty-vt 1.0.2 XCFramework) comes from a local cache:
+#   TAMOK_KEEPER_TOOLCHAIN    default ~/Library/Caches/tamok/keeper-toolchain
+# A missing cache is filled once by prototypes/keeper-m0/fetch.sh, which checks both archives' SHA-256. A present
+# cache is used offline after checking the Zig version and the SHA-256 of libghostty-vt.a.
+# Each run builds into its own temporary directory, so lanes can run it concurrently; only Zig's global cache is shared.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+keeper=prototypes/keeper-m0
+cache="${TAMOK_KEEPER_TOOLCHAIN:-$HOME/Library/Caches/tamok/keeper-toolchain}"
+zig="$cache/zig-aarch64-macos-0.17.1/zig"
+vt="$cache/ghostty-vt.xcframework/macos-arm64_x86_64/libghostty-vt.a"
+# The static archive inside the pinned 1.0.2 XCFramework (prototypes/keeper-m0/BENCHMARKS.md).
+vt_sha256=fcbb29db7655373cad6460c0fcc7eec4d5a0b08b396708b4cab3da0aea2c6c5f
+
+if [ ! -x "$zig" ] || [ ! -f "$vt" ]; then
+  echo "== keeper: toolchain missing in $cache, fetching it once (SHA-256 checked)"
+  mkdir -p "$cache"
+  EVIDENCE="$cache" "$keeper/fetch.sh"
+fi
+if [ "$("$zig" version)" != 0.17.1 ]; then
+  echo "keeper: $zig is not Zig 0.17.1" >&2
+  exit 1
+fi
+if ! printf '%s  %s\n' "$vt_sha256" "$vt" | shasum -a 256 -c - >/dev/null 2>&1; then
+  echo "keeper: $vt does not match the pinned libghostty-vt 1.0.2 archive" >&2
+  exit 1
+fi
+
+run=$(mktemp -d "${TMPDIR:-/tmp}/tamok-keeper.XXXXXX")
+trap 'rm -rf "$run"' EXIT INT TERM
+mkdir -p "$cache/zig-global"
+ln -s "$cache/ghostty-vt.xcframework" "$run/ghostty-vt.xcframework"
+ln -s "$cache/zig-aarch64-macos-0.17.1" "$run/zig-aarch64-macos-0.17.1"
+ln -s "$cache/zig-global" "$run/zig-global"
+export EVIDENCE="$run" PYTHONDONTWRITEBYTECODE=1
+
+echo "== keeper: build.sh zig"
+"$keeper/build.sh" zig
+echo "== keeper: failed link preserves rosta and its compatibility name"
+"$keeper/failures.sh"
+echo "== keeper: zig build test"
+# zig build takes its cache directories from the environment, not from flags.
+(cd "$keeper" && ZIG_LOCAL_CACHE_DIR="$run/zig-cache" ZIG_GLOBAL_CACHE_DIR="$run/zig-global" "$zig" build test -j2)
+echo "== keeper: sim/run_test.py"
+python3 "$keeper/sim/run_test.py"
+for suite in shell status history resume; do
+  echo "== keeper: ${suite}_test.py"
+  python3 "$keeper/${suite}_test.py"
+done
+echo "== keeper: build.sh managed-test"
+"$keeper/build.sh" managed-test
+
+# The host's keeper suites skip themselves unless they are given a keeper and a host binary.
+echo "== keeper: host keeper suites against this keeper"
+swift build --quiet --package-path packages/host --product tamok-host
+bin=$(swift build --package-path packages/host --show-bin-path)
+mkdir "$run/bin"
+ln -s "$bin/tamok-host" "$run/bin/rosta"
+echo "== keeper: rosta CLI against live sessions"
+python3 "$keeper/rosta_test.py"
+TAMOK_TEST_KEEPER="$run/rosta" TAMOK_TEST_RESUME_KEEPER="$run/rosta" TAMOK_TEST_HOST="$bin/tamok-host" \
+  scripts/test-package --quiet --package-path packages/host --no-parallel --filter Keeper
+echo "keeper: ok"

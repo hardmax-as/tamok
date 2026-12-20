@@ -1,0 +1,23 @@
+{
+  "transcriptPage" : {
+    "_0" : {
+      "before" : "u2:0",
+      "entries" : [
+        {
+          "id" : "u1",
+          "role" : "user",
+          "text" : "Why does the login loop?",
+          "timestamp" : "2026-11-27T16:00:00Z"
+        },
+        {
+          "id" : "a1:0",
+          "role" : "assistant",
+          "text" : "The redirect drops the session cookie."
+        }
+      ],
+      "hasEarlier" : true,
+      "requestId" : "r-41",
+      "sessionId" : "zmx:supa-0001"
+    }
+  }
+}

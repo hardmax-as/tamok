@@ -1,0 +1,232 @@
+#!/bin/sh
+# E2E: the iOS app in the Simulator against real `tamok-host serve --fixtures` processes (TAM-10).
+# Starts two fixture hosts, "Fixture A" and "Fixture B" (TAM-55), each on a free loopback port with its own
+# throwaway data directory, runs the FixtureHostE2EUITests, FixtureHostChangesE2EUITests,
+# FixtureHostViewsE2EUITests, FixtureHostOnboardingE2EUITests (TAM-50), FixtureHostAttachmentE2EUITests (TAM-25),
+# FixtureHostModelE2EUITests (TAM-59), all against A, and
+# FixtureMultiHostE2EUITests (TAM-55, A and B) classes, then stops the hosts and deletes the disposable test
+# Simulator (TAM-52). `POST /fixtures/restart` (or a restart from the
+# phone) makes a host exit with 75; this script then starts it again on the same port and data directory
+# (the reconnect test).
+#   scripts/e2e [-only-testing:TestTarget/Suite/testMethod ... | push-tap | activity]
+#   TAMOK_SIM_ID=<test-simulator> scripts/e2e codex-chat   test the verified Codex binding from the iPhone inbox
+#   scripts/e2e activity   check fixture push isolation and the local ActivityKit lifecycle
+# TAMOK_UI_SCOPE=auto runs the fixture-host suites selected by scripts/test-scope.
+# Env: TAMOK_E2E_BUILD (SwiftPM scratch path for the host, default packages/host/.build),
+#      TAMOK_SIM_ID (template Simulator UDID; wins over the name), TAMOK_SIM (template, default "iPhone 18 Pro"),
+#      TAMOK_SIM_OS (default 27.2), TAMOK_DERIVED (default /tmp/tamok-dd)
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+
+mode=${1-}
+if [ "$mode" = codex-chat ]; then
+  : "${TAMOK_SIM_ID:?Set TAMOK_SIM_ID to a test simulator for the Codex Chat acceptance check}"
+  exec env TAMOK_CODEX_CHAT_E2E=1 swift test -j 2 --package-path packages/host \
+    --filter CodexTUIChatTests/iphoneComposerWritesOnlyToItsVerifiedTerminal
+elif [ "$mode" = "push-tap" ]; then
+  set -- -only-testing:TamokUITests/PushBannerTapUITests
+elif [ "$mode" = "activity" ]; then
+  set -- -only-testing:TamokUITests/FixtureHostE2EUITests/testFixtureHostKeepsLiveActivityPushOff
+  set -- "$@" -only-testing:TamokTests/InboxSurfaceTests -only-testing:TamokTests/PushCoordinatorTests
+elif [ "$#" -eq 0 ] && [ "${TAMOK_UI_SCOPE:-full}" = auto ]; then
+  selection=$(scripts/test-scope)
+  if [ "$selection" != TamokUITests ]; then
+    while IFS= read -r selector; do
+      case "$selector" in TamokUITests/Fixture*) set -- "$@" "-only-testing:$selector" ;; esac
+    done <<EOF
+$selection
+EOF
+    if [ "$#" -eq 0 ]; then
+      echo "e2e: no fixture-host suites selected"
+      exit 0
+    fi
+  fi
+fi
+if [ "$#" -eq 0 ]; then
+  set -- -only-testing:TamokUITests/FixtureHostE2EUITests \
+    -only-testing:TamokUITests/FixtureHostChangesE2EUITests \
+    -only-testing:TamokUITests/FixtureHostViewsE2EUITests \
+    -only-testing:TamokUITests/FixtureHostStartE2EUITests \
+    -only-testing:TamokUITests/FixtureHostOnboardingE2EUITests \
+    -only-testing:TamokUITests/FixtureHostAttachmentE2EUITests \
+    -only-testing:TamokUITests/FixtureHostModelE2EUITests \
+    -only-testing:TamokUITests/FixtureMultiHostE2EUITests
+fi
+echo "== selected fixture tests: $*"
+
+# TAMOK_E2E_BUILD: a separate SwiftPM scratch path. CI sets it, so nothing the package tests leave running
+# can hold the shared .build lock.
+scratch="${TAMOK_E2E_BUILD:-$PWD/packages/host/.build}"
+echo "== swift build tamok-host ($scratch)"
+(cd packages/host && swift build --product tamok-host --scratch-path "$scratch")
+bin="$(cd packages/host && swift build --scratch-path "$scratch" --show-bin-path)/tamok-host"
+
+data="$(mktemp -d /tmp/tamok-e2e.XXXXXX)"
+data_b="$(mktemp -d /tmp/tamok-e2e-b.XXXXXX)"
+log="$data/host.log"
+log_b="$data_b/host.log"
+# The names the app shows on each machine's badge.
+if [ "$mode" = "activity" ]; then
+  printf '{"hostName":"Fixture A","agentSessionSearch":true,"pushEnabled":true,"pushPreview":false}\n' >"$data/config.json"
+else
+  printf '{"hostName": "Fixture A","agentSessionSearch":true}\n' >"$data/config.json"
+fi
+printf '{"hostName": "Fixture B"}\n' >"$data_b/config.json"
+# The search harness indexes two invented conversations inside this disposable host.
+search_home="$data/FixtureSearch"
+search_files=packages/host/Tests/TamokHostTests/Fixtures/search
+mkdir -p "$search_home/.claude/projects/shop" "$search_home/.codex/sessions"
+cp "$search_files"/2000*.jsonl "$search_home/.claude/projects/shop/"
+cp "$search_files"/rollout-*.jsonl "$search_home/.codex/sessions/"
+# A bounded read: `tr </dev/urandom | head` never ends where SIGPIPE is ignored (it hung on the CI runner).
+new_code() { od -An -N8 -tx1 /dev/urandom | tr -d ' \n' | tr 'a-f' 'A-F'; }
+code="$(new_code)"
+code_b="$(new_code)"
+
+# serve_loop <data dir> <code>: the first start takes a free port (--port 0); restarts reuse it from <data>/port.
+serve_loop() {
+  while :; do
+    port_arg="$(cat "$1/port" 2>/dev/null || echo 0)"
+    TAMOK_DATA_DIR="$1" TAMOK_FIXTURE_PAIRING_CODE="$2" "$bin" serve --fixtures --port "$port_arg" >>"$1/host.log" 2>&1 &
+    echo $! >"$1/host.pid"
+    rc=0
+    wait $! || rc=$?
+    if [ "$rc" -ne 75 ]; then
+      echo "== e2e: fixture host exited with status $rc" >>"$1/host.log"
+      exit "$rc"
+    fi
+    echo "== e2e: host restarted by the test" >>"$1/host.log"
+  done
+}
+serve_loop "$data" "$code" &
+loop=$!
+# Fixture B models a host without an earnings integration.
+TAMOK_FIXTURE_NO_EARNINGS=1 serve_loop "$data_b" "$code_b" &
+loop_b=$!
+
+# Use only the selected device's type and runtime. Pairing the app also replaces its saved hosts,
+# so run on a new, empty device even when the caller supplies a particular Simulator UDID.
+create_test_simulator() {
+  profile="$(xcrun simctl list devices available --json | /usr/bin/python3 -I -c '
+import json, sys
+udid, name, version = sys.argv[1:]
+runtime_id = "com.apple.CoreSimulator.SimRuntime.iOS-" + version.replace(".", "-")
+for runtime, devices in json.load(sys.stdin)["devices"].items():
+    for device in devices:
+        matches = device["udid"].lower() == udid.lower() if udid else runtime == runtime_id and device["name"] == name
+        if matches and device.get("isAvailable", True):
+            print(device["deviceTypeIdentifier"], runtime)
+            sys.exit(0)
+sys.exit("e2e: selected Simulator is unavailable")
+' "${TAMOK_SIM_ID-}" "${TAMOK_SIM:-iPhone 18 Pro}" "${TAMOK_SIM_OS:-27.2}")" || return 1
+  # CoreSimulator identifiers have no spaces. Keep the device name independent of the caller's template.
+  xcrun simctl create "Tamok E2E $$" "${profile% *}" "${profile##* }"
+}
+
+# stop_hosts <pid>...: SIGTERM, up to 10 s for each host to exit (the host bounds its own stop at 5 s), then SIGKILL
+# as a last resort (TAM-169). Says which one each host needed. Never waits without a bound.
+stop_hosts() {
+  live=""
+  for pid in "$@"; do
+    [ -n "$pid" ] && kill -TERM "$pid" 2>/dev/null && live="$live $pid"
+  done
+  tenths=0
+  while [ "$tenths" -lt 100 ]; do
+    still=""
+    for pid in $live; do
+      kill -0 "$pid" 2>/dev/null && still="$still $pid"
+    done
+    for pid in $live; do
+      case " $still " in *" $pid "*) ;; *) echo "== e2e: fixture host $pid stopped on SIGTERM after $((tenths / 10)).$((tenths % 10)) s" ;; esac
+    done
+    live="$still"
+    [ -n "$live" ] || return 0
+    sleep 0.1
+    tenths=$((tenths + 1))
+  done
+  for pid in $live; do
+    kill -KILL "$pid" 2>/dev/null || true
+    echo "== e2e: fixture host $pid still running 10 s after SIGTERM; sent SIGKILL"
+  done
+}
+
+pusher=""
+test_simulator=""
+cleanup() {
+  if [ -n "$pusher" ]; then
+    kill "$pusher" 2>/dev/null || true
+    wait "$pusher" 2>/dev/null || true
+  fi
+  # The supervisors first, so neither starts a host again; then the hosts they started.
+  kill "$loop" "$loop_b" 2>/dev/null || true
+  stop_hosts "$(cat "$data/host.pid" 2>/dev/null)" "$(cat "$data_b/host.pid" 2>/dev/null)"
+  wait "$loop" 2>/dev/null || true
+  wait "$loop_b" 2>/dev/null || true
+  rm -rf "$data" "$data_b"
+  if [ -n "$test_simulator" ]; then
+    xcrun simctl delete "$test_simulator"
+  fi
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+# wait_for_port <data dir>: waits until the host in <data dir> answers /v1/health, then saves its port in
+# <data dir>/port.
+wait_for_port() {
+  i=0
+  found=""
+  until [ -n "$found" ] && curl -fsS --max-time 2 "http://127.0.0.1:$found/v1/health" >/dev/null 2>&1; do
+    found="$(sed -n 's|.*listening on http://127.0.0.1:\([0-9][0-9]*\).*|\1|p' "$1/host.log" | head -1)"
+    i=$((i + 1))
+    if [ "$i" -gt 100 ]; then
+      echo "e2e: the fixture host in $1 did not start" >&2
+      cat "$1/host.log" >&2
+      exit 1
+    fi
+    sleep 0.1
+  done
+  echo "$found" >"$1/port"
+}
+wait_for_port "$data"
+wait_for_port "$data_b"
+port="$(cat "$data/port")"
+port_b="$(cat "$data_b/port")"
+echo "== tamok-host serve --fixtures: Fixture A on 127.0.0.1:$port ($data), Fixture B on 127.0.0.1:$port_b ($data_b)"
+
+# Arm cleanup only after simctl create has succeeded.
+created_udid="$(create_test_simulator)"
+test_simulator="$created_udid"
+destination="platform=iOS Simulator,id=$test_simulator"
+dd="${TAMOK_DERIVED:-/tmp/tamok-dd}"
+result="$dd/results/e2e-$(date +%Y%m%d-%H%M%S).xcresult"
+mkdir -p "$dd/results"
+if [ "$mode" = push-tap ]; then
+  payload="$data/notification.json"
+  curl -fsS -H "Authorization: Bearer $code" "http://127.0.0.1:$port/fixtures/push" >"$payload"
+  # Keep delivering while XCTest pairs and grants notification permission. Cleanup stops the sender.
+  ( while :; do
+      xcrun simctl push "$test_simulator" com.hardmax.tamok "$payload" >/dev/null 2>&1 || true
+      sleep 3
+    done ) &
+  pusher=$!
+  export TEST_RUNNER_TAMOK_PUSH_TAP=1
+fi
+action=$(scripts/ios-test-build action "$dd" "$destination")
+echo "== xcodebuild $action $* ($destination) → $result"
+status=0
+TEST_RUNNER_TAMOK_E2E_HOST="http://127.0.0.1:$port" TEST_RUNNER_TAMOK_E2E_CODE="$code" \
+  TEST_RUNNER_TAMOK_E2E_HOST_B="http://127.0.0.1:$port_b" TEST_RUNNER_TAMOK_E2E_CODE_B="$code_b" \
+  xcodebuild "$action" -project apps/ios/Tamok.xcodeproj -scheme Tamok \
+  -destination "$destination" -derivedDataPath "$dd" -resultBundlePath "$result" -quiet \
+  -skipPackagePluginValidation -parallel-testing-enabled NO "$@" || status=$?
+
+shots="$dd/screenshots/$(basename "$result" .xcresult)"
+mkdir -p "$shots"
+xcrun xcresulttool export attachments --path "$result" --output-path "$shots" >/dev/null 2>&1 || true
+if [ "$status" -ne 0 ]; then
+  echo "e2e: failed (screenshots in $shots). Host logs (A, then B):" >&2
+  tail -50 "$log" >&2
+  tail -20 "$log_b" >&2
+  exit "$status"
+fi
+echo "e2e: ok (screenshots in $shots)"

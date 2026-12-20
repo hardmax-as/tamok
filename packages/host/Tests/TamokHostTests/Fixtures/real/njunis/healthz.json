@@ -1,0 +1,11 @@
+{
+  "apiVersion": 1,
+  "version": "1.4.0",
+  "sqliteVersion": "3.54.0",
+  "fts5Allowed": true,
+  "eventCount": 0,
+  "hookAccepted": 0,
+  "hookFailedSinceAccepted": 0,
+  "hookInsertFailures": 0,
+  "hookRejections": 0
+}

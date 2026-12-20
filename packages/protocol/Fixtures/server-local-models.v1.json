@@ -1,0 +1,29 @@
+{
+  "localModels" : {
+    "_0" : [
+      {
+        "models" : [
+          {
+            "expiresAt" : "2026-11-27T16:00:00Z",
+            "name" : "example:3b",
+            "sizeBytes" : 3200000000,
+            "state" : "loaded",
+            "vramBytes" : 2900000000
+          }
+        ],
+        "provider" : "ollama",
+        "truncated" : false
+      },
+      {
+        "models" : [
+          {
+            "name" : "example-7b",
+            "state" : "available"
+          }
+        ],
+        "provider" : "lmStudio",
+        "truncated" : false
+      }
+    ]
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "data": [
+    {
+      "id": "ses_example",
+      "projectID": "fixture-project",
+      "model": {
+        "id": "fixture",
+        "providerID": "local",
+        "variant": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "reasoning": 0,
+        "cache": {
+          "read": 0,
+          "write": 0
+        }
+      },
+      "outcome": "failed",
+      "time": {
+        "created": 1796587870609,
+        "updated": 1796587870614,
+        "busy": 1796587870616,
+        "idle": 1796587870641
+      },
+      "title": "Fixture session",
+      "permissions": [
+        {
+          "action": "inspect",
+          "resource": "*",
+          "effect": "ask"
+        }
+      ],
+      "location": {
+        "directory": "/example/project"
+      }
+    }
+  ],
+  "cursor": {
+    "next": null,
+    "previous": null
+  }
+}

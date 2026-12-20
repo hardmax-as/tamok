@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""Qualify the paired mobile client and host against a disposable 72-column zmx shell on macOS."""
+import fcntl
+import os
+from pathlib import Path
+import pty
+import re
+import struct
+import subprocess
+import tempfile
+import termios
+import threading
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+ZMX = "/Applications/supacode.app/Contents/Resources/zmx/zmx"
+HOST_TEST = "TerminalHistoryHostTests/serveDisposableHistory"
+PHONE_TEST = "PairedTerminalHistoryTests"
+
+SHELL = r'''cd "$1" || exit 1
+rows() {
+  i=1
+  while [ "$i" -le 91 ]; do
+    printf '%s-%03d\n' "$1" "$i"
+    i=$((i+1))
+  done
+}
+wait_for() { while [ ! -f "$1" ]; do sleep .05; done; }
+stty -icanon -echo min 0 time 0
+alternate() { printf '\033[?1049h\033[?25l\033[?2004h'; rows ALTERNATE; }
+main_grid() { printf '\033[?1049l\033[?25h\033[?2004l'; }
+rows NORMAL
+wait_for measure-alt
+alternate
+wait_for measure-main
+main_grid
+wait_for alt
+alternate
+wait_for redraw
+frame=0
+while [ ! -f restore ]; do
+  # Redraw a cell on the current grid while the phone requests its history.
+  printf '\033[1;30HFRAME-%d' "$frame"
+  frame=$((frame+1))
+  sleep .025
+done
+main_grid
+wait_for new
+printf 'NORMAL-092\n'
+wait_for finish
+# Any PTY input, including a single key without Return, fails the fixture.
+test "$(dd bs=1 count=1 2>/dev/null | wc -c)" -eq 0 && touch "$1/no-input"
+'''
+
+
+def test_command(package, name):
+    return ["swift", "test", "--package-path", str(ROOT / "packages" / package),
+            "--skip-build", "--filter", name]
+
+
+def drain(fd):
+    # Discard the fixture's terminal bytes, including on error.
+    try:
+        while os.read(fd, 65536):
+            pass
+    except OSError:
+        pass
+
+
+def verify_windows(root, env):
+    def capture(*opts):
+        return subprocess.run([ZMX, "history", "phone-fixture", *opts], env=env, timeout=2,
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+
+    for signal, prefix in ((None, "NORMAL"), ("measure-alt", "ALTERNATE"), ("measure-main", "NORMAL")):
+        if signal:
+            (root / signal).touch()
+
+        def expected(first):
+            return "\n".join(f"{prefix}-{row:03d}" for row in range(first, 92)).encode()
+
+        deadline = time.monotonic() + 10
+        while True:
+            screen = capture("--screen")
+            if screen.returncode == 0 and screen.stdout == expected(77):
+                break
+            if time.monotonic() >= deadline:
+                raise RuntimeError("fixture screen did not reach the expected buffer")
+            time.sleep(.05)
+        for count, first in ((16, 61), (128, 1)):
+            result = capture("--scrollback", str(count))
+            if result.returncode or result.stdout != expected(77 if prefix == "ALTERNATE" else first):
+                raise RuntimeError(f"unexpected rows in {prefix} window of {count}")
+        vt = capture("--vt", "--screen")
+        modes = re.findall(rb"\x1b\[\?([0-9;]+)([hl])", vt.stdout[:1024])
+        if vt.returncode or any(b"1049" in group.split(b";") and flag == b"h" for group, flag in modes) != (prefix == "ALTERNATE"):
+            raise RuntimeError(f"unexpected {prefix} buffer modes: {modes!r}")
+        print(f"{prefix}: physical rows verified; VT modes {modes!r}", flush=True)
+
+
+def run(root):
+    shell = root / "shell.sh"
+    shell.write_text(SHELL)
+    master, slave = pty.openpty()
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 16, 72, 0, 0))
+    zmx_env = dict(PATH="/usr/bin:/bin", HOME=str(root), SHELL="/bin/sh", TERM="xterm-256color", ZMX_DIR=str(root))
+    proc = subprocess.Popen([ZMX, "attach", "phone-fixture", "/bin/sh", str(shell), str(root)],
+                            stdin=slave, stdout=slave, stderr=slave, env=zmx_env, cwd=root, start_new_session=True)
+    os.close(slave)
+    threading.Thread(target=drain, args=(master,), daemon=True).start()
+    env = dict(os.environ, TAMOK_HISTORY_FIXTURE=str(root))
+    host = subprocess.Popen(test_command("host", HOST_TEST), env=env)
+    try:
+        verify_windows(root, zmx_env)
+        deadline = time.monotonic() + 100
+        while not (root / "port").exists():
+            if host.poll() is not None or time.monotonic() > deadline:
+                raise RuntimeError("fixture host did not become ready")
+            time.sleep(.05)
+        subprocess.run(test_command("client", PHONE_TEST), env=env, timeout=100, check=True)
+        if not all((root / step).exists() for step in ("alt", "redraw", "restore", "new", "chat")):
+            raise RuntimeError("mobile client did not complete every fixture step")
+    finally:
+        for signal in ("complete", "measure-alt", "measure-main", "alt", "redraw", "restore", "new", "finish"):
+            (root / signal).touch()
+        host.wait(timeout=30)
+        proc.wait(timeout=10)
+        os.close(master)
+    if not (root / "no-input").exists():
+        raise RuntimeError("disposable PTY did not confirm zero input bytes")
+    if host.returncode or proc.returncode:
+        raise RuntimeError("fixture host or terminal exited unsuccessfully")
+
+
+if __name__ == "__main__":
+    for package in ("host", "client"):
+        subprocess.run(["swift", "build", "--build-tests", "-j", "4", "--package-path",
+                        str(ROOT / "packages" / package)], check=True)
+    with tempfile.TemporaryDirectory(prefix="phone-", dir="/tmp") as scratch:
+        run(Path(scratch))
+    print("Paired terminal history verified. The disposable PTY received zero input bytes.")

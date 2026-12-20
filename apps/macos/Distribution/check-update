@@ -1,0 +1,351 @@
+#!/usr/bin/env python3
+"""Update Workspace through Sparkle against a local appcast, end to end (TAM-153).
+
+Builds version 1 and version 2 of an ad-hoc signed candidate with a disposable bundle identifier, a throwaway
+Ed25519 key and a feed on 127.0.0.1. Installs version 1 in a private folder and starts its bundled host as that
+identity's launchd job, then pairs a device with it. Workspace then finds, downloads, verifies, installs and
+relaunches into version 2 through Sparkle's own window, and the new Workspace restarts the host job on its new
+helper. Checks the version, the restart and that the paired device still authenticates. Removes everything it
+created. No certificate, Developer ID identity, hosting or network beyond 127.0.0.1 is used.
+
+The candidates are built with TAMOK_KEYBOARD_FIXTURE, so neither version reads the user's Keychain, preferences or
+clipboard, also after Sparkle relaunches the app without this script's environment. Sparkle's window appears on
+the desktop, so the check needs --allow-foreground.
+"""
+
+import argparse
+import functools
+import http.server
+import os
+from pathlib import Path
+import plistlib
+import re
+import runpy
+import secrets
+import shutil
+import subprocess
+import tempfile
+import threading
+import time
+
+HERE = Path(__file__).resolve().parent
+MAC = HERE.parent
+HOST = MAC.parents[1] / "packages/host"
+package = runpy.run_path(str(HERE / "build-dmg"))
+checks = runpy.run_path(str(HERE / "check-dmg"))
+APP = "Tamok Workspace.app"
+NOTES = package["release_notes"]()
+
+
+HEAVY = []  # Set by --heavy: only the builds wait for a shared build slot.
+STEP_TIMEOUT = 60
+BUILD_TIMEOUT = 1200
+
+
+def step(name):
+    print(f"[check-update] {name}", flush=True)
+
+
+def run(*command, timeout=STEP_TIMEOUT, **options):
+    return subprocess.run([str(part) for part in command], check=True, text=True, capture_output=True,
+                          timeout=timeout, **options).stdout.strip()
+
+
+def attempt(*command):
+    """One short AX or launchctl call; a hang counts as a failed attempt."""
+    try:
+        return subprocess.run([str(part) for part in command], capture_output=True, text=True, timeout=20)
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(command, 1, "", "")
+
+
+def eventually(step, read, timeout=90):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        value = read()
+        if value:
+            return value
+        time.sleep(0.5)
+    raise TimeoutError(step)
+
+
+def build_workspace():
+    # A scratch path of its own keeps the fixture build apart from release candidates.
+    command = ["swift", "build", "--package-path", MAC, "-c", "release", "--disable-keychain",
+               "--disable-automatic-resolution",
+               "--scratch-path", MAC / ".build/update-check", "--product", "TamokWorkspace", "--jobs", "3",
+               "-Xswiftc", "-j3", "-Xswiftc", "-DTAMOK_KEYBOARD_FIXTURE"]
+    subprocess.run([str(part) for part in HEAVY + command], check=True, timeout=BUILD_TIMEOUT)
+    return Path(run(*command, "--show-bin-path", timeout=300))
+
+
+def build_host():
+    command = ["swift", "build", "--package-path", HOST, "-c", "release", "--disable-keychain",
+               "--disable-automatic-resolution", "--product", "tamok-host", "--jobs", "3", "-Xswiftc", "-j3"]
+    subprocess.run([str(part) for part in HEAVY + command], check=True, timeout=BUILD_TIMEOUT)
+    return Path(run(*command, "--show-bin-path", timeout=300))
+
+
+class Feed:
+    """The appcast and the archive, served on 127.0.0.1 only."""
+
+    def __init__(self, directory):
+        handler = functools.partial(Quiet, directory=str(directory))
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+
+def appcast(feed, archive, signature):
+    return f"""<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Tamok Workspace</title>
+    <item>
+      <title>Version 2</title>
+      <sparkle:version>2</sparkle:version>
+      <sparkle:shortVersionString>2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[{NOTES}]]></description>
+      <enclosure url="{feed.url}/{archive.name}" length="{archive.stat().st_size}"
+        type="application/octet-stream" sparkle:edSignature="{signature}"/>
+    </item>
+  </channel>
+</rss>
+"""
+
+
+class Job:
+    """The candidate's host as its own launchd job, the label Workspace restarts after an update."""
+
+    def __init__(self, label, app, data):
+        self.label = label
+        self.target = f"gui/{os.getuid()}/{label}"
+        self.helper = app / "Contents/Helpers/TamokHost.app/Contents/MacOS/tamok-host"
+        self.plist = data.parent / "agent.plist"
+        if label == REAL_LABEL or not label.startswith("local.tamok.update-check-"):
+            raise ValueError("The check only ever loads its own disposable label")
+        # Fixture mode, as check-dmg runs the host: it reads no real sessions. The fixture code keeps the CLI quiet.
+        self.environment = {"TAMOK_DATA_DIR": str(data), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+                            "TAMOK_FIXTURE_PAIRING_CODE": secrets.token_hex(16)}
+        self.plist.write_bytes(plistlib.dumps({
+            "Label": label, "Program": str(self.helper),
+            "ProgramArguments": ["tamok-host", "serve", "--port", "0", "--fixtures"],
+            "EnvironmentVariables": self.environment,
+            "RunAtLoad": True, "KeepAlive": True, "ThrottleInterval": 15, "Umask": 0o077,
+            "StandardOutPath": str(data.parent / "host.log"), "StandardErrorPath": str(data.parent / "host.log"),
+        }))
+        self.log = data.parent / "host.log"
+        run("/bin/launchctl", "bootstrap", f"gui/{os.getuid()}", self.plist)
+
+    def pid(self):
+        result = attempt("/bin/launchctl", "print", self.target)
+        match = re.search(r"^\tpid = (\d+)$", result.stdout, re.MULTILINE)
+        return int(match[1]) if match else None
+
+    def port(self, pid):
+        sockets = attempt("/usr/sbin/lsof", "-nP", "-a", "-p", pid, "-iTCP", "-sTCP:LISTEN", "-Fn").stdout
+        match = re.search(r"^n127\.0\.0\.1:(\d+)$", sockets, re.MULTILINE)
+        return int(match[1]) if match else None
+
+    def healthy(self, pid):
+        port = self.port(pid)
+        if port and checks["fixture_request"](port, "GET", "/v1/health", 200).get("status") == "ok":
+            return port
+        return None
+
+    def close(self):
+        attempt("/bin/launchctl", "bootout", self.target)
+
+
+def started(pid):
+    text = run("/bin/ps", "-o", "lstart=", "-p", pid)
+    return time.mktime(time.strptime(text, "%a %b %d %H:%M:%S %Y"))
+
+
+def workspace_pid(app):
+    binary = str(app / "Contents/MacOS/TamokWorkspace")
+    result = attempt("/usr/bin/pgrep", "-f", "-x", binary)
+    pids = [int(line) for line in result.stdout.split()]
+    return pids[0] if len(pids) == 1 else None
+
+
+def pair(job, port, data, home):
+    empty = home / "empty-path"
+    empty.mkdir(mode=0o700)
+    env = {**job.environment, "HOME": str(home), "TAMOK_DATA_DIR": str(data), "PATH": str(empty)}
+    output = run(job.helper, "pair", env=env, cwd=home, stdin=subprocess.DEVNULL)
+    code = re.search(r"^Pairing code: ([A-Z0-9]{4}-[A-Z0-9]{4}) ", output, re.MULTILINE)[1]
+    request = {"deviceName": "Update check", "code": code}
+    device = checks["fixture_request"](port, "POST", "/v1/pair", 200, payload=request)
+    return request, device["deviceId"], device["token"]
+
+
+def verify_device(port, request, device_id, token):
+    device = checks["fixture_request"](port, "GET", "/v1/device", 200, token=token)
+    if device.get("deviceId") != device_id or device.get("name") != request["deviceName"]:
+        raise ValueError("The paired device changed across the update")
+    checks["fixture_request"](port, "POST", "/v1/pair", 401, payload=request)
+
+
+REAL_LABEL = "com.hardmax.tamok-host"
+
+
+def real_host():
+    """The developer host this check must never touch: its job's PID and its binary's and manifest's identity."""
+    job = attempt("/bin/launchctl", "print", f"gui/{os.getuid()}/{REAL_LABEL}").stdout
+    pid = re.search(r"^\tpid = (\d+)$", job, re.MULTILINE)
+    files = [Path.home() / ".local/bin/tamok-host", Path.home() / "Library/LaunchAgents" / (REAL_LABEL + ".plist")]
+    return pid[1] if pid else None, [(f.stat().st_ino, f.stat().st_mtime_ns) if f.exists() else None for f in files]
+
+
+def remove_traces(identifier):
+    attempt("/usr/bin/defaults", "delete", identifier)
+    library = Path.home() / "Library"
+    for path in [library / "Caches" / identifier, library / "HTTPStorages" / identifier,
+                 library / "Saved Application State" / (identifier + ".savedState"),
+                 library / "Application Support" / identifier, library / "Preferences" / (identifier + ".plist")]:
+        if path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path)
+        elif path.exists() or path.is_symlink():
+            path.unlink()
+
+
+def check(temp, screenshots):
+    identifier = "local.tamok.update-check-" + secrets.token_hex(4)
+    untouched = real_host()
+    helper = temp / "helper"
+    step("compiling the check's helper")
+    run("/usr/bin/xcrun", "swiftc", "-O", "-o", helper, HERE / "update-check-helper.swift", timeout=600)
+    seed, public = run(helper, "keygen").split()
+    feed_dir = temp / "feed"
+    feed_dir.mkdir()
+    feed = Feed(feed_dir)
+    job = app = None
+    try:
+        step("building Workspace with TAMOK_KEYBOARD_FIXTURE")
+        workspace = build_workspace()
+        step("building the host")
+        host = build_host()
+        for version in ["1", "2"]:
+            package["assemble"](temp / version, identifier, workspace, host, version, feed.url + "/appcast.xml",
+                                public)
+        archive = feed_dir / "Tamok-Workspace-2.zip"
+        run("/usr/bin/ditto", "-c", "-k", "--keepParent", temp / "2" / APP, archive, timeout=300)
+        (feed_dir / "appcast.xml").write_text(appcast(feed, archive, run(helper, "sign", seed, archive)))
+
+        app = temp / "Applications" / APP
+        app.parent.mkdir()
+        run("/usr/bin/ditto", temp / "1" / APP, app, timeout=300)
+        data = temp / "Host"
+        step("starting the host job and pairing a device")
+        job = Job(identifier + ".host-agent", app, data)
+        before = eventually("host job", job.pid, 30)
+        port = eventually("host health", lambda: job.healthy(before), 30)
+        request, device_id, token = pair(job, port, data, temp)
+
+        step("opening version 1")
+        run("/usr/bin/open", "-n", "-g", app)
+        first = eventually("version 1 running", lambda: workspace_pid(app), 30)
+        time.sleep(3)
+        step("pressing Check for Updates…")
+        eventually("Check for Updates…", lambda: attempt(helper, "press-menu", first, "Check for Updates…")
+                   .returncode == 0, 60)
+        step("waiting for the update alert")
+        texts = eventually("update alert", lambda: (lambda t: t if "2 is now available" in t else None)(
+            attempt(helper, "texts", first).stdout), 120)
+        if "you have 1" not in texts:
+            raise ValueError("The update alert does not name the running version")
+        if screenshots:
+            window = attempt(helper, "window", first, "Update")
+            if window.returncode == 0:
+                run("/usr/sbin/screencapture", "-x", "-o", f"-l{window.stdout.strip()}",
+                    screenshots / "update-available.png")
+        step("pressing Install Update")
+        eventually("Install Update", lambda: attempt(helper, "press", first, "Install Update").returncode == 0, 60)
+
+        def relaunched():
+            # Sparkle may ask once more with Install and Relaunch, or install and relaunch at once.
+            attempt(helper, "press", first, "Install and Relaunch")
+            pid = workspace_pid(app)
+            return pid if pid and pid != first else None
+
+        try:
+            step("waiting for the download, check, install and relaunch")
+            second = eventually("version 2 running", relaunched, 240)
+        except TimeoutError:
+            print("Workspace windows:\n" + attempt(helper, "texts", first).stdout)
+            raise
+        version = plistlib.loads((app / "Contents/Info.plist").read_bytes())["CFBundleVersion"]
+        if version != "2":
+            raise ValueError(f"Installed version is {version}, not 2")
+        step("waiting for the host job to restart")
+        after = eventually("host restarted", lambda: (lambda pid: pid if pid and pid != before else None)(
+            job.pid()), 60)
+        placed = os.stat(job.helper).st_ctime
+        if started(after) + 1 < placed:
+            raise ValueError("The restarted host predates the new helper")
+        try:
+            port = eventually("restarted host health", lambda: job.healthy(job.pid()), 60)
+        except TimeoutError:
+            state = attempt("/bin/launchctl", "print", job.target).stdout
+            print("Host job:\n" + "\n".join(line for line in state.splitlines() if "=" in line and "\t" in line
+                                            and any(k in line for k in ("state", "pid", "runs", "last exit"))))
+            print("Host log (last lines):\n" + "\n".join(job.log.read_text(errors="replace").splitlines()[-15:]))
+            raise
+        if job.pid() != after:
+            print(f"Note: the host job restarted again after the update (pid {after} → {job.pid()}).")
+        verify_device(port, request, device_id, token)
+        if real_host() != untouched:
+            raise ValueError(f"The developer host {REAL_LABEL} changed during the check")
+        print(f"The developer host {REAL_LABEL} kept its PID {untouched[0]}, binary and manifest.")
+        print(f"Updated {identifier} from 1 to 2 (Workspace pid {first} → {second}); host job restarted "
+              f"(pid {before} → {after}) and the paired device still authenticates.")
+    finally:
+        if app is not None:
+            # Every Workspace this check started runs from its private folder; nothing else does.
+            started_here = attempt("/usr/bin/pgrep", "-f", str(app.parent) + "/").stdout.split()
+            for pid in started_here:
+                attempt("/bin/kill", pid)
+        if job is not None:
+            job.close()
+        feed.close()
+        remove_traces(identifier)
+        if real_host() != untouched:
+            print(f"The developer host {REAL_LABEL} changed during the check.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--allow-foreground", action="store_true", help="Sparkle's window opens on this desktop")
+    parser.add_argument("--screenshots", type=Path, help="Existing folder for a picture of the update alert")
+    parser.add_argument("--keep", action="store_true", help="Keep the temporary folder for inspection")
+    parser.add_argument("--heavy", help="Command that queues the two builds, such as a shared build-slot wrapper")
+    args = parser.parse_args()
+    if args.heavy:
+        HEAVY.append(args.heavy)
+    if not args.allow_foreground:
+        parser.error("Sparkle's update window opens on this desktop; pass --allow-foreground on a reserved desktop")
+    # Resolved, because LaunchServices starts the app under /private/var, not the /var symlink.
+    temp = Path(tempfile.mkdtemp(prefix="tamok-update-")).resolve()
+    temp.chmod(0o700)
+    try:
+        check(temp, args.screenshots)
+    finally:
+        if args.keep:
+            print(temp)
+        else:
+            shutil.rmtree(temp, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()

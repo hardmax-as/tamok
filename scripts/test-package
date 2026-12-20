@@ -1,0 +1,117 @@
+#!/usr/bin/python3 -I
+"""Run SwiftPM tests with a backstop for test bodies that ignore Swift Testing's cancellation."""
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+
+def process_rows():
+    # Start time distinguishes a re-used PID from the process captured before TERM.
+    rows = subprocess.check_output(["/bin/ps", "-Ao", "pid=,ppid=,pgid=,stat=,lstart="], text=True)
+    processes = {}
+    for line in rows.splitlines():
+        pid, parent, group, state, started = line.split(maxsplit=4)
+        processes[int(pid)] = (int(parent), int(group), state, started.rstrip())
+    return processes
+
+
+def owned_groups(original, groups):
+    # A group can outlive its leader. A still-running original member is evidence that
+    # the group has not been retired and its identifier reused.
+    current = process_rows()
+    return {
+        group for pid, (_, group, _, started) in original.items()
+        if group in groups and pid in current and current[pid][1] == group
+        and not current[pid][2].startswith("Z") and current[pid][3] == started
+    }
+
+
+def stop_group(child, grace_seconds=5):
+    # SwiftPM gives its test helper a separate process group. Capture the invocation's
+    # descendants before TERM, while their parent is still alive.
+    processes = process_rows()
+    children = {}
+    for pid, (parent, _, _, _) in processes.items():
+        children.setdefault(parent, []).append(pid)
+    original = {}
+    groups = {child.pid}
+    pending = [child.pid]
+    while pending:
+        pid = pending.pop()
+        if pid in processes:
+            original[pid] = processes[pid]
+            if pid == processes[pid][1]:
+                groups.add(pid)
+        pending.extend(children.get(pid, []))
+
+    def signal_group(group, sig):
+        try:
+            os.killpg(group, sig)
+        except ProcessLookupError:
+            pass
+
+    for group in owned_groups(original, groups):
+        signal_group(group, signal.SIGTERM)
+
+    deadline = time.monotonic() + grace_seconds
+    # Leave the direct child unreaped until cleanup finishes so its PID cannot be reused.
+    while owned_groups(original, groups) and (remaining := deadline - time.monotonic()) > 0:
+        time.sleep(min(0.25, remaining))
+
+    # The original leader may have exited during the grace period. Check each group
+    # against its original members immediately before escalating.
+    for group in groups:
+        if group in owned_groups(original, {group}):
+            signal_group(group, signal.SIGKILL)
+    child.wait()
+
+
+def run(args, idle_seconds=360):
+    with tempfile.TemporaryDirectory(prefix="tamok-test-events-") as scratch:
+        events = Path(scratch) / "events.jsonl"
+        child = subprocess.Popen(["swift", "test", "--event-stream-output-path", str(events), *args],
+                                 start_new_session=True)
+        offset = 0
+        deadline = None
+        last_test = "test run"
+        try:
+            while child.poll() is None:
+                if events.exists():
+                    with events.open("rb") as stream:
+                        stream.seek(offset)
+                        for line in stream:
+                            if not line.endswith(b"\n"):
+                                break
+                            offset += len(line)
+                            record = json.loads(line)
+                            if record.get("kind") == "event" and record["payload"]["kind"] in (
+                                "runStarted", "testStarted", "testEnded", "testCaseStarted", "testCaseEnded"
+                            ):
+                                # Time compiling is unrestricted. A test's own limit is at most five minutes.
+                                deadline = time.monotonic() + idle_seconds
+                                if record["payload"].get("testID"):
+                                    last_test = record["payload"]["testID"]
+                if deadline is not None and time.monotonic() >= deadline:
+                    print(f"SwiftPM tests made no progress for {idle_seconds:g}s after {last_test}",
+                          file=sys.stderr, flush=True)
+                    return 124
+                try:
+                    return child.wait(timeout=1)
+                except subprocess.TimeoutExpired:
+                    pass
+            return child.returncode
+        finally:
+            if child.poll() is None:
+                stop_group(child)
+
+
+if __name__ == "__main__":
+    def interrupted(signum, frame):
+        raise SystemExit(128 + signum)
+    signal.signal(signal.SIGTERM, interrupted)
+    sys.exit(run(sys.argv[1:]))

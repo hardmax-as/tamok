@@ -1,0 +1,50 @@
+#!/bin/sh
+# Tamok pre-commit hook. It checks and never fixes.
+# 1. docs/CLAUDE.md and AGENTS.md must be the same file in the index.
+# 2. Staged Swift files pass SwiftFormat --lint and SwiftLint --strict (versions from mise.toml).
+# 3. A staged Xcode project file is in xcprojformatter's canonical form.
+# Enabled with: git config core.hooksPath .githooks (scripts/bootstrap does it).
+PATH="$HOME/.local/share/mise/shims:/opt/homebrew/bin:$PATH"
+root=$(git rev-parse --show-toplevel) || exit 1
+cd "$root" || exit 1
+fail=0
+
+a=$(git show :docs/CLAUDE.md 2>/dev/null | shasum | cut -d' ' -f1)
+b=$(git show :AGENTS.md 2>/dev/null | shasum | cut -d' ' -f1)
+if [ "$a" != "$b" ]; then
+  echo "pre-commit: AGENTS.md differs from docs/CLAUDE.md (or one is not staged)." >&2
+  echo "Fix: cp docs/CLAUDE.md AGENTS.md && git add docs/CLAUDE.md AGENTS.md" >&2
+  fail=1
+fi
+
+swift_files=$(git diff --cached --name-only --diff-filter=ACMR -- '*.swift' | grep -v -E '^(prototypes|research)/' || true)
+if [ -n "$swift_files" ]; then
+  if ! command -v mise >/dev/null 2>&1; then
+    echo "pre-commit: mise not found; run scripts/bootstrap. Skipping Swift checks." >&2
+  else
+    tmpdir=$(mktemp -d)
+    for f in $swift_files; do
+      mkdir -p "$tmpdir/$(dirname "$f")"
+      git show ":$f" > "$tmpdir/$f"
+    done
+    cp .swiftformat .swiftlint.yml "$tmpdir/" 2>/dev/null
+    mise exec -C "$root" -- sh -c 'cd "$1" && exec swiftformat --lint --quiet .' sh "$tmpdir" || { echo "pre-commit: SwiftFormat. Fix: mise exec -- swiftformat <files>" >&2; fail=1; }
+    # .swiftlint.yml lints only apps/ and packages/. With no staged file there, SwiftLint finds nothing
+    # to lint and fails, as for a change to scripts/brand/make-icon.swift alone.
+    if printf '%s\n' $swift_files | grep -q -E '^(apps|packages)/'; then
+      mise exec -C "$root" -- sh -c 'cd "$1" && exec swiftlint lint --quiet --strict --config .swiftlint.yml .' sh "$tmpdir" || { echo "pre-commit: SwiftLint findings above." >&2; fail=1; }
+    fi
+    rm -rf "$tmpdir"
+  fi
+fi
+
+if git diff --cached --name-only | grep -q 'project.xcproj$'; then
+  tmp=$(mktemp); staged=$(mktemp)
+  git show :apps/ios/Tamok.xcodeproj/project.xcproj > "$staged"
+  if ! xcrun xcprojformatter --input "$staged" --output "$tmp" 2>/dev/null || ! cmp -s "$staged" "$tmp"; then
+    echo "pre-commit: project.xcproj is invalid or not canonical. Fix: xcrun xcprojformatter --update apps/ios/Tamok.xcodeproj" >&2
+    fail=1
+  fi
+  rm -f "$tmp" "$staged"
+fi
+exit $fail

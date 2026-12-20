@@ -1,0 +1,6 @@
+{
+  "readPullRequest" : {
+    "requestId" : "pr-1",
+    "sessionId" : "fixture:ci"
+  }
+}

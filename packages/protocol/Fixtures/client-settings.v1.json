@@ -1,0 +1,53 @@
+[
+  {
+    "readSettings" : {
+      "requestId" : "req-s1"
+    }
+  },
+  {
+    "updateSettings" : {
+      "changes" : [
+        {
+          "key" : "pushDone",
+          "value" : {
+            "bool" : {
+              "_0" : true
+            }
+          }
+        },
+        {
+          "key" : "hostName",
+          "value" : {
+            "string" : {
+              "_0" : "Studio Mac"
+            }
+          }
+        }
+      ],
+      "requestId" : "req-s2"
+    }
+  },
+  {
+    "planHooks" : {
+      "action" : "install",
+      "requestId" : "req-s3"
+    }
+  },
+  {
+    "applyHooks" : {
+      "planId" : "plan-1",
+      "requestId" : "req-s4"
+    }
+  },
+  {
+    "restartHost" : {
+      "requestId" : "req-s5"
+    }
+  },
+  {
+    "revokeDevice" : {
+      "deviceId" : "device-old",
+      "requestId" : "req-s6"
+    }
+  }
+]

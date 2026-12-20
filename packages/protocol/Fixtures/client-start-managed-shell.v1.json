@@ -1,0 +1,10 @@
+{
+  "startManagedShell" : {
+    "place" : {
+      "path" : "/worktree",
+      "repoId" : "/repo"
+    },
+    "requestId" : "shell",
+    "shell" : "/bin/bash"
+  }
+}

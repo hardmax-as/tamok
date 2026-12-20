@@ -1,0 +1,139 @@
+---
+import ChangelogLayout from "../../layouts/ChangelogLayout.astro";
+import {
+  buildChangelogReleases,
+  renderInlineMarkdown,
+  type ChangelogRelease,
+} from "../../lib/changelog";
+
+export function getStaticPaths() {
+  const releases = buildChangelogReleases();
+  return releases.map((release, idx) => ({
+    params: { slug: release.slug },
+    props: {
+      release,
+      newer: idx > 0 ? releases[idx - 1] : undefined,
+      older: idx + 1 < releases.length ? releases[idx + 1] : undefined,
+    },
+  }));
+}
+
+interface Props {
+  release: ChangelogRelease;
+  newer?: ChangelogRelease;
+  older?: ChangelogRelease;
+}
+
+const { release, newer, older } = Astro.props;
+const hasGrouped =
+  release.categories.features.length +
+    release.categories.improvements.length +
+    release.categories.fixes.length >
+    0 &&
+  [
+    release.categories.features.length > 0,
+    release.categories.improvements.length > 0,
+    release.categories.fixes.length > 0,
+  ].filter(Boolean).length >= 2;
+---
+
+<ChangelogLayout
+  title={`v${release.version} — ${release.title} — Tamok Changelog`}
+  description={release.summary}
+  canonicalPath={`/changelog/${release.slug}`}
+>
+  <main class="changelog-detail-shell">
+    <a class="changelog-back" href="/changelog">← All changes</a>
+
+    <header class="changelog-detail-header">
+      <span class="changelog-platform-pill" data-platform={release.platform}>
+        {release.platformLabel}
+      </span>
+      <h1>{release.title}</h1>
+      <div class="changelog-detail-meta">
+        <span>
+          Version <strong>{release.version}</strong> ·{" "}
+          <time datetime={release.date}>{release.dateFormatted}</time>
+        </span>
+        <a
+          class="install-btn-primary"
+          href={release.downloadUrl}
+          rel={release.platform === "iphone" ? "noopener noreferrer" : undefined}
+        >
+          {release.downloadLabel}
+        </a>
+      </div>
+    </header>
+
+    <div class="changelog-body">
+      {
+        hasGrouped ? (
+          <>
+            {release.categories.features.length > 0 && (
+              <section class="changelog-category">
+                <h2>Features</h2>
+                <ul class="changelog-bullets">
+                  {release.categories.features.map((bullet) => (
+                    <li set:html={renderInlineMarkdown(bullet)} />
+                  ))}
+                </ul>
+              </section>
+            )}
+            {release.categories.improvements.length > 0 && (
+              <section class="changelog-category">
+                <h2>Improvements</h2>
+                <ul class="changelog-bullets">
+                  {release.categories.improvements.map((bullet) => (
+                    <li set:html={renderInlineMarkdown(bullet)} />
+                  ))}
+                </ul>
+              </section>
+            )}
+            {release.categories.fixes.length > 0 && (
+              <section class="changelog-category">
+                <h2>Fixes</h2>
+                <ul class="changelog-bullets">
+                  {release.categories.fixes.map((bullet) => (
+                    <li set:html={renderInlineMarkdown(bullet)} />
+                  ))}
+                </ul>
+              </section>
+            )}
+          </>
+        ) : (
+          <section class="changelog-category">
+            <h2>Release Notes</h2>
+            <ul class="changelog-bullets">
+              {release.bullets.map((bullet) => (
+                <li set:html={renderInlineMarkdown(bullet)} />
+              ))}
+            </ul>
+          </section>
+        )
+      }
+    </div>
+
+    {
+      (newer || older) && (
+        <nav class="docs-pager" aria-label="Adjacent releases">
+          {newer && (
+            <a class="docs-pager-card" href={`/changelog/${newer.slug}`}>
+              <span class="docs-pager-label">← Newer · {newer.platformLabel}</span>
+              <span class="docs-pager-title">
+                v{newer.version} — {newer.title}
+              </span>
+            </a>
+          )}
+          {older && (
+            <a class="docs-pager-card docs-pager-next" href={`/changelog/${older.slug}`}>
+              <span class="docs-pager-label">Older · {older.platformLabel} →</span>
+              <span class="docs-pager-title">
+                v{older.version} — {older.title}
+              </span>
+            </a>
+          )}
+        </nav>
+      )
+    }
+  </main>
+</ChangelogLayout>

@@ -1,0 +1,26 @@
+{
+  "codexConversation" : {
+    "page" : {
+      "choices" : [
+        {
+          "id" : "00000000-0000-0000-0000-000000000002",
+          "title" : "Selected",
+          "updatedAt" : "2026-11-27T16:00:00Z"
+        }
+      ],
+      "entries" : [
+        {
+          "id" : "a",
+          "role" : "assistant",
+          "text" : "OK"
+        }
+      ],
+      "read" : {
+        "scope" : "00000000-0000-0000-0000-000000000001",
+        "sessionId" : "terminal",
+        "thread" : "00000000-0000-0000-0000-000000000002"
+      }
+    },
+    "requestId" : "r"
+  }
+}

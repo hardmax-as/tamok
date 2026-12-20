@@ -1,0 +1,280 @@
+#!/usr/bin/env python3
+"""Verify a private candidate without opening Workspace or registering a service."""
+
+import argparse
+from contextlib import contextmanager
+import json
+import os
+from pathlib import Path
+import plistlib
+import re
+import select
+import secrets
+import subprocess
+import tempfile
+import time
+from http.client import HTTPConnection
+
+
+SPARKLE = "@rpath/Sparkle.framework/Versions/B/Sparkle"
+MARK_NAMES = (
+    "claude", "codex", "gemini", "opencode", "other", "pi", "shell",
+)
+DISALLOWED_CRYPTO_SYMBOLS = ("CNIOBoringSSL", "CCryptoBoringSSL", "CryptoExtras", "BORINGSSL")
+
+
+def verify_app(volume, identifier):
+    app = volume / "Tamok Workspace.app"
+    contents = app / "Contents"
+    helper = contents / "Helpers/TamokHost.app/Contents"
+    for bundle, expected in [(contents, identifier), (helper, identifier + ".host")]:
+        info = plistlib.loads((bundle / "Info.plist").read_bytes())
+        if info["CFBundleIdentifier"] != expected:
+            raise ValueError("Unexpected bundle identity")
+        binary = bundle / "MacOS" / info["CFBundleExecutable"]
+        if not os.access(binary, os.X_OK):
+            raise ValueError("Missing bundle executable")
+        # Release executables link system libraries, and Workspace also the Sparkle framework it carries
+        # (TAM-153). Catch links into a build tree, Homebrew or Xcode while the development Mac still has them.
+        # Universal2 binaries emit one header line per architecture (`... (architecture x86_64):`).
+        linked = subprocess.check_output(["/usr/bin/otool", "-L", binary], text=True)
+        dependencies = [
+            line.strip().split(" (", 1)[0]
+            for line in linked.splitlines()
+            if line.strip() and not line.rstrip().endswith(":")
+        ]
+        bundled = SPARKLE if bundle == contents else None
+        if not dependencies or any(not path.startswith(("/System/Library/", "/usr/lib/")) and path != bundled
+                                   for path in dependencies):
+            raise ValueError("Unexpected runtime library in " + binary.name)
+        symbols = subprocess.check_output(["/usr/bin/nm", "-a", binary], text=True, stderr=subprocess.DEVNULL)
+        for forbidden in DISALLOWED_CRYPTO_SYMBOLS:
+            if forbidden in symbols:
+                raise ValueError(f"Unexpected non-OS crypto symbol {forbidden} in {binary.name}")
+    if not (contents / "Frameworks/Sparkle.framework/Versions/B/Sparkle").is_file():
+        raise ValueError("Missing Sparkle framework")
+    for path in [app, *app.rglob("*")]:
+        if path.is_symlink():
+            continue
+        mode = path.stat().st_mode & 0o777
+        if path.is_dir():
+            if (mode & 0o055) != 0o055:
+                raise ValueError(f"Non-traversable directory permissions {oct(mode)} on {path}")
+        elif (mode & 0o044) != 0o044:
+            raise ValueError(f"Non-readable file permissions {oct(mode)} on {path}")
+    subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", app], check=True)
+    info = plistlib.loads((contents / "Info.plist").read_bytes())
+    if info.get("CFBundleIconName") != "AppIcon" or info.get("CFBundleIconFile") != "AppIcon":
+        raise ValueError("Missing app icon entries")
+    if any((contents / "Resources" / name).stat().st_size == 0 for name in ["Assets.car", "AppIcon.icns"]):
+        raise ValueError("Missing app icon")
+    images = contents / "Resources/TamokClient_TamokClient.bundle/Contents/Resources"
+    for name in MARK_NAMES:
+        if not (images / ("agent-" + name + ".png")).read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
+            raise ValueError("Missing agent artwork")
+    for name in ["swift-nio_NIOPosix.bundle", "swift-nio__NIOFileSystem.bundle"]:
+        plistlib.loads((helper / "Resources" / name / "Contents/Resources/PrivacyInfo.xcprivacy").read_bytes())
+    label = identifier + ".host-agent"
+    manifest = plistlib.loads((contents / "Library/LaunchAgents" / (label + ".plist")).read_bytes())
+    base_env = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+                "TAMOK_DATA_DIR": "~/Library/Application Support/" + identifier + "/Host"}
+    expected = {
+        "Label": label, "BundleProgram": "Contents/Helpers/TamokHost.app/Contents/MacOS/tamok-host",
+        "ProgramArguments": ["tamok-host", "serve", "--port", "0"],
+        "EnvironmentVariables": {**base_env, "MallocSpaceEfficient": "1"},
+        "RunAtLoad": True, "KeepAlive": True, "ThrottleInterval": 15, "Umask": 0o077,
+    }
+    legacy_expected = {**expected, "EnvironmentVariables": base_env}
+    if manifest not in (expected, legacy_expected):
+        raise ValueError("Unexpected service launch manifest")
+    return app / manifest["BundleProgram"], manifest
+
+
+def environment(home):
+    return {"HOME": str(home), "CFFIXED_USER_HOME": str(home), "PATH": "/usr/bin:/bin",
+            "TAMOK_DATA_DIR": str(home / "Library/Application Support/Tamok")}
+
+
+def fixture_devices():
+    record = {"id": "fixture-phone", "name": "Fixture Phone", "pairedAt": "2026-01-01T12:00:00Z",
+              "tokenSHA256": "0" * 64}
+    return json.dumps({"devices": [record]}).encode()
+
+
+def check_legacy_data(executable, home):
+    env = environment(home)
+    directory = Path(env["TAMOK_DATA_DIR"])
+    directory.mkdir(parents=True, mode=0o700)
+    devices = directory / "devices.json"
+    original = fixture_devices()
+    devices.write_bytes(original)
+    devices.chmod(0o600)
+    result = subprocess.run([executable, "devices", "list"], cwd=home, env=env, check=True,
+                            capture_output=True, timeout=10)
+    if b"fixture-phone  Fixture Phone  paired " not in result.stdout or devices.read_bytes() != original:
+        raise ValueError("Bundled host failed the legacy device-store read check")
+
+
+def check_health(executable, manifest, home, exercise=None):
+    env = environment(home)
+    env.update(manifest["EnvironmentVariables"])
+    env["TAMOK_DATA_DIR"] = str(home / env["TAMOK_DATA_DIR"].removeprefix("~/"))
+    # Supplying an ephemeral fixture code suppresses the CLI pairing announcement.
+    env["TAMOK_FIXTURE_PAIRING_CODE"] = secrets.token_hex(16)
+    process = subprocess.Popen([executable, *manifest["ProgramArguments"][1:], "--fixtures"], env=env,
+                               cwd=home, umask=manifest["Umask"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.PIPE)
+    try:
+        deadline = time.monotonic() + 30
+        buffered = b""
+        while time.monotonic() < deadline:
+            if process.poll() is not None:
+                raise RuntimeError("Fixture host exited before startup")
+            if not select.select([process.stderr], [], [], 0.25)[0]:
+                continue
+            chunk = os.read(process.stderr.fileno(), 4096)
+            buffered = (buffered + chunk)[-8192:]
+            match = re.search(rb" listening on http://127\.0\.0\.1:(\d+) \(fixtures\)", buffered)
+            if match:
+                sockets = subprocess.check_output(["/usr/sbin/lsof", "-nP", "-a", "-p", str(process.pid),
+                                                   "-iTCP", "-sTCP:LISTEN", "-Fn"], timeout=5)
+                if [s for s in sockets.splitlines() if s.startswith(b"n")] != [b"n127.0.0.1:" + match[1]]:
+                    raise ValueError("Unexpected fixture listener")
+                connection = HTTPConnection("127.0.0.1", int(match[1]), timeout=4)
+                try:
+                    connection.request("GET", "/v1/health")
+                    response = connection.getresponse()
+                    if response.status != 200 or json.loads(response.read(1024))["status"] != "ok":
+                        raise RuntimeError("Unexpected fixture health response")
+                finally:
+                    connection.close()
+                if exercise:
+                    return exercise(int(match[1]), env)
+                return
+        raise RuntimeError("Fixture host startup timed out")
+    finally:
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+        process.stderr.close()
+
+
+def fixture_request(port, method, path, expected_status, *, payload=None, token=None):
+    headers = {"Content-Type": "application/json"}
+    if token is not None:
+        headers["Authorization"] = "Bearer " + token
+    connection = HTTPConnection("127.0.0.1", port, timeout=4)
+    try:
+        connection.request(method, path, json.dumps(payload) if payload is not None else None, headers)
+        response = connection.getresponse()
+        if response.status != expected_status:
+            raise ValueError(f"Unexpected {path} status {response.status}")
+        if expected_status == 200:
+            return json.loads(response.read(4096))
+    finally:
+        connection.close()
+
+
+def check_upgrade(previous, current, home):
+    home.mkdir(mode=0o700)
+    empty_path = home / "empty-path"
+    empty_path.mkdir(mode=0o700)
+
+    def pair(port, env):
+        # Isolate the CLI's optional Tailscale lookup. Keep its single-use code and response in memory.
+        result = subprocess.run([previous[0], "pair"], cwd=home, env={**env, "PATH": str(empty_path)},
+                                check=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, timeout=8)
+        match = re.search(rb"^Pairing code: ([A-Z0-9]{4}-[A-Z0-9]{4}) ", result.stdout, re.MULTILINE)
+        if not match:
+            raise ValueError("Fixture could not create a one-use pairing code")
+        request = {"deviceName": "Upgrade fixture", "code": match[1].decode("ascii")}
+        device = fixture_request(port, "POST", "/v1/pair", 200, payload=request)
+        fixture_request(port, "POST", "/v1/pair", 401, payload=request)
+        return request, device["deviceId"], device["token"]
+
+    request, device_id, token = check_health(*previous, home, pair)
+
+    def verify_device(port, _env):
+        device = fixture_request(port, "GET", "/v1/device", 200, token=token)
+        if device.get("deviceId") != device_id or device.get("name") != request["deviceName"]:
+            raise ValueError("Paired fixture identity changed")
+        fixture_request(port, "GET", "/v1/device", 401, token="unpaired")
+        fixture_request(port, "POST", "/v1/pair", 401, payload=request)
+
+    check_health(*current, home, verify_device)
+    check_health(*previous, home, verify_device)
+
+
+@contextmanager
+def mounted_host(image, mount, identifier):
+    mount.mkdir(mode=0o700)
+    subprocess.run(["/usr/bin/hdiutil", "attach", "-quiet", "-nobrowse", "-noautoopen",
+                    "-readonly", "-mountpoint", mount, image.resolve()], check=True)
+    try:
+        yield verify_app(mount, identifier)
+    finally:
+        subprocess.run(["/usr/bin/hdiutil", "detach", "-quiet", mount], check=True)
+
+
+def verify_universal(volume):
+    """Verify every bundled Mach-O executable carries both Apple Silicon (arm64) and Intel (x86_64) slices."""
+    app = volume / "Tamok Workspace.app/Contents"
+    binaries = [
+        app / "MacOS/TamokWorkspace",
+        app / "Frameworks/Sparkle.framework/Versions/B/Sparkle",
+        app / "Helpers/TamokHost.app/Contents/MacOS/tamok-host",
+    ]
+    for optional in [
+        app / "Helpers/TamokHost.app/Contents/MacOS/tamok-keeper",
+        app / "Helpers/TamokHost.app/Contents/MacOS/rosta-attach",
+    ]:
+        if optional.is_file():
+            binaries.append(optional)
+    for binary in binaries:
+        archs = set(subprocess.check_output(["/usr/bin/lipo", "-archs", binary], text=True).split())
+        if not {"arm64", "x86_64"} <= archs:
+            raise ValueError(f"{binary.name} is missing Universal2 slices (found: {sorted(archs)})")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("image", type=Path)
+    parser.add_argument("--bundle-id", default="local.tamok.distribution-fixture")
+    parser.add_argument("--upgrade-from", type=Path, help="Earlier private image with the same service identity")
+    parser.add_argument("--require-universal", action="store_true",
+                        help="Require arm64 + x86_64 slices in all bundled binaries")
+    args = parser.parse_args()
+    if args.upgrade_from and args.upgrade_from.samefile(args.image):
+        parser.error("Choose two different images for the upgrade check")
+    with tempfile.TemporaryDirectory() as temp:
+        home = Path(temp) / "home"
+        home.mkdir(mode=0o700)
+        with mounted_host(args.image, Path(temp) / "volume", args.bundle_id) as current:
+            if args.require_universal:
+                verify_universal(Path(temp) / "volume")
+            executable, manifest = current
+            check_health(executable, manifest, home)
+            data = home / manifest["EnvironmentVariables"]["TAMOK_DATA_DIR"].removeprefix("~/")
+            if data.stat().st_mode & 0o077:
+                raise ValueError("Host data directory is accessible to other users")
+            devices = data / "devices.json"
+            original = fixture_devices()
+            devices.write_bytes(original)
+            devices.chmod(0o600)
+            check_health(executable, manifest, home)
+            if devices.read_bytes() != original:
+                raise ValueError("Device data changed across fixture restart")
+            check_legacy_data(executable, Path(temp) / "legacy-home")
+            if args.upgrade_from:
+                with mounted_host(args.upgrade_from, Path(temp) / "previous", args.bundle_id) as previous:
+                    check_upgrade(previous, current, Path(temp) / "upgrade-home")
+                print("One-use pairing and fixture device authentication verified across replacement and rollback.")
+    print("Mounted signatures, resources, host health, device retention across restart and legacy device-store read verified.")
+
+
+if __name__ == "__main__":
+    main()

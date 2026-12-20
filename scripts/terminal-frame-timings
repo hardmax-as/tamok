@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Summarize one on-device terminal timing CSV per run. Times use Core Animation's monotonic clock."""
+import argparse
+import csv
+import math
+from pathlib import Path
+
+
+def percentiles(samples):
+    if not samples:
+        return "n/a"
+    ordered = sorted(samples)
+    return " / ".join(f"{ordered[math.ceil(q * len(ordered)) - 1]:.2f}" for q in (0.50, 0.95))
+
+
+def summarize(path, window):
+    keys = {}
+    latencies = []
+    frames = []
+    mode = None
+    with path.open(newline="") as stream:
+        for row in csv.DictReader(stream):
+            if row["event"] == "truncated":
+                raise ValueError("trace reached the sample limit; shorten this run")
+            if mode is not None and mode != row["mode"]:
+                raise ValueError("power or scheduling mode changed; repeat this run")
+            mode = row["mode"]
+            sample = int(row["sample"])
+            if row["event"] == "key":
+                keys[sample] = float(row["observed_s"])
+            elif row["event"] == "frame":
+                t = float(row["estimated_presentation_s"])
+                if not frames or t > frames[-1]:
+                    frames.append(t)
+                elif t < frames[-1]:
+                    raise ValueError("presentation estimates moved backwards")
+                if sample:
+                    latencies.append((t - keys.pop(sample)) * 1000)
+            else:
+                raise ValueError("unknown event")
+    duration = None
+    if window:
+        start, end = window
+        if not frames or not 0 <= start < end <= frames[-1] - frames[0]:
+            raise ValueError("frame window must fit within this recording")
+        origin = frames[0]
+        frames = [t for t in frames if start <= t - origin < end]
+        duration = end - start
+    intervals = [(b - a) * 1000 for a, b in zip(frames, frames[1:])]
+    print(f"{path.name} ({mode}), {len(frames)} terminal frame estimates")
+    print(f"  dispatch to echo frame p50 / p95 ms: {percentiles(latencies)} "
+          f"({len(latencies)} matched, {len(keys)} unmatched)")
+    print(f"  consecutive frame intervals p50 / p95 ms: {percentiles(intervals)}")
+    if duration:
+        print(f"  frames/s within requested window: {len(frames) / duration:.2f}")
+    elif intervals:
+        print(f"  frames/s across recorded interval: {1000 * len(intervals) / sum(intervals):.2f}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("files", type=Path, nargs="+")
+    parser.add_argument("--frame-window", type=float, nargs=2, metavar=("START", "END"),
+                        help="frame statistics only: seconds after the first frame")
+    args = parser.parse_args()
+    for file in args.files:
+        try:
+            summarize(file, args.frame_window)
+        except (OSError, KeyError, ValueError) as error:
+            parser.exit(1, f"{file}: {error}\n")

@@ -1,0 +1,146 @@
+---
+import workspaceDark from "../assets/workspace-dark.webp?url";
+import workspaceLight from "../assets/workspace-light.webp?url";
+import inboxDark from "../assets/iphone-inbox-dark.webp?url";
+import inboxLight from "../assets/iphone-inbox-light.webp?url";
+import chatDark from "../assets/iphone-chat-dark.webp?url";
+import chatLight from "../assets/iphone-chat-light.webp?url";
+import changesDark from "../assets/iphone-changes-dark.webp?url";
+import changesLight from "../assets/iphone-changes-light.webp?url";
+
+interface Props {
+  kind: "workspace" | "iphone-inbox" | "iphone-chat" | "iphone-changes" | "pair";
+}
+
+const { kind } = Astro.props;
+---
+
+<div class="doc-media-block">
+  {
+    kind === "workspace" && (
+      <figure class="doc-media-frame">
+        <img
+          class="theme-dark-img"
+          src={workspaceDark}
+          alt="Tamok Workspace on macOS in Polar Night showing worktrees, Metal terminal tabs, Hairline Flat status bar, and inspector."
+          loading="lazy"
+        />
+        <img
+          class="theme-light-img"
+          src={workspaceLight}
+          alt="Tamok Workspace on macOS in Dawn Light showing worktrees, Metal terminal tabs, status bar, and inspector."
+          loading="lazy"
+        />
+        <figcaption>
+          Tamok Workspace on macOS 26 — native SwiftUI &amp; AppKit with Metal terminals backed by
+          rosta.
+        </figcaption>
+      </figure>
+    )
+  }
+
+  {
+    kind === "pair" && (
+      <div class="doc-media-pair">
+        <figure class="doc-media-frame">
+          <img
+            class="theme-dark-img"
+            src={workspaceDark}
+            alt="Tamok Workspace on macOS in Polar Night."
+            loading="lazy"
+          />
+          <img
+            class="theme-light-img"
+            src={workspaceLight}
+            alt="Tamok Workspace on macOS in Dawn Light."
+            loading="lazy"
+          />
+          <figcaption>Tamok Workspace (macOS 26+)</figcaption>
+        </figure>
+        <figure class="doc-media-frame">
+          <img
+            class="theme-dark-img"
+            src={inboxDark}
+            alt="Tamok for iPhone Inbox in Polar Night."
+            loading="lazy"
+          />
+          <img
+            class="theme-light-img"
+            src={inboxLight}
+            alt="Tamok for iPhone Inbox in Dawn Light."
+            loading="lazy"
+          />
+          <figcaption>Tamok for iPhone (iOS 26+)</figcaption>
+        </figure>
+      </div>
+    )
+  }
+
+  {
+    kind === "iphone-inbox" && (
+      <figure class="doc-media-frame doc-media-phone-single">
+        <img
+          class="theme-dark-img"
+          src={inboxDark}
+          alt="Tamok for iPhone Inbox showing live status groups, usage limits, and host connectivity."
+          loading="lazy"
+        />
+        <img
+          class="theme-light-img"
+          src={inboxLight}
+          alt="Tamok for iPhone Inbox in Dawn Light."
+          loading="lazy"
+        />
+        <figcaption>
+          Tamok for iPhone Inbox — grouped by Needs you, Working, Failed, and Idle over Tailscale.
+        </figcaption>
+      </figure>
+    )
+  }
+
+  {
+    kind === "iphone-chat" && (
+      <figure class="doc-media-frame doc-media-phone-single">
+        <img
+          class="theme-dark-img"
+          src={chatDark}
+          alt="Tamok for iPhone Chat showing conversation turns, tool calls, and explicit controls."
+          loading="lazy"
+        />
+        <img
+          class="theme-light-img"
+          src={chatLight}
+          alt="Tamok for iPhone Chat in Dawn Light."
+          loading="lazy"
+        />
+        <figcaption>
+          Tamok for iPhone Chat — structured transcript view, inline voice dictation, and explicit
+          tap-to-send controls.
+        </figcaption>
+      </figure>
+    )
+  }
+
+  {
+    kind === "iphone-changes" && (
+      <figure class="doc-media-frame doc-media-phone-single">
+        <img
+          class="theme-dark-img"
+          src={changesDark}
+          alt="Tamok for iPhone Changes and Diff inspector showing working tree edits and inline review comments."
+          loading="lazy"
+        />
+        <img
+          class="theme-light-img"
+          src={changesLight}
+          alt="Tamok for iPhone Changes and Diff inspector in Dawn Light."
+          loading="lazy"
+        />
+        <figcaption>
+          Inspect Working Tree and Branch diffs from your phone and send inline comments back to
+          the running agent.
+        </figcaption>
+      </figure>
+    )
+  }
+</div>

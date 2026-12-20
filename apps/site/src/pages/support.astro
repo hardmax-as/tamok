@@ -1,0 +1,184 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout
+  title="Support — Tamok"
+  description="GitHub Issues, setup guide, troubleshooting FAQ, and email support for Tamok on iPhone, macOS, and Linux."
+  canonicalPath="/support"
+>
+  <main class="prose">
+    <header class="prose-header">
+      <p class="eyebrow">Support</p>
+      <h1>Tamok Support</h1>
+      <p class="prose-meta">
+        Help for <strong>Tamok for iPhone</strong> (iOS 26+),{" "}
+        <strong>Tamok Workspace</strong> (macOS 26+), and{" "}
+        <code>tamok-host</code> (macOS &amp; Linux preview). See{" "}
+        <a href="/docs">Technical Docs</a> for architecture and keyboard
+        shortcuts.
+      </p>
+    </header>
+
+    <section class="prose-section" id="get-help">
+      <h2>Get help</h2>
+      <p>
+        <strong>Start with GitHub Issues.</strong> Tamok is open source, and{" "}
+        <a
+          href="https://github.com/hardmax-as/tamok/issues"
+          rel="noopener noreferrer">GitHub Issues</a
+        > is the main place for bug reports, feature requests, and public
+        troubleshooting. Search the existing issues first; someone may already
+        have hit the same problem, and your report helps the next person too.
+      </p>
+      <ul>
+        <li>
+          <a
+            href="https://github.com/hardmax-as/tamok/issues/new"
+            rel="noopener noreferrer"><strong>Open a GitHub issue</strong></a
+          > — bugs, feature requests, setup problems you are happy to discuss
+          in public.
+        </li>
+        <li>
+          <strong>Send Feedback</strong> inside Tamok for iPhone or Tamok
+          Workspace — a quick note straight from the app, with optional scrubbed
+          diagnostics that you preview before sending.
+        </li>
+        <li>
+          Email{" "}
+          <a href="mailto:support@hardmax.no">support@hardmax.no</a> —
+          private setup questions, security reports, and anything you would
+          rather not post publicly.
+        </li>
+      </ul>
+      <div class="callout">
+        <p>
+          <strong>To help us resolve your issue faster, please include:</strong>{" "}
+          your device model, iOS or macOS version, the Tamok version shown in{" "}
+          <strong>Settings</strong>, the terminal backend (rosta, zmx, tmux…),
+          and a short description of what happened. Never paste API keys,
+          tokens, or private session contents into a public issue.
+        </p>
+      </div>
+    </section>
+
+    <section class="prose-section" id="quick-setup">
+      <h2>Quick setup (Mac or Linux + iPhone + Tailscale)</h2>
+      <ol>
+        <li>
+          <strong>Install Workspace or the host:</strong> on an Apple silicon or
+          supported Intel Mac (Universal2, macOS 26+; tested on Apple silicon,
+          untested on Intel hardware), download the notarized{" "}
+          <a href="https://tamok-notify.hardmax.no/v1/download/macos/latest?source=support"
+            >latest Tamok Workspace DMG</a
+          >, drag it to <strong>Applications</strong>, open{" "}
+          <strong>Tamok Workspace → Local Host Setup…</strong>, and click{" "}
+          <strong>Enable Host</strong>. For the Linux host preview (
+          <code>x86_64</code> / <code>aarch64</code>, build from source), follow{" "}
+          <a href="/docs/linux-host">Linux host</a> and ask on{" "}
+          <a
+            href="https://github.com/hardmax-as/tamok/issues"
+            rel="noopener noreferrer">GitHub Issues</a
+          > if you get stuck.
+        </li>
+        <li>
+          <strong>Sign into Tailscale on both devices:</strong> install
+          Tailscale on your computer and your iPhone (iOS 26+, iPhone only),
+          signed into the same tailnet with <strong>MagicDNS</strong> and{" "}
+          <strong>HTTPS certificates</strong> enabled in your Tailscale DNS
+          settings.
+        </li>
+        <li>
+          <strong>Pair your iPhone:</strong> in Workspace, click{" "}
+          <strong>Publish on Tailscale &amp; Show QR</strong> inside{" "}
+          <strong>Local Host Setup</strong> (or open{" "}
+          <strong>Tamok Workspace → Pair iPhone (QR)…</strong>). Open{" "}
+          <a
+            href="https://apps.apple.com/app/id6840112966"
+            rel="noopener noreferrer">Tamok on your iPhone</a
+          > and scan the QR code.
+        </li>
+      </ol>
+    </section>
+
+    <section class="prose-section" id="demo-mode">
+      <h2>Try without a computer</h2>
+      <p>
+        Want to explore Tamok for iPhone before setting up a host? Open Tamok on
+        your iPhone and tap <strong>Try the demo</strong> on the welcome screen.
+        Demo Mode runs locally on your phone with sample Claude Code, Codex, and
+        Gemini sessions so you can test the inbox, permission cards, diffs, and
+        voice controls right away.
+      </p>
+    </section>
+
+    <section class="prose-section" id="troubleshooting">
+      <h2>Troubleshooting FAQ</h2>
+      <div class="faq-list">
+        <article class="faq-item">
+          <h3>Tailscale unreachable or MagicDNS error</h3>
+          <p>
+            Confirm that both your computer and iPhone are connected to the same
+            tailnet and that <strong>MagicDNS</strong> and{" "}
+            <strong>HTTPS certificates</strong> are enabled in the Tailscale
+            admin console. In Tamok Workspace, run{" "}
+            <strong>Local Host Setup → Check iPhone Setup…</strong> to verify
+            that <code>tailscale serve</code> is forwarding to the running host
+            port (default port 8443 on your tailnet hostname).
+          </p>
+        </article>
+
+        <article class="faq-item">
+          <h3>Push notifications or macOS Keychain prompt</h3>
+          <p>
+            Push notifications are opt-in: turn them on under{" "}
+            <strong>Settings → Notifications</strong> in the iPhone app. If your
+            Mac does not hold APNs signing keys directly, turn on{" "}
+            <strong>Through the Tamok push relay</strong> and restart the host.
+            If you run a self-signed host with local APNs keys and macOS asks
+            for Keychain access, run <code>tamok-host push-test</code> once in
+            Terminal and choose <strong>Always Allow</strong>.
+          </p>
+        </article>
+
+        <article class="faq-item">
+          <h3>rosta and existing zmx sessions</h3>
+          <p>
+            Tamok Workspace ships with <strong>rosta</strong>, Tamok's bundled
+            open-source Zig terminal backend, inside the app for all new local
+            terminals. Existing{" "}
+            <code>zmx</code>, <code>tmux</code>, and SupaCode sessions on your
+            Mac remain automatically discovered and controllable through{" "}
+            <code>tamok-host</code>, and if <code>zmx</code> is installed you
+            can still opt into it explicitly in{" "}
+            <strong>Tamok Workspace → Settings</strong>.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section class="prose-section" id="links">
+      <h2>More resources</h2>
+      <ul>
+        <li>
+          <a
+            href="https://github.com/hardmax-as/tamok/issues"
+            rel="noopener noreferrer">GitHub Issues</a
+          > — known problems, feature requests, and public troubleshooting.
+        </li>
+        <li>
+          <a href="/privacy">Privacy Policy</a> — how Tamok keeps session data
+          on your own network.
+        </li>
+        <li>
+          <a href="https://www.youtube.com/@tamokapp" rel="noopener noreferrer"
+            >YouTube (@tamokapp)</a
+          > — product demos and walkthroughs.
+        </li>
+        <li>
+          <a href="/">Tamok overview</a> — features, benchmarks, and downloads.
+        </li>
+      </ul>
+    </section>
+  </main>
+</BaseLayout>

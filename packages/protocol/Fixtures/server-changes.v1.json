@@ -1,0 +1,60 @@
+{
+  "changes" : {
+    "_0" : {
+      "branch" : "refactor/parser",
+      "capturedAt" : "2026-11-27T16:00:00Z",
+      "conflicted" : false,
+      "defaultBranch" : {
+        "ahead" : 5,
+        "behind" : 1,
+        "ref" : "origin/main"
+      },
+      "files" : [
+        {
+          "path" : "Sources/Config/Lexer.swift",
+          "staged" : false,
+          "status" : "untracked"
+        },
+        {
+          "additions" : 40,
+          "deletions" : 112,
+          "path" : "Sources/Config/Parser.swift",
+          "staged" : true,
+          "status" : "modified"
+        },
+        {
+          "originalPath" : "Sources/Config/Token.swift",
+          "path" : "Sources/Config/Tokens.swift",
+          "staged" : false,
+          "status" : "renamed"
+        }
+      ],
+      "isDefaultBranch" : false,
+      "pullRequest" : {
+        "baseBranch" : "main",
+        "checkRuns" : [
+          {
+            "name" : "swift",
+            "state" : "failing"
+          },
+          {
+            "name" : "lint",
+            "state" : "passing"
+          }
+        ],
+        "checks" : "failing",
+        "number" : 134,
+        "state" : "draft",
+        "title" : "refactor(config): split the parser",
+        "url" : "https://github.com/example/api/pull/134"
+      },
+      "sessionId" : "zmx:supa-0001",
+      "totalFiles" : 3,
+      "upstream" : {
+        "ahead" : 2,
+        "behind" : 0,
+        "ref" : "origin/refactor/parser"
+      }
+    }
+  }
+}

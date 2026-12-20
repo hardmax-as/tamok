@@ -1,0 +1,45 @@
+#!/usr/bin/python3 -I
+"""Print the Xcode UI test identifiers selected by the committed PR diff."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+
+def ui_tests():
+    config = json.loads(Path(__file__).with_name("ui-test-scope.json").read_text())
+    # A rename affects both the old and new feature. NUL delimiters preserve any Git filename.
+    diff = subprocess.run(
+        ["git", "diff", "--no-relative", "--name-only", "--no-renames", "-z", "origin/main...HEAD", "--"],
+        stdout=subprocess.PIPE,
+    )
+    if diff.returncode:
+        print("test-scope: diff unavailable, selecting all UI tests", file=sys.stderr)
+        return ["TamokUITests"]
+
+    paths = config["paths"]
+    # A PR often edits a feature and its UI test together. Shared test helpers still fall back to all.
+    for suite in {suite for group in paths.values() for suite in group}:
+        paths[f"apps/ios/TamokUITests/{suite}.swift"] = [suite]
+    # A feature within a broader folder can have its own coverage (for example Session/Voice/).
+    rules = sorted(paths, key=len, reverse=True)
+    suites = set()
+    for path in os.fsdecode(diff.stdout).split("\0"):
+        if not path:
+            continue
+        for source in rules:
+            if path == source or (source.endswith("/") and path.startswith(source)):
+                suites.update(paths[source])
+                break
+        else:
+            print(f"test-scope: unmapped {path!r}, selecting all UI tests", file=sys.stderr)
+            return ["TamokUITests"]
+
+    # Xcode selects every method when a class is named, including any smoke methods it owns.
+    selection = suites.union(case for case in config["smoke"] if case.split("/")[0] not in suites)
+    return ["TamokUITests/" + identifier for identifier in sorted(selection)]
+
+
+if __name__ == "__main__":
+    print(*ui_tests(), sep="\n")

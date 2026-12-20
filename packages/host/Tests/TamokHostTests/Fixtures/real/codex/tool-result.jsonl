@@ -1,0 +1,2 @@
+{"timestamp":"2026-11-01T21:18:24.506Z","type":"response_item","payload":{"type":"function_call","name":"exec_command","arguments":"{\"cmd\":\"example\"}","call_id":"call-b"}}
+{"timestamp":"2026-11-01T21:18:25.623Z","type":"response_item","payload":{"type":"function_call_output","call_id":"call-b","output":"Chunk ID: example\nWall time: 0.1 seconds\nProcess exited with code 1\nOutput:\nExample failure"}}

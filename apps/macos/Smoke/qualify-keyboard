@@ -1,0 +1,133 @@
+#!/bin/sh
+# Run from this checkout on the project Mac. All hosts, pairings and PTYs are disposable.
+set -eu
+umask 077
+cd "$(dirname "$0")/../../.."
+: "${EVIDENCE:?set to the private directory containing the pinned keeper build}"
+: "${TAMOK_TEST_SIGNED_HOST:?set to a signed test copy of tamok-host built from this checkout}"
+keeper="$EVIDENCE/zig-keeper"
+test -x "$keeper" && test -x "$TAMOK_TEST_SIGNED_HOST" || exit 2
+run_cmd() {
+    if [ -n "${TAMOK_BUILD_WRAPPER:-}" ] && [ -x "$TAMOK_BUILD_WRAPPER" ]; then
+        "$TAMOK_BUILD_WRAPPER" "$@"
+    else
+        "$@"
+    fi
+}
+mode=${1:-check}
+unset TAMOK_KEYBOARD_PREFLIGHT
+case "$mode" in
+    check)
+        unset TAMOK_MATCHED_KEYBOARD TAMOK_ALLOW_FOREGROUND_TESTS
+        ;;
+    offscreen)
+        : "${TAMOK_SIGN_IDENTITY:?set the project Apple Development identity}"
+        export TAMOK_ALLOW_FOREGROUND_TESTS=0 TAMOK_EXPECT_OPTIMIZED_FIXTURE=1 TAMOK_MATCHED_KEYBOARD=1
+        build_flags='-c release -Xswiftc -DTAMOK_KEYBOARD_FIXTURE'
+        TAMOK_TEST_KEYBOARD_WORKSPACE=$(apps/macos/Smoke/build-keyboard-fixture)
+        bin="$EVIDENCE/keyboard-build/release"
+        tests="$bin/TamokWorkspaceTests.xctest"
+        codesign --force --sign "$TAMOK_SIGN_IDENTITY" --timestamp=none "$tests"
+        requirement='anchor apple generic and certificate leaf[subject.OU] = "QS22KUQ4QT" and certificate leaf[field.1.2.840.113635.100.6.1.12] exists'
+        for signed in "$tests" "$TAMOK_TEST_SIGNED_HOST" "$TAMOK_TEST_KEYBOARD_WORKSPACE"; do
+            codesign --verify --strict -R="$requirement" "$signed"
+        done
+        ;;
+    preflight|measure|echo)
+        : "${TAMOK_TEST_KEYBOARD_WORKSPACE:?set to the signed optimized app from build-keyboard-fixture}"
+        test "${TAMOK_ALLOW_FOREGROUND_TESTS:-}" = 1 || { echo "Reserve the desktop for measurement first." >&2; exit 2; }
+        test -d "$TAMOK_TEST_KEYBOARD_WORKSPACE" || exit 2
+        if [ "$mode" != preflight ]; then test -f "$EVIDENCE/screen.dylib" || exit 2; fi
+        plist="$TAMOK_TEST_KEYBOARD_WORKSPACE/Contents/Info.plist"
+        build_flags=$(plutil -extract TamokFixtureBuild raw "$plist") || { echo "Rebuild with build-keyboard-fixture." >&2; exit 2; }
+        test "$build_flags" = '-c release -Xswiftc -DTAMOK_KEYBOARD_FIXTURE' || exit 2
+        test "$(plutil -extract CFBundleIdentifier raw "$plist")" = local.tamok.fixture-workspace || exit 2
+        codesign --verify --strict -R='anchor apple generic and certificate leaf[subject.OU] = "QS22KUQ4QT" and certificate leaf[field.1.2.840.113635.100.6.1.12] exists' "$TAMOK_TEST_KEYBOARD_WORKSPACE"
+        export TAMOK_MATCHED_KEYBOARD=1 TAMOK_TEST_ZMX_WORKSPACE="$TAMOK_TEST_KEYBOARD_WORKSPACE"
+        ;;
+    *) exit 2 ;;
+esac
+TAMOK_KEYBOARD_RESULTS=$(mktemp -d "$EVIDENCE/keyboard.XXXXXX")
+export TAMOK_KEYBOARD_RESULTS TAMOK_TEST_ZMX_HOST="$TAMOK_TEST_SIGNED_HOST"
+echo "Keyboard results in $TAMOK_KEYBOARD_RESULTS"
+{
+    git rev-parse HEAD
+    sw_vers
+    uname -m
+    sysctl hw.model hw.memsize
+    shasum -a 256 "$TAMOK_TEST_SIGNED_HOST" "$keeper"
+    if [ "$mode" != check ]; then
+        printf 'Optimized keyboard fixture: swift test %s\n' "$build_flags"
+        shasum -a 256 "$TAMOK_TEST_KEYBOARD_WORKSPACE/Contents/MacOS/TamokWorkspace"
+    fi
+    if [ "$mode" = offscreen ]; then shasum -a 256 "$tests/Contents/MacOS/TamokWorkspaceTests"; fi
+} > "$TAMOK_KEYBOARD_RESULTS/build.txt"
+run_adapter() {
+    adapter=$1
+    phase=$2
+    unset TAMOK_TEST_KEYBOARD_KEEPER
+    native=signedWorkspaceTypesIntoOneDisposableZmx
+    if [ "$adapter" = keeper ]; then
+        export TAMOK_TEST_KEYBOARD_KEEPER="$keeper"
+        native=signedWorkspaceTypesIntoOneDisposableKeeper
+    fi
+    case "$phase" in
+        preflight)
+            export TAMOK_KEYBOARD_PREFLIGHT=1
+            cases="$native"
+            ;;
+        measure)
+            unset TAMOK_KEYBOARD_PREFLIGHT
+            cases="$native fiveMinutePairedKeyboardFootprints"
+            ;;
+        echo)
+            # The 1,000-key echo alone, for interleaved, order-balanced rounds.
+            unset TAMOK_KEYBOARD_PREFLIGHT
+            cases="$native"
+            ;;
+        offscreen)
+            cases='offscreenPairedSplitRequiresExplicitKeyboardEntry splitMovesNativeFocusToTheNewSplitsTab'
+            cases="$cases onlyFocusedResponderTypesIntoThePairedDisposablePTY signedHostRejectsStaleAndUnownedTerminalTurns"
+            ;;
+        check) cases='onlyFocusedResponderTypesIntoThePairedDisposablePTY signedHostRejectsStaleAndUnownedTerminalTurns' ;;
+    esac
+    filter=$(printf '%s' "$cases" | tr ' ' '|')
+    log="$TAMOK_KEYBOARD_RESULTS/$phase-$adapter.log"
+    echo "$phase $adapter: $log"
+    {
+        printf '%s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$phase" "$adapter"
+        sysctl -n vm.loadavg
+        pmset -g ps | head -1
+        pmset -g therm | grep -i "level\|limit" || true
+    } >> "$TAMOK_KEYBOARD_RESULTS/state.txt"
+    set -- --package-path apps/macos -j 2 -Xswiftc -j2 --no-parallel --filter "$filter"
+    if [ "$phase" = offscreen ]; then
+        set -- "$@" --skip-build --scratch-path "$EVIDENCE/keyboard-build" -c release -Xswiftc -DTAMOK_KEYBOARD_FIXTURE
+    fi
+    run_cmd swift test "$@" > "$log" 2>&1 || return 1
+    # Swift Testing exits successfully when every selected case is disabled.
+    for name in $cases; do
+        grep -Fq "Test $name() passed" "$log" || { echo "Missing $name in $log" >&2; return 1; }
+    done
+    if [ "$phase" = measure ]; then
+        for suffix in echo-ms baseline unopened attached; do
+            test -s "$TAMOK_KEYBOARD_RESULTS/$adapter-$suffix.json" || return 1
+        done
+    fi
+    # Keep each round's echo samples; the next run of the same adapter replaces the file.
+    if [ "$phase" = measure ] || [ "$phase" = echo ]; then
+        test -s "$TAMOK_KEYBOARD_RESULTS/$adapter-echo-ms.json" || return 1
+        cp "$TAMOK_KEYBOARD_RESULTS/$adapter-echo-ms.json" \
+            "$TAMOK_KEYBOARD_RESULTS/$phase-$adapter-$(date -u +%H%M%S)-echo-ms.json"
+    fi
+}
+run_both() {
+    failed=0
+    # TAMOK_KEYBOARD_ORDER balances which backend runs first across rounds.
+    for backend in ${TAMOK_KEYBOARD_ORDER:-zmx keeper}; do
+        run_adapter "$backend" "$1" || { echo "$1 $backend failed" >&2; failed=1; }
+    done
+    return "$failed"
+}
+if [ "$mode" = measure ]; then run_both preflight || exit 1; fi
+run_both "$mode"

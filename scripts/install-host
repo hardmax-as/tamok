@@ -1,0 +1,60 @@
+#!/bin/sh
+# Build tamok-host (release), sign it with a stable identity and the hardened runtime, and (re)start the LaunchAgent.
+# The Keychain remembers "Always Allow" per code signature: an ad-hoc signature changes with every
+# build, a Developer certificate does not, so one approval survives reinstalls (TAM-35).
+# scripts/sign-host signs and checks the binary (TAM-200); TAMOK_SIGN_IDENTITY overrides its identity.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+dest="$HOME/.local/bin/tamok-host"
+rosta="$(dirname "$dest")/rosta"
+tamok="$(dirname "$dest")/tamok"
+for link in "$rosta" "$tamok"; do
+  if { [ -e "$link" ] || [ -L "$link" ]; } && [ "$(readlink "$link" || :)" != tamok-host ]; then
+    echo "install-host: $link is occupied; cannot install the $(basename "$link") command" >&2
+    exit 1
+  fi
+done
+echo "== build"
+swift build -c release --package-path packages/host -q
+built="packages/host/.build/release/tamok-host"
+scripts/sign-host "$built"
+mkdir -p "$(dirname "$dest")"
+# New inode: launchd refuses a binary copied over the running one (docs/versions/2026-11-27-host-install-codesign-keychain.md).
+rm -f "$dest"
+cp "$built" "$dest"
+# Managed keepers refuse a host without the hardened runtime: never leave one installed.
+scripts/sign-host --check "$dest"
+# Every name executes the same signed image checked by managed keepers and by the host's local socket.
+[ -L "$rosta" ] || ln -s tamok-host "$rosta"
+[ -L "$tamok" ] || ln -s tamok-host "$tamok"
+# The LaunchAgent (docs/OPERATIONS.md) runs the host with the space-efficient allocator. The host removes the
+# setting from its own environment at start, so the shells, agents and tools it starts keep the system default.
+# launchd reads EnvironmentVariables only when it loads the job: a changed file needs bootout and bootstrap.
+service="gui/$(id -u)/com.hardmax.tamok-host"
+plist="$HOME/Library/LaunchAgents/com.hardmax.tamok-host.plist"
+reload=false
+if [ -f "$plist" ] \
+  && [ "$(plutil -extract EnvironmentVariables.MallocSpaceEfficient raw -o - "$plist" 2>/dev/null || :)" != 1 ]; then
+  plutil -extract EnvironmentVariables raw -o - "$plist" >/dev/null 2>&1 \
+    || plutil -insert EnvironmentVariables -dictionary "$plist"
+  plutil -replace EnvironmentVariables.MallocSpaceEfficient -string 1 "$plist"
+  plutil -lint -s "$plist"
+  echo "== $plist: MallocSpaceEfficient=1"
+  reload=true
+fi
+if launchctl print "$service" >/dev/null 2>&1; then
+  if $reload; then
+    launchctl bootout "$service" || :
+    tries=0
+    while launchctl print "$service" >/dev/null 2>&1 && [ "$tries" -lt 50 ]; do
+      sleep 0.1
+      tries=$((tries + 1))
+    done
+    launchctl bootstrap "gui/$(id -u)" "$plist"
+    echo "== reloaded com.hardmax.tamok-host"
+  else
+    launchctl kickstart -k "$service"
+    echo "== restarted com.hardmax.tamok-host"
+  fi
+fi
+echo "install-host: $("$dest" --version)"

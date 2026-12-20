@@ -1,0 +1,14 @@
+{
+  "hostStatus" : {
+    "_0" : {
+      "asOf" : "2026-11-27T16:00:00Z",
+      "hostName" : "Studio Mac",
+      "keepAwakeActive" : true,
+      "power" : {
+        "batteryPercent" : 92,
+        "charging" : false,
+        "onACPower" : true
+      }
+    }
+  }
+}

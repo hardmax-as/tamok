@@ -1,0 +1,47 @@
+#!/bin/sh
+# Sign a tamok-host binary the way managed keepers trust it, or check one (TAM-200).
+#   scripts/sign-host FILE           sign with the project's Apple Development identity and the hardened runtime
+#   scripts/sign-host --check FILE   fail unless FILE has a valid signature, the hardened runtime and no entitlements
+#   TAMOK_SIGN_IDENTITY  codesigning identity (SHA-1 or name); default: the Apple Development certificate of the
+#                        Hardmax AS team (QS22KUQ4QT) in the login Keychain.
+# The hardened runtime keeps a same-user process from loading its own code into the host (DYLD_* variables,
+# libraries signed by anyone else, a debugger's task port). The host needs none of its exceptions, so it is
+# signed with no entitlements (docs/versions/2026-12-05-host-hardened-runtime.md).
+set -eu
+
+check() {
+  file=$1
+  codesign --verify --strict "$file" || { echo "sign-host: $file has no valid signature" >&2; return 1; }
+  flags=$(codesign -dv "$file" 2>&1 | sed -n 's/^CodeDirectory .* flags=\(0x[0-9a-f]*\).*/\1/p')
+  if [ -z "$flags" ] || [ $((flags & 0x10000)) -eq 0 ]; then
+    echo "sign-host: $file is signed without the hardened runtime (flags=${flags:-unknown})" >&2
+    return 1
+  fi
+  entitlements=$(codesign -d --entitlements - --xml "$file" 2>/dev/null | tr -d '\n')
+  case "$entitlements" in
+    "" | *"<dict></dict>"* | *"<dict/>"*) ;;
+    *) echo "sign-host: $file carries entitlements; the host must have none" >&2; return 1 ;;
+  esac
+}
+
+if [ "${1-}" = "--check" ]; then
+  [ $# -eq 2 ] || { echo "usage: sign-host --check FILE" >&2; exit 2; }
+  check "$2"
+  exit
+fi
+[ $# -eq 1 ] || { echo "usage: sign-host FILE | sign-host --check FILE" >&2; exit 2; }
+team=QS22KUQ4QT
+identity="${TAMOK_SIGN_IDENTITY-}"
+if [ -z "$identity" ]; then
+  for sha in $(security find-identity -v -p codesigning | awk '/Apple Development/ {print $2}'); do
+    name=$(security find-identity -v -p codesigning | awk -v s="$sha" '$2 == s' | sed 's/.*"\(.*\)"/\1/')
+    if security find-certificate -c "$name" -p | openssl x509 -noout -subject 2>/dev/null | grep -q "OU=$team"; then
+      identity=$sha
+      break
+    fi
+  done
+fi
+[ -n "$identity" ] || { echo "sign-host: no Apple Development identity for team $team; set TAMOK_SIGN_IDENTITY" >&2; exit 1; }
+echo "== sign ($identity, hardened runtime)"
+codesign --force --sign "$identity" --identifier com.hardmax.tamok-host --options runtime --timestamp=none "$1"
+check "$1"

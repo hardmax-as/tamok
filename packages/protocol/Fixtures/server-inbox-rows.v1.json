@@ -1,0 +1,50 @@
+{
+  "snapshot" : {
+    "seq" : 12,
+    "sessions" : [
+      {
+        "agent" : "claude",
+        "branch" : "fix/login",
+        "capabilities" : 0,
+        "cwd" : "/Users/example/dev/app",
+        "id" : "zmx:supa-0001",
+        "inboxRow" : {
+          "activityLine" : "$ pnpm test",
+          "lastActivityAt" : "2026-11-27T15:58:30Z",
+          "pullRequest" : {
+            "checks" : "pending",
+            "number" : 3328,
+            "state" : "open",
+            "url" : "https://github.com/example/app/pull/3328"
+          }
+        },
+        "source" : "zmx",
+        "state" : {
+          "working" : {
+
+          }
+        },
+        "statusSource" : "hook",
+        "title" : "Fix login redirect",
+        "updatedAt" : "2026-11-27T16:00:00Z"
+      },
+      {
+        "agent" : "codex",
+        "capabilities" : 0,
+        "id" : "zmx:supa-0002",
+        "inboxRow" : {
+          "lastActivityAt" : "2026-11-26T16:00:00Z"
+        },
+        "source" : "zmx",
+        "state" : {
+          "idle" : {
+
+          }
+        },
+        "statusSource" : "stateFile",
+        "title" : "Release notes",
+        "updatedAt" : "2026-11-27T16:00:00Z"
+      }
+    ]
+  }
+}

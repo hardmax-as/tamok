@@ -1,0 +1,9 @@
+{
+  "startResult" : {
+    "_0" : {
+      "cwd" : "/example/shop-worktrees/feat-cart",
+      "requestId" : "start-1",
+      "sessionId" : "tmux:default:%2"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+⏺ I'll run the checkout tests in isolation.
+
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ Bash command                                                                 │
+│                                                                              │
+│   npm test -- checkout.spec.ts                                               │
+│   Run the checkout tests                                                     │
+│                                                                              │
+│ Do you want to proceed?                                                      │
+│ ❯ 1. Yes                                                                     │
+│   2. Yes, and don't ask again for npm test commands in /Users/demo/dev/shop  │
+│   3. No, and tell Claude what to do differently (esc)                        │
+╰──────────────────────────────────────────────────────────────────────────────╯

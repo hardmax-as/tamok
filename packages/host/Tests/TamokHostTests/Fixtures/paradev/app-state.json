@@ -1,0 +1,24 @@
+{
+  "tabsState": {
+    "tabs": [],
+    "panes": {},
+    "activeTabIds": {},
+    "focusedPaneIds": {},
+    "tabHistoryStacks": {}
+  },
+  "tabsStateByWindow": {},
+  "v1AgentSessions": {
+    "ws_auth01": {
+      "workspaceId": "ws_auth01",
+      "agent": "claude",
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "status": "working"
+    },
+    "ws_docs02": {
+      "workspaceId": "ws_docs02",
+      "agent": "codex",
+      "status": "done"
+    }
+  },
+  "lastRunVersion": "1.2.2"
+}

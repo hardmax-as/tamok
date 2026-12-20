@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Keys GENERATE_INFOPLIST_FILE has no INFOPLIST_KEY_ build setting for. Xcode merges the generated keys
+     into this file and expands the build settings. -->
+<plist version="1.0">
+<dict>
+	<key>NSExtension</key>
+	<dict>
+		<key>NSExtensionPointIdentifier</key>
+		<string>com.apple.usernotifications.service</string>
+		<key>NSExtensionPrincipalClass</key>
+		<string>$(PRODUCT_MODULE_NAME).NotificationService</string>
+	</dict>
+	<key>TamokPushKeyAccessGroup</key>
+	<string>$(AppIdentifierPrefix)com.hardmax.tamok.push</string>
+</dict>
+</plist>

@@ -1,0 +1,40 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh \"$HOME/.orca/agent-hooks/codex-hook.sh\" SessionStart",
+            "timeout": 10,
+            "statusMessage": "Orca"
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh \"$HOME/.orca/agent-hooks/codex-hook.sh\" PermissionRequest",
+            "timeout": 130,
+            "statusMessage": "Orca"
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh \"$HOME/.orca/agent-hooks/codex-hook.sh\" Interrupt",
+            "timeout": 1
+          }
+        ]
+      }
+    ]
+  }
+}

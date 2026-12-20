@@ -1,0 +1,20 @@
+{
+  "sessionUpdated" : {
+    "seq" : 41,
+    "session" : {
+      "agent" : "codex",
+      "capabilities" : 2,
+      "id" : "zmx:worker-0002",
+      "parentSessionId" : "zmx:lead-0001",
+      "source" : "zmx",
+      "state" : {
+        "working" : {
+
+        }
+      },
+      "statusSource" : "hook",
+      "title" : "Worker task",
+      "updatedAt" : "2026-11-27T16:00:00Z"
+    }
+  }
+}

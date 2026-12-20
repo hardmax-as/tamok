@@ -1,0 +1,8 @@
+• Ran python3 - <<'PY' …
+  └ text placeholder 1
+
+  text placeholder 2
+
+  Worked for 13m 45s • 08:46
+
+› text placeholder 3

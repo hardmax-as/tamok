@@ -1,0 +1,102 @@
+{
+  "quotaGuardPaused" : true,
+  "recentRuns" : [
+    {
+      "id" : "run-1",
+      "outcome" : "started",
+      "ruleId" : "rule-daily-digest",
+      "sessionId" : "zmx:auto-digest",
+      "startedAt" : "2026-11-27T16:00:00Z",
+      "summary" : "Started isolated session on auto/morning-digest-20261128-083000",
+      "worktreeBranch" : "auto/morning-digest-20261128-083000"
+    },
+    {
+      "id" : "run-2",
+      "outcome" : "paused_quota_guard",
+      "ruleId" : "rule-pr-watch",
+      "startedAt" : "2026-11-27T16:05:00Z",
+      "summary" : "Paused by quota guard: weekly usage 84% >= 80%."
+    },
+    {
+      "id" : "run-3",
+      "outcome" : "skipped_no_event",
+      "ruleId" : "rule-ci-fix",
+      "startedAt" : "2026-11-27T16:10:00Z",
+      "summary" : "No new failing CI runs."
+    },
+    {
+      "id" : "run-4",
+      "outcome" : "failed",
+      "ruleId" : "rule-custom-interval",
+      "startedAt" : "2026-11-27T16:15:00Z",
+      "summary" : "No terminal target available.",
+      "worktreeBranch" : "auto/docs-check-20261128-084500"
+    }
+  ],
+  "rules" : [
+    {
+      "agentKind" : "claude",
+      "enabled" : true,
+      "id" : "rule-daily-digest",
+      "inboxGroup" : "Automatic",
+      "name" : "Morning Digest",
+      "repoPath" : "/Users/example/dev/tamok",
+      "template" : "dailyDigest",
+      "trigger" : {
+        "dailyAt" : {
+          "hour" : 8,
+          "minute" : 30
+        }
+      },
+      "weeklyQuotaPausePercent" : 80
+    },
+    {
+      "agentKind" : "codex",
+      "enabled" : true,
+      "id" : "rule-pr-watch",
+      "inboxGroup" : "Automatic",
+      "name" : "PR Feedback Watcher",
+      "repoPath" : "/Users/example/dev/tamok",
+      "template" : "prReview",
+      "trigger" : {
+        "prReviewComments" : {
+          "repoPath" : "/Users/example/dev/tamok"
+        }
+      },
+      "weeklyQuotaPausePercent" : 80
+    },
+    {
+      "agentKind" : "opencode",
+      "customPrompt" : "Focus on Swift Testing regressions.",
+      "enabled" : false,
+      "id" : "rule-ci-fix",
+      "inboxGroup" : "Automatic",
+      "name" : "CI Failure Repro",
+      "repoPath" : "/Users/example/dev/tamok",
+      "template" : "bugReproduction",
+      "trigger" : {
+        "ciFailure" : {
+          "repoPath" : "/Users/example/dev/tamok"
+        }
+      },
+      "weeklyQuotaPausePercent" : 90
+    },
+    {
+      "agentKind" : "claude",
+      "customPrompt" : "Check broken internal links.",
+      "enabled" : true,
+      "id" : "rule-custom-interval",
+      "inboxGroup" : "Automatic",
+      "name" : "Docs Check",
+      "repoPath" : "/Users/example/dev/tamok",
+      "template" : "custom",
+      "trigger" : {
+        "intervalMinutes" : {
+          "_0" : 60
+        }
+      },
+      "weeklyQuotaPausePercent" : 80
+    }
+  ],
+  "weeklyPercentUsed" : 84
+}

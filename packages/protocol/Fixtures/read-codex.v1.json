@@ -1,0 +1,10 @@
+{
+  "readCodexConversation" : {
+    "read" : {
+      "scope" : "00000000-0000-0000-0000-000000000001",
+      "sessionId" : "terminal",
+      "thread" : "00000000-0000-0000-0000-000000000002"
+    },
+    "requestId" : "r"
+  }
+}

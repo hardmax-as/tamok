@@ -1,0 +1,65 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git status)",
+      "Read(~/notes/**)"
+    ],
+    "defaultMode": "default"
+  },
+  "model": "opus",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:41920/hooks/claude",
+            "timeout": 1
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh \"$HOME/.orca/agent-hooks/claude-hook.sh\" SessionStart",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh \"$HOME/.orca/agent-hooks/claude-hook.sh\" PermissionRequest",
+            "timeout": 130
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:41920/hooks/claude",
+            "timeout": 1
+          }
+        ]
+      }
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "printf 'æøå %s' \"$(date +%H:%M)\""
+  },
+  "theme": "dark",
+  "ratio": 1.50,
+  "emptyList": [],
+  "emptyObject": {},
+  "crossSessionInbound": "accept",
+  "note": "blåbær ✳"
+}

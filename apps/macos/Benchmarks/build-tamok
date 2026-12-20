@@ -1,0 +1,74 @@
+#!/bin/sh
+# Build an optimized Tamok Workspace for the benchmark and print its bundle path.
+# The bundle gets its own identifier so it never shares preferences, Launch Services entries or
+# a running instance with an installed copy. TAMOK_KEYBOARD_FIXTURE enables the disposable
+# workspace (private preferences suite, Keychain file and home) and changes nothing else.
+#   apps/macos/Benchmarks/build-tamok [output-directory]
+# TB_PROFILE=1 adds get-task-allow so Instruments can attach.
+set -eu
+umask 077
+cd "$(dirname "$0")/../../.."
+out=${1:-"$HOME/Library/Caches/tamok-benchmark/apps"}
+scratch="$HOME/Library/Caches/tamok-benchmark/build"
+wrapper="${TAMOK_BUILD_WRAPPER:-}"
+[ -n "$wrapper" ] && [ -x "$wrapper" ] || wrapper=""
+# A public binary artifact (Sparkle) needs no credentials; the Keychain lookup can wait on a dialog.
+set -- --package-path apps/macos --scratch-path "$scratch" --disable-keychain -c release -j 2 -Xswiftc -j2 \
+  -Xswiftc -DTAMOK_KEYBOARD_FIXTURE --product TamokWorkspace
+$wrapper swift build "$@" >&2
+bin=$(swift build "$@" --show-bin-path)
+revision=$(git rev-parse --short HEAD)
+app="$out/Tamok Benchmark $revision.app"
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS"
+cp apps/macos/Info.plist "$app/Contents/Info.plist"
+plutil -replace CFBundleIdentifier -string local.tamok.benchmark-workspace "$app/Contents/Info.plist"
+plutil -replace CFBundleVersion -string "$revision" "$app/Contents/Info.plist"
+plutil -insert TamokFixtureBuild -string '-c release -Xswiftc -DTAMOK_KEYBOARD_FIXTURE' "$app/Contents/Info.plist"
+cp "$bin/TamokWorkspace" "$app/Contents/MacOS/"
+# The same layout as apps/macos/build-local. The executable loads Sparkle through its
+# @executable_path/../Frameworks rpath (Package.swift), and ditto keeps the framework's symlinks and
+# its nested helpers' signatures. Without TamokClient's resource bundle the app stops at launch.
+mkdir -p "$app/Contents/Frameworks" "$app/Contents/Resources"
+ditto "$bin/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
+ditto "$bin/TamokClient_TamokClient.bundle" "$app/Contents/Resources/TamokClient_TamokClient.bundle"
+apps/macos/build-icon "$app/Contents/Resources"
+if [ "${TB_PROFILE:-0}" = 1 ]; then
+  # Lets Instruments attach for Allocations and SwiftUI traces. Leave it off for timed runs.
+  entitlements=$(mktemp)
+  cat > "$entitlements" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>com.apple.security.get-task-allow</key><true/></dict></plist>
+PLIST
+  codesign --force --sign - --timestamp=none --entitlements "$entitlements" "$app" >&2
+  rm -f "$entitlements"
+else
+  # Sign with the team's Apple Development identity + hardened runtime + `com.hardmax.tamok.workspace` identifier
+  # when present, matching release Tamok Workspace so direct in-process Rosta attach is benchmarked authentically
+  # while Info.plist keeps `local.tamok.benchmark-workspace` isolated.
+  team=QS22KUQ4QT
+  identity="${TAMOK_SIGN_IDENTITY-}"
+  if [ -z "$identity" ] && [ "${TB_ADHOC_SIGN:-0}" != 1 ]; then
+    for sha in $(security find-identity -v -p codesigning 2>/dev/null | awk '/Apple Development/ {print $2}'); do
+      name=$(security find-identity -v -p codesigning 2>/dev/null | awk -v s="$sha" '$2 == s' | sed 's/.*"\(.*\)"/\1/')
+      if security find-certificate -c "$name" -p 2>/dev/null | openssl x509 -noout -subject 2>/dev/null | grep -q "OU=$team"; then
+        identity=$sha
+        break
+      fi
+    done
+  fi
+  if [ -n "$identity" ]; then
+    sparkle="$app/Contents/Frameworks/Sparkle.framework"
+    current="$sparkle/Versions/Current"
+    for target in Autoupdate Updater.app XPCServices/Downloader.xpc XPCServices/Installer.xpc; do
+      codesign --force --sign "$identity" --options runtime --timestamp=none "$current/$target" >&2
+    done
+    codesign --force --sign "$identity" --options runtime --timestamp=none "$sparkle" >&2
+    codesign --force --sign "$identity" --options runtime --timestamp=none "$app/Contents/Resources/TamokClient_TamokClient.bundle" >&2
+    codesign --force --sign "$identity" --identifier com.hardmax.tamok.workspace --options runtime --timestamp=none "$app" >&2
+  else
+    codesign --force --sign - --timestamp=none "$app" >&2
+  fi
+fi
+printf '%s\n' "$app"

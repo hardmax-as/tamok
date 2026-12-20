@@ -1,0 +1,52 @@
+{
+  "threads": [
+    {
+      "thread_id": "thr_refactor01",
+      "project_id": "proj_demo",
+      "title": "Harden SQLite snapshot reader",
+      "branch": "feat/sqlite-snapshot",
+      "worktree_path": "/Users/example/src/demo-app/.t3-worktrees/sqlite-snapshot",
+      "project_path": "/Users/example/src/demo-app",
+      "latest_turn_id": "turn_04",
+      "updated_at": "2026-12-09T18:30:00Z",
+      "payload_json": {
+        "provider": "claude",
+        "model": "claude-opus-4-6",
+        "status": "waiting_approval",
+        "settledOverride": false,
+        "preview": "Approve running swift test?"
+      }
+    },
+    {
+      "thread_id": "thr_settled02",
+      "project_id": "proj_demo",
+      "title": "Fix lint warning in parser",
+      "branch": "main",
+      "worktree_path": null,
+      "project_path": "/Users/example/src/demo-app",
+      "latest_turn_id": "turn_02",
+      "updated_at": "2026-12-09T17:00:00Z",
+      "payload_json": {
+        "provider": "codex",
+        "status": "working",
+        "settledOverride": true
+      }
+    }
+  ],
+  "messages": [
+    {
+      "message_id": "msg_02",
+      "thread_id": "thr_refactor01",
+      "role": "assistant",
+      "text": "I updated the snapshot helper to reject intermediate symlinks. Ready to run swift test?",
+      "created_at": "2026-12-09T18:29:55Z"
+    },
+    {
+      "message_id": "msg_01",
+      "thread_id": "thr_refactor01",
+      "role": "user",
+      "text": "Please harden the SQLite snapshot reader against symlinks.",
+      "created_at": "2026-12-09T18:28:10Z"
+    }
+  ]
+}

@@ -1,0 +1,235 @@
+import Foundation
+import Observation
+import TamokClient
+import TamokProtocol
+
+@Observable
+final class OutgoingMessage: Identifiable {
+  nonisolated enum State: String, Codable { case sending, delivered, unconfirmed, failed, needsAttention }
+
+  let id: String
+  let draft: String
+  let interrupt: Bool
+  var files: [PendingAttachment]
+  var paths: [String] = []
+  var state = State.sending
+  let createdAt: Date
+  var sentAt = Date()
+  var existingIDs: Set<String>
+  var submittedText: String?
+  private(set) var requestId = OutgoingMessage.newRequestId()
+  let promptRevision: UUID?
+  var expired = false
+  var canCheckReceipt = false
+  var receiptRefusal: String?
+  var liveDraftID: UUID?
+  /// First later host transcript entry that already retired ahead of this unresolved send, so the
+  /// bubble stays ahead of that echo and preserves send order if it eventually reconciles.
+  var followedByHostID: String?
+
+  static let matchWindowBefore: TimeInterval = -5
+  static let matchWindowAfter: TimeInterval = 600
+  /// Queued messages in a busy agent (e.g. during a long build or test run) can sit in the CLI's input queue
+  /// for more than 10 minutes before landing in `transcript.jsonl`. Because `matches(_:)` also requires a new
+  /// host entry ID (`!existingIDs.contains(entry.id)`) and exact normalized word equality, matching queued echoes
+  /// up to 60 minutes retires them cleanly instead of leaving duplicate outbox bubbles below newer assistant replies.
+  static let queuedEchoMatchWindowAfter: TimeInterval = 3600
+  /// Minimum age (15 min) before an unmatched non-sending outbox item is pruned once newer host turns
+  /// prove the session has moved past the echo match window. A `.delivered` item is also pruned at this age
+  /// on its own: the host accepted it, and an echo can no longer fall inside the match window.
+  static let staleThreshold: TimeInterval = 900
+  /// Age (2 h) after which an `.unconfirmed` item is pruned even in a session that has gone quiet since.
+  static let unconfirmedStaleThreshold: TimeInterval = 7200
+  /// Age (2 min) after which an unmatched `.delivered` item offers `Dismiss`.
+  static let deliveredDismissDelay: TimeInterval = 120
+  static let expiredMessage = "Tamok was suspended in the background before the message was sent."
+
+  var canRetry: Bool {
+    state == .failed || (state == .unconfirmed && canCheckReceipt)
+  }
+
+  func ownsDraft(text: String, files: [PendingAttachment]) -> Bool {
+    draft == text && self.files.map(\.id) == files.map(\.id)
+  }
+
+  func isRetry(of text: String, files: [PendingAttachment], interrupt: Bool) -> Bool {
+    state == .failed && ownsDraft(text: text, files: files) && self.interrupt == interrupt
+  }
+
+  func restoreRequestId(_ id: String) {
+    requestId = id
+  }
+
+  func renewRequestId() {
+    requestId = Self.newRequestId()
+  }
+
+  /// Stops the attempt once iOS ended its background time. Not connected: nothing more went out.
+  func continueUnlessExpired() throws(ConnectionError) {
+    if expired {
+      throw .notConnected
+    }
+  }
+
+  private static func newRequestId() -> String {
+    UUID().uuidString.lowercased()
+  }
+
+  init(
+    draft: String,
+    files: [PendingAttachment],
+    interrupt: Bool,
+    existingIDs: Set<String>,
+    promptRevision: UUID? = nil,
+    createdAt: Date = .now,
+    id: String = UUID().uuidString
+  ) {
+    self.id = id
+    self.promptRevision = promptRevision
+    self.createdAt = createdAt
+    self.draft = draft
+    self.files = files
+    self.interrupt = interrupt
+    self.existingIDs = existingIDs
+  }
+
+  var localReferences: [FileReference] {
+    files
+      .map { FileReference(path: "local:" + $0.id.uuidString + "/" + $0.name, kind: $0.isImage ? .image : .document) }
+  }
+
+  var localFiles: [String: PendingAttachment] {
+    Dictionary(uniqueKeysWithValues: zip(localReferences.map(\.path), files))
+  }
+
+  var sizes: [String: Int] = [:]
+
+  var entry: TranscriptEntry {
+    var entry = TranscriptEntry(id: id, role: .user, text: submittedText ?? draft, timestamp: createdAt)
+    entry.fileSizes = sizes
+    return entry
+  }
+
+  func matches(_ entry: TranscriptEntry) -> Bool {
+    let timestamp = entry.timestamp ?? Date()
+    guard entry.role == .user, !existingIDs.contains(entry.id),
+          let submittedText,
+          (Self.matchWindowBefore ... Self.queuedEchoMatchWindowAfter).contains(timestamp.timeIntervalSince(sentAt))
+    else { return false }
+    if Self.words(entry.text, without: paths) == Self.words(submittedText, without: paths) {
+      return true
+    }
+    guard entry.kind == .queued else { return false }
+    return Self.matchesTruncatedQueuePreview(entry.text, submitted: submittedText, without: paths)
+  }
+
+  /// True when this non-sending outbox item can no longer match `hostEntries`, or has waited long enough that
+  /// keeping it would only trap the reader with a duplicate. Recent (< 15 min) unresolved items are kept.
+  ///
+  /// An idle session gets no newer host turn, so age (`now - sentAt`) alone must also retire `.delivered`
+  /// (15 min) and `.unconfirmed` (15 min after an agent reply that followed it, otherwise 2 h) items.
+  func isStale(hostEntries: [TranscriptEntry], now: Date) -> Bool {
+    guard state != .sending, !hostEntries.isEmpty else { return false }
+    let age = now.timeIntervalSince(sentAt)
+    let timestamps = hostEntries.compactMap(\.timestamp)
+    let latestHost = timestamps.max()
+    let latestPastWindow = latestHost.map { $0.timeIntervalSince(sentAt) > Self.staleThreshold } ?? false
+    let oldestPastWindow = timestamps.min().map { $0.timeIntervalSince(sentAt) > Self.matchWindowAfter } ?? false
+    let movedPast = latestPastWindow || oldestPastWindow
+    switch state {
+    case .sending:
+      return false
+    case .delivered:
+      return age >= Self.staleThreshold || movedPast
+    case .unconfirmed:
+      if age >= Self.unconfirmedStaleThreshold {
+        return true
+      }
+      let repliedAfter = hostEntries.contains { $0.role == .assistant && ($0.timestamp.map { $0 > sentAt } ?? false) }
+      let elapsed = max(age, latestHost.map { $0.timeIntervalSince(sentAt) } ?? age)
+      return elapsed >= Self.staleThreshold && (movedPast || repliedAfter)
+    case .failed, .needsAttention:
+      let elapsed = max(age, latestHost.map { $0.timeIntervalSince(sentAt) } ?? age)
+      return elapsed >= Self.staleThreshold && movedPast
+    }
+  }
+
+  /// An unmatched `.delivered` item offers `Dismiss` once its echo is overdue, so it can never trap the reader.
+  func offersDeliveredDismiss(now: Date) -> Bool {
+    state == .delivered && now.timeIntervalSince(sentAt) >= Self.deliveredDismissDelay
+  }
+
+  /// `agy`'s TUI footer truncates long queued previews with `...` or `…`. Match only a substantial
+  /// prefix (`>= 12` normalized characters or `>= 3` words) strictly at the start of `submitted`.
+  static func matchesTruncatedQueuePreview(_ preview: String, submitted: String, without paths: [String]) -> Bool {
+    let trimmed = preview.trimmingCharacters(in: .whitespacesAndNewlines)
+    let stem: String
+    if trimmed.hasSuffix("...") {
+      stem = String(trimmed.dropLast(3))
+    } else if trimmed.hasSuffix("…") {
+      stem = String(trimmed.dropLast(1))
+    } else {
+      return false
+    }
+    let normalizedStem = words(stem, without: paths).joined(separator: " ")
+    let normalizedSubmitted = words(submitted, without: paths).joined(separator: " ")
+    guard !normalizedStem.isEmpty,
+          normalizedStem.count >= 12 || normalizedStem.split(separator: " ").count >= 3
+    else { return false }
+    return normalizedSubmitted.hasPrefix(normalizedStem)
+  }
+
+  /// The words a transcript echo is compared by. Claude Code records a pasted image path as an `[Image #N]`
+  /// placeholder instead of the path, so placeholders and this message's own attachment paths (quoted or not) are left
+  /// out on both sides. Without this, a message with a photo never reconciled and showed twice.
+  static func words(_ text: String, without paths: [String]) -> [String] {
+    var text = unwrapUserRequest(text)
+    for path in paths {
+      text = text.replacingOccurrences(of: "\"\(path)\"", with: " ").replacingOccurrences(of: path, with: " ")
+    }
+    text = text.replacingOccurrences(of: #"\[Image #[0-9]+\]"#, with: " ", options: .regularExpression)
+    return text.split(whereSeparator: \.isWhitespace).map(String.init)
+  }
+
+  private static let requestOpen = "<USER_REQUEST>"
+  private static let requestClose = "</USER_REQUEST>"
+  private static let contextTags: Set<String> = ["ADDITIONAL_METADATA", "USER_SETTINGS_CHANGE"]
+
+  /// Antigravity records a typed message as `<USER_REQUEST>…</USER_REQUEST>` plus context blocks such as
+  /// `<ADDITIONAL_METADATA>`. A current host unwraps them; older hosts send them through, so the echo is unwrapped
+  /// here too before it is compared. Text without the wrapper keeps everything except known trailing context blocks.
+  static func unwrapUserRequest(_ raw: String) -> String {
+    let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard text.hasPrefix(requestOpen) else {
+      return stripTrailingContextBlocks(text, anyTag: false)
+    }
+    let body = text.dropFirst(requestOpen.count)
+    guard let close = body.range(of: requestClose, options: .backwards) else {
+      return stripTrailingContextBlocks(String(body), anyTag: false)
+    }
+    let inner = String(body[..<close.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+    let tail = stripTrailingContextBlocks(String(body[close.upperBound...]), anyTag: true)
+    return tail.isEmpty ? inner : inner + "\n" + tail
+  }
+
+  private static func stripTrailingContextBlocks(_ text: String, anyTag: Bool) -> String {
+    var result = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    while let tag = trailingClosingTag(result), anyTag || contextTags.contains(tag), tag != "USER_REQUEST" {
+      let beforeClose = result.dropLast(tag.count + 3)
+      guard let open = beforeClose.range(of: "<\(tag)>", options: .backwards),
+            open.lowerBound == beforeClose.startIndex || beforeClose[beforeClose.index(before: open.lowerBound)] == "\n"
+      else { break }
+      result = String(beforeClose[..<open.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    return result
+  }
+
+  private static func trailingClosingTag(_ text: String) -> String? {
+    guard text.hasSuffix(">"), let start = text.range(of: "</", options: .backwards) else { return nil }
+    let name = text[start.upperBound ..< text.index(before: text.endIndex)]
+    guard let first = name.first, first.isASCII, first.isUppercase,
+          name.allSatisfy({ $0.isASCII && ($0.isUppercase || $0.isNumber || $0 == "_") })
+    else { return nil }
+    return String(name)
+  }
+}

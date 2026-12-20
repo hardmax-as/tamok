@@ -1,0 +1,12 @@
+#!/bin/sh
+# Exercise the same sampler, budget parser and guard as the benchmark without launching Workspace.
+set -eu
+cd "$(dirname "$0")"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+set -- Tests/MemoryGuardTests.swift
+for source in Sources/*.swift; do
+  [ "$source" = Sources/Main.swift ] || set -- "$@" "$source"
+done
+xcrun swiftc -parse-as-library -swift-version 5 -o "$tmp/test-memory-guard" "$@"
+"$tmp/test-memory-guard"

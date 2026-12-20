@@ -1,0 +1,35 @@
+# macOS / editors
+.DS_Store
+*.swp
+.idea/
+.vscode/
+# Xcode / Swift
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+.swiftpm/
+.build/
+# Node / Bun
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+# Research raw captures can be large
+research/raw/*.json
+# Local agent state
+.claude/settings.local.json
+.worktree/
+# Swift / Xcode results
+*.xcresult
+.swiftpm/
+# mise local overrides
+mise.local.toml
+.claude/worktrees/
+
+# Alchemy writes its Worker bundle here when a relay stage is deployed from the repo root.
+.alchemy/
+# Python bytecode
+__pycache__/
+*.pyc

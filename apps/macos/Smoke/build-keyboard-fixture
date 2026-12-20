@@ -1,0 +1,27 @@
+#!/bin/sh
+# Build and sign only the private optimized workspace used for keyboard qualification.
+set -eu
+umask 077
+cd "$(dirname "$0")/../../.."
+: "${EVIDENCE:?set to an absolute evidence directory}"
+: "${TAMOK_SIGN_IDENTITY:?set the project Apple Development identity}"
+case "$EVIDENCE" in /*) ;; *) exit 2 ;; esac
+run_cmd() {
+  if [ -n "${TAMOK_BUILD_WRAPPER:-}" ] && [ -x "$TAMOK_BUILD_WRAPPER" ]; then
+    "$TAMOK_BUILD_WRAPPER" "$@"
+  else
+    "$@"
+  fi
+}
+set -- --package-path apps/macos --scratch-path "$EVIDENCE/keyboard-build" -c release -j 2 -Xswiftc -j2 -Xswiftc -DTAMOK_KEYBOARD_FIXTURE
+TAMOK_EXPECT_OPTIMIZED_FIXTURE=1 run_cmd swift test "$@" --no-parallel --filter disposableLaunchUsesItsOwnStores >&2
+bin=$(run_cmd swift build "$@" --show-bin-path)
+app=$(mktemp -d "$EVIDENCE/optimized-keyboard.XXXXXX")/Keyboard.app
+mkdir -p "$app/Contents/MacOS"
+cp apps/macos/Info.plist "$app/Contents/Info.plist"
+plutil -insert TamokFixtureBuild -string '-c release -Xswiftc -DTAMOK_KEYBOARD_FIXTURE' "$app/Contents/Info.plist"
+cp "$bin/TamokWorkspace" "$app/Contents/MacOS/"
+apps/macos/build-icon "$app/Contents/Resources"
+codesign --force --sign "$TAMOK_SIGN_IDENTITY" --timestamp=none "$app" >&2
+codesign --verify --strict "$app"
+printf '%s\n' "$app"

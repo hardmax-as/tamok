@@ -1,0 +1,37 @@
+#!/bin/sh
+# Run in a dedicated checkout. Only scrubbed frames go into the device test bundle.
+set -eu
+if [ "$#" -ne 2 ]; then
+  echo "usage: scripts/benchmarks/json-wire-cost SOURCE.jsonl NEW_OUTPUT_DIRECTORY" >&2
+  exit 2
+fi
+root=$(git rev-parse --show-toplevel)
+umask 077
+mkdir "$2"
+export EVIDENCE
+EVIDENCE=$(cd "$2" && pwd -P)
+export TAMOK_WIRE_SAMPLE="$EVIDENCE/sample.jsonl"
+export TAMOK_WIRE_ROSTA_SCREEN="$EVIDENCE/rosta-screen.bin"
+export TAMOK_WIRE_CORPUS="$root/packages/protocol/Tests/TamokProtocolTests/WireBenchCorpus"
+export PYTHONDONTWRITEBYTECODE=1
+"$root/scripts/benchmarks/scrub-claude-wire" "$1" "$TAMOK_WIRE_SAMPLE"
+cd "$root"
+cache=${TAMOK_KEEPER_TOOLCHAIN:-"$HOME/Library/Caches/tamok/keeper-toolchain"}
+for entry in zig-aarch64-macos-0.17.1 ghostty-vt.xcframework zig-global; do
+  ln -s "$cache/$entry" "$EVIDENCE/$entry"
+done
+prototypes/keeper-m0/build.sh zig
+swift build --package-path packages/host --build-tests -c release -j 2 -Xswiftc -j2 -Xswiftc -enable-testing
+swift build --package-path packages/protocol --build-tests -c release -j 2 -Xswiftc -j2 -Xswiftc -enable-testing
+for batch in 1 2 3; do
+  iostat -c 2 -w 1 >"$EVIDENCE/load-$batch.log"
+  python3 prototypes/keeper-m0/wire_cost.py "$TAMOK_WIRE_ROSTA_SCREEN" >"$EVIDENCE/rosta-$batch.log"
+  swift test --package-path packages/host -c release --skip-build --no-parallel \
+    --filter JSONWireCostTests >"$EVIDENCE/host-$batch.log" 2>&1
+  swift test --package-path packages/protocol -c release --skip-build --no-parallel \
+    --filter JSONWireCodecTests >"$EVIDENCE/codec-$batch.log" 2>&1
+  # Swift Testing returns success when an opt-in test is skipped.
+  grep -q 'WIRE_CODEC terminal-grid-limit' "$EVIDENCE/codec-$batch.log"
+  iostat -c 2 -w 1 >>"$EVIDENCE/load-$batch.log"
+done
+echo "Timings are in $EVIDENCE"

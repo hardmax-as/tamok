@@ -1,0 +1,15 @@
+{
+  "content" : {
+    "body" : "Bash: npm test -- --watch=false",
+    "title" : "Claude needs you · tamok"
+  },
+  "envelope" : {
+    "box" : "AQEBAQEBAQEBAQEBB2jjePScA/cBy92eGnMBiz4qxSuniA7BCInqb9BP8oIg+kYAorwq2AveA4nx0EOGAonEJbWMY3q+jlHrj6dKkSW9xZvcKjBZaE1ix/ex5tmxSUQCzavKb1uUggygrA==",
+    "kid" : "676c99f597e1eb9f",
+    "v" : 1
+  },
+  "key" : {
+    "id" : "676c99f597e1eb9f",
+    "key" : "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc="
+  }
+}

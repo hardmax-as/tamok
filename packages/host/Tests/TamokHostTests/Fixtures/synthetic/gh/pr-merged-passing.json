@@ -1,0 +1,1 @@
+{"isDraft":false,"number":17,"state":"MERGED","statusCheckRollup":[{"__typename":"CheckRun","conclusion":"SUCCESS","name":"swift","status":"COMPLETED"},{"__typename":"StatusContext","context":"ci/legacy","state":"SUCCESS"}],"url":"https://github.com/example/app/pull/17"}

@@ -1,0 +1,47 @@
+
+› Xxxxxxx xxxx @xxxxxxx-xxxxxxx (xxxx+o to xxxxxx)
+
+  Called xxxxxx-xxxxx 2 xxxxx, xxx 1 xxxxx xxxxxxx
+
+⏺ Agent "Xxxxxx/Xxxxxx xxxxx xxx xxxx" xxxxxxxx · 58m 12s
+
+⏺ 2 background agents launched (↓ to manage)
+   ├ XXX 7501 xxx xxxxxxxxx xxxx
+   └ XX-000 Xxxxxxx follow-xxx
+
+⏺ Xxx xxxxxx xxx xxxxxx xxxxx xxx xxxxxx (PR #00):
+  - Xxxxx xxxxx xxx xxx xxxxxx xxxxxxx: by xxxxxx, by xxxxxx (xxxx → xxxxxxxx) or xxxxxxxx xxxxxx.
+  - Xxxxxxx: xxxx xxxxxx, xxxxx xxx xxxxx, or xxxx.
+  - Xxxxxxx xxx xxxxxxxxxx: xxx xxxxxxxx by xxxx-xxxxxxxx, xxx xxxx xxxxxxxxx xxxxx.
+  - Xxxxx with no xxxxxxx agents xxxxxx as xxxxx xxxxxx. Xxxxxxxx an xxxxx xxxx xxxxx xxxxx in xxxxx 3, so the xxxxxx is xxxxxx xxx for xxx.
+  - Xxxx xxxx on xxxx Xxx: the xxxxx xxxx the xxxx 30 xxxx of xxxxxxx xxx xxxxx 18 xxxxx xxx 27 xxx-off xxxxxxx. Xxxxxx xxxxxxx xxx xxxxxxxxx
+    xxxxxxx xxx xxxxxxxx xxx.
+
+  Xxx xxx agents xxxx xxxxxxx:
+  1. Xxxxxxxx xxxxxx xxxxxxx (XXX 7501) xxx xxxxxxxxx xxxx: xxx xxx the xxxxx xxxxxx while the xxxxx xxxxxx it. Xxx xxxxx xxxxx xxxxxx xxxxx
+     xxxxxxxx xxxxxxx Xxxxxx xxx Codex xxxxxxxx xxxxx, xxx xxxxx the xxxxxx xxxx as a xxxxxxxx.
+  2. Xxxxxxx follow-xxx (XX-000):
+     - a xxxxxxx "Xxxxx · Xxxx" xxx so an xxxxxxxx is xxxxx xxxxxx;
+     - a xxxx for the xxxxx PR;
+     - xxxxxxxx xxxxx of the xxxx xxxx.
+
+  Xxxxxxxxxx xxx settings in the xxx is xxxxx xxxxxxx. Xxxx it's xxxxxx, xxx xxx a xxx XxxxXxxxxx xxxxx with xxx of xxxx, xxxxxxxxxx xxxxxxxx.
+
+✻ Xxxxxxx for 3 background agents to xxxxxx
+
+⏺ Agent "XX-000 xxxxxxxxxx xxx settings" is xxxxxxx on its own background xxxx · 1h 35m 11s
+
+⏺ Agent "XX-000 xxxxxxxxxx xxx settings" is xxxxxxx on its own background xxxx · 1h 38m 49s
+
+⏺ Agent "XX-000 xxxxxxxxxx xxx settings" is xxxxxxx on its own background xxxx · 1h 55m 32s
+
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  ⏵⏵ auto mode on · 3 background xxxxx · ⧉ xxxxx · ↓ to manage
+
+  ⏺ xxxx
+  ◯ xxxxxxx-xxxxxxx  xxxxxxx on 1 xxxxx · XX-000 xxxxxxxxxx xxx settings · xxxxx 3:16 PM
+  ◯ xxxxxxx-xxxxxxx  Xxxxxxx XxxxxXxxxx xxxx1 xxxxx                                                                   22m 42s · ↓ 333.0k xxxxxx
+  ◯ xxxxxxx-xxxxxxx  Xxxxxxx XxxxxXxxxXxxxx xxxxxxx xxxxxxxxxxx                                                       22m 42s · ↓ 231.8k xxxxxx

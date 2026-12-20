@@ -1,0 +1,28 @@
+{
+  "conversations": {
+    "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee": {
+      "is_internal": false,
+      "last_modified_time": "2026-12-08T11:00:22.123456789+02:00",
+      "summary": {
+        "AgentMode": 0,
+        "AgentName": "",
+        "AppDataDir": "antigravity-cli",
+        "Cloud": false,
+        "GroupID": "",
+        "ID": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+        "Internal": false,
+        "Loaded": true,
+        "NumSteps": 8,
+        "PermissionPreset": 0,
+        "Preview": "Updated the parser timeout to 5 seconds and verified the fix.",
+        "ProjectID": "example-project-001",
+        "Title": "Fix parser timeout",
+        "UpdatedAt": "2026-12-08T09:00:22.123456Z",
+        "WorkspaceURIs": [
+          "file:///Users/example/dev/app",
+          "file:///Users/example/.spawn-agent/briefs/sample/evidence"
+        ]
+      }
+    }
+  }
+}

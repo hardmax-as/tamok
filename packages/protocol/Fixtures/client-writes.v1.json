@@ -1,0 +1,53 @@
+[
+  {
+    "subscribe" : {
+      "screen" : true,
+      "sessionId" : "zmx:supa-0001",
+      "transcript" : true
+    }
+  },
+  {
+    "sendText" : {
+      "requestId" : "req-1",
+      "sessionId" : "zmx:supa-0001",
+      "text" : "Yes, go ahead"
+    }
+  },
+  {
+    "sendKey" : {
+      "key" : "shiftTab",
+      "requestId" : "req-2",
+      "sessionId" : "zmx:supa-0001"
+    }
+  },
+  {
+    "answerPermission" : {
+      "decision" : {
+        "allow" : {
+
+        }
+      },
+      "permissionId" : "perm-1",
+      "requestId" : "req-3",
+      "sessionId" : "zmx:supa-0001"
+    }
+  },
+  {
+    "answerPermission" : {
+      "decision" : {
+        "deny" : {
+          "message" : "Not now"
+        }
+      },
+      "permissionId" : "perm-2",
+      "requestId" : "req-4",
+      "sessionId" : "zmx:supa-0001"
+    }
+  },
+  {
+    "registerPushToken" : {
+      "environment" : "sandbox",
+      "token" : "abc123"
+    }
+  }
+]

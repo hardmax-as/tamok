@@ -1,0 +1,45 @@
+{
+  "settings" : {
+    "_0" : {
+      "asOf" : "2026-11-27T16:00:00Z",
+      "canRestart" : false,
+      "devices" : [
+
+      ],
+      "hostName" : "Studio Mac",
+      "machine" : [
+        {
+          "id" : "tailscale",
+          "kind" : "network",
+          "name" : "Tailscale",
+          "state" : "connected"
+        },
+        {
+          "hint" : "Turn on GitHub lookups to see pull requests and CI.",
+          "id" : "gh",
+          "kind" : "developerTool",
+          "name" : "GitHub CLI",
+          "state" : "off"
+        },
+        {
+          "hint" : "Not found.",
+          "id" : "opencode",
+          "kind" : "agent",
+          "name" : "OpenCode",
+          "state" : "notInstalled"
+        }
+      ],
+      "njunisEnabled" : false,
+      "pushDone" : false,
+      "pushEnabled" : true,
+      "pushLimits" : false,
+      "pushPreview" : true,
+      "restartPending" : [
+
+      ],
+      "tools" : [
+
+      ]
+    }
+  }
+}

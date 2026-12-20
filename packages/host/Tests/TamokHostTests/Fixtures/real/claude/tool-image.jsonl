@@ -1,0 +1,2 @@
+{"type":"assistant","uuid":"assistant","timestamp":"2026-10-23T18:42:23.315Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"call-a","name":"Read","input":{"file_path":"example.png"}}]}}
+{"type":"user","uuid":"result","timestamp":"2026-10-23T18:42:25.385Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"call-a","content":[{"type":"image","source":{"type":"base64","media_type":"image/png","data":"iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGPomLmKJMQwqmFUw/DVAADiMssQBwCLowAAAABJRU5ErkJggg=="}}]}]}}

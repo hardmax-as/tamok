@@ -1,0 +1,217 @@
+{
+  "workspace-0.3.3": {
+    "date": "2026-12-19",
+    "title": "Hierarchical Notification Rules, Ping Once When Done & Resilient Usage Bar",
+    "summary": "Configure per-repo, per-worktree, and per-tab notifications with one-shot Ping Once When Done, plus hardened usage-bar refresh that preserves known Claude and Gemini windows and replaces stale Unknown labels with Reset and Last %."
+  },
+  "workspace-0.3.2": {
+    "date": "2026-12-18",
+    "title": "5.0 MiB tamok-host, Opt-In Crash Reports, Open-Source Licenses & Lowercase rosta",
+    "summary": "Cut bundled tamok-host idle RAM to 5.0 MiB (51.2 MiB full stack across 50 rounds), added in-app Open-Source Licenses, made crash reporting opt-in by default, and standardized naming to lowercase rosta."
+  },
+  "workspace-0.3.1": {
+    "date": "2026-12-16",
+    "title": "49.0 MiB Idle RAM, Unblocked Mobile Screen Approvals & Reliable rosta Sends",
+    "summary": "Cut idle Workspace memory to 49.0 MiB (#1 lowest across 8 apps), updated bundled tamok-host for modern Claude Code fork-agent approvals, and eliminated dropped Enter keys during live screen streaming."
+  },
+  "workspace-0.3.0": {
+    "date": "2026-12-15",
+    "title": "Desktop Notifications, Actionable PR/CI & Rich Diff, APFS Worktrees & tamok.json",
+    "summary": "Native macOS notifications and Dock badge, actionable PR merge and CI log tools, syntax-highlighted Split/Unified diff review, APFS clonefile worktrees with trust-gated tamok.json scripts, Undo Close Tab, and zero-lag tab switching."
+  },
+  "workspace-0.2.15": {
+    "date": "2026-12-15",
+    "title": "Terminal Zoom, Find Bar, Command Palette & Terminal Settings",
+    "summary": "Live terminal and reader text-size zoom, an in-terminal regex Find Bar, a fuzzy Command Palette, OSC 133 prompt jumping, and a dedicated Settings → Terminal tab."
+  },
+  "workspace-0.2.14": {
+    "date": "2026-12-14",
+    "title": "Hardened DMG Permissions, Opt-in RAM Badges & Clipboard Image Paste",
+    "summary": "Normalized DMG permissions to eliminate bundled host setup errors, added opt-in RAM badges across repos and tabs, fixed Finder/image paste, and removed sidebar scroll jitter."
+  },
+  "workspace-0.2.13": {
+    "date": "2026-12-14",
+    "title": "Remote Tab Renaming, Remote Close & Mobile Worktree Cleanup",
+    "summary": "Synced custom rosta tab names across Mac and iPhone, enabled guarded remote terminal closing, and added on-demand remote Git worktree cleanup from mobile."
+  },
+  "workspace-0.2.12": {
+    "date": "2026-12-14",
+    "title": "Compact Filter Pill, 10,000-Line Scrollback & Appearance Polish",
+    "summary": "Compacted the sidebar filter control, added Sign in in Terminal for GitHub CLI, raised default scrollback to 10,000 lines, and refined Light and Tamokdalen contrast."
+  },
+  "workspace-0.2.11": {
+    "date": "2026-12-14",
+    "title": "Cmd+W Tab Closing, Wider Tabs, Stable Selections & 256 rosta Watches",
+    "summary": "Fixed Cmd+W closing the whole window on macOS 26, widened terminal tabs for legibility, preserved text selection during TUI spinners, and raised host rosta watches to 256."
+  },
+  "workspace-0.2.10": {
+    "date": "2026-12-13",
+    "title": "12 Hz Working Pulse, Seamless Status Bar Glass & Session Deduplication",
+    "summary": "Offloaded working agent halos to 12 Hz CoreAnimation for near-zero idle wakeups, harmonized bottom status bar glass with the sidebar, and fixed bundled-host session duplication."
+  },
+  "workspace-0.2.9": {
+    "date": "2026-12-13",
+    "title": "Unified Topbar, Split Glass Capsules & One-Click Feedback",
+    "summary": "Unified the macOS 26 topbar across detail and inspector panes, split toolbar controls into distinct Liquid Glass capsules, and enabled one-click Send Feedback."
+  },
+  "workspace-0.2.8": {
+    "date": "2026-12-13",
+    "title": "Drag-Resizable Changes, Files & Pull Request Inspector",
+    "summary": "Made the right-side inspector smoothly drag-resizable with persisted widths across restarts and double-click reset."
+  },
+  "workspace-0.2.7": {
+    "date": "2026-12-13",
+    "title": "Optional Njunis Time-Capture Integration",
+    "summary": "Added an optional, skippable Njunis step in onboarding and Settings → Integrations with signed SHA-256 verification and live loopback capture status."
+  },
+  "workspace-0.2.6": {
+    "date": "2026-12-13",
+    "title": "Native Anchored Menus Across macOS 26",
+    "summary": "Anchored every sidebar filter, row action, split chevron, and SSH picker menu through a native AppKit NSMenu presenter."
+  },
+  "workspace-0.2.5": {
+    "date": "2026-12-13",
+    "title": "Tear-Off Terminal Windows, System Backdrop & 500×200 Wide PTYs",
+    "summary": "Drag any terminal tab into its own native window with zero reconnect, follow macOS Light/Dark switching automatically, and run wide rosta terminals up to 500×200."
+  },
+  "workspace-0.2.4": {
+    "date": "2026-12-13",
+    "title": "Aurora Crest Icon, Hairline Flat Status Bar & OSC 8 Hyperlinks",
+    "summary": "Introduced the Aurora Crest icon, Hairline Flat bottom status bar, Aurora folder silhouettes, OSC 8 Cmd+Click links, native terminal right-click menus, and pulsing working badges."
+  },
+  "workspace-0.2.3": {
+    "date": "2026-12-13",
+    "title": "Commit/Push/PR Box, Direct SSH Worktrees & 1-Click QR Pairing",
+    "summary": "Docked Commit/Push/Open PR directly inside the Changes inspector, added zero-credential Direct SSH Worktrees, and streamlined 1-click Tailscale QR pairing."
+  },
+  "workspace-0.2.2": {
+    "date": "2026-12-13",
+    "title": "Sidebar Search, Shift+Enter Newlines & Bulk CLI Updates",
+    "summary": "Added minimalist sidebar search across repos, tabs, and past sessions, fixed Shift+Enter across modern keyboard protocols, and added Update All for agent CLIs."
+  },
+  "workspace-0.2.1": {
+    "date": "2026-12-13",
+    "title": "Zero-Jitter Sidebar Scrolling",
+    "summary": "Eliminated sidebar scroll jitter with fixed-height header transitions and coalesced AppKit observer updates."
+  },
+  "workspace-0.2.0": {
+    "date": "2026-12-13",
+    "title": "Universal2 Builds, OpenCode & Pi Support, Unified Resume & Multi-Account Quotas",
+    "summary": "Shipped Universal2 Apple Silicon + Intel builds, full OpenCode and Pi control, 1-click Tailscale QR pairing, unified Resume Conversation across 5 agents, and per-terminal multi-account switching."
+  },
+  "workspace-0.1.14": {
+    "date": "2026-12-12",
+    "title": "Sidebar Wordmark & Uniform Liquid Glass Toolbar",
+    "summary": "Moved tamok_ beside the traffic lights, aligned all topbar Liquid Glass capsules, and moved Message Agents to the toolbar."
+  },
+  "workspace-0.1.13": {
+    "date": "2026-12-12",
+    "title": "Interleaved Worktree Groups, Drag Auto-Scroll & Antigravity Resume",
+    "summary": "Interleaved branch-prefix worktree groups alphabetically, added Antigravity resume, and fixed Metal drawable restoration on resize."
+  },
+  "workspace-0.1.12": {
+    "date": "2026-12-12",
+    "title": "Reliable SupaCode Session Import",
+    "summary": "Resolved SupaCode zmx session IDs from tab content UUIDs and preserved active folder focus during one-pass imports."
+  },
+  "workspace-0.1.11": {
+    "date": "2026-12-12",
+    "title": "Direct In-Process rosta Transport & 1.16 MiB Keepers",
+    "summary": "Replaced per-tab attach subprocesses with direct Unix-socket attachment in Workspace, cutting helper RAM by over 70% and bundling a 50 KB native C rosta-attach helper."
+  },
+  "workspace-0.1.10": {
+    "date": "2026-12-11",
+    "title": "Native Agent App Marks & Zero-Rebuild Tab Switching",
+    "summary": "Swapped live terminals inside a persistent AppKit container without rebuilding SwiftUI hosts and added verified local app icons for Claude, Codex, Gemini, and Antigravity."
+  },
+  "workspace-0.1.9": {
+    "date": "2026-12-10",
+    "title": "Native IOKit Keep Awake & Live Foreground Agent Detection",
+    "summary": "Added read-only IOKit Keep Awake detection, full-width bottom status bar layout, and live foreground agent icon and title detection for rosta terminals."
+  },
+  "workspace-0.1.8": {
+    "date": "2026-12-10",
+    "title": "Liquid Glass Status Bar, Repo Stats & Full rosta CLI Parity",
+    "summary": "Launched the customizable bottom status bar (Usage Limits, Keep Awake, Resources, Listening Ports, CLIs), topbar Repo Stats, Quick Agent Launchers, and full zmx CLI parity in rosta."
+  },
+  "workspace-0.1.7": {
+    "date": "2026-12-10",
+    "title": "rosta Default Backend & Built-In Changes / Diff Inspector",
+    "summary": "Promoted rosta to the default terminal backend and shipped the unified syntax-styled Changes / Diff inspector with inline review comments."
+  },
+  "workspace-0.1.6": {
+    "date": "2026-12-10",
+    "title": "Cross-Host Session Handoff & Live Model Switching",
+    "summary": "Added explicit cross-host session handoff into isolated handoff/ worktrees, zero-thread kqueue rosta wakeups, and live model/effort switching for Claude Code and Antigravity."
+  },
+  "workspace-0.1.5": {
+    "date": "2026-12-10",
+    "title": "Sidebar Drag Reordering & Hardened Port Forwarding",
+    "summary": "Added drag-and-drop sidebar reordering, modal keyboard-shortcut gating, read-only Paradev and T3 Code adapters, and hardened SSH/port-forwarding allowlists."
+  },
+  "workspace-0.1.4": {
+    "date": "2026-12-09",
+    "title": "Rex Adapter, Linux Host Portability & Light Mode Polish",
+    "summary": "Added the Superlogical Rex adapter with OSC 7501 status support, full Linux host portability verified in OrbStack, and Light mode contrast improvements."
+  },
+  "workspace-0.1.3": {
+    "date": "2026-12-09",
+    "title": "Dynamic WCAG Contrast, Repository Settings & Listening Port Tunnels",
+    "summary": "Shipped curated ANSI palettes with OSC 10/11 theme syncing, per-repository settings and ignored-file copying, listening port tunneling, and local-first automations."
+  },
+  "workspace-0.1.2": {
+    "date": "2026-12-09",
+    "title": "Tamokdalen Liquid Glass Chrome & Multi-Agent Auto-Naming",
+    "summary": "Redesigned Workspace around Tamokdalen, Dark, and Light backdrops with five zero-fps Liquid Glass styles and live auto-naming across Claude, Codex, Gemini, and OpenCode."
+  },
+  "workspace-0.1.1": {
+    "date": "2026-12-08",
+    "title": "Files & Pull Request Inspectors, Drag Tabs & Antigravity Support",
+    "summary": "Added collapsible Files and Pull Request inspectors, drag-and-drop tab reordering across splits, and Google Antigravity / Gemini CLI support."
+  },
+  "workspace-0.1.0": {
+    "date": "2026-12-06",
+    "title": "Initial Tamok Workspace Preview & Sparkle Updates",
+    "summary": "First preview release bundling tamok-host with Local Host Setup, Tailscale pairing, and automatic Sparkle update checks."
+  },
+  "iphone-1.0.7": {
+    "date": "2026-12-19",
+    "title": "Minimalist Chat Sync Indicator & Pull-to-Refresh",
+    "summary": "Added a zero-clutter chat sync pill (Syncing… → Up to date → Live) beside the pane switcher with tap-to-refresh, pull-to-refresh, and a clear Offline · cached / Reconnecting banner with one-tap Retry."
+  },
+  "iphone-1.0.6": {
+    "date": "2026-12-19",
+    "title": "Compact Cockpit Home Screen, Scoped Notifications, Voice Fix & Opt-In Crash Reports",
+    "summary": "Redesigned the iPhone inbox into a denser Compact Cockpit with a unified usage/Today pulse bar and 3-line cards, added hierarchical Repo/Worktree/Tab notification rules with Ping Once When Done, fixed an audio-route dictation crash, made crash reporting opt-in, and added searchable Open-Source Licenses."
+  },
+  "iphone-1.0.5": {
+    "date": "2026-12-16",
+    "title": "Unblocked Terminal Approvals, Native Word Selection & Read Aloud Anti-Loop",
+    "summary": "Approve modern Claude Code and live-terminal prompts from both Chat and Terminal, select individual words natively in Chat with side-gutter whole-message menus, and stop Read Aloud from looping on long multi-frame transcripts."
+  },
+  "iphone-1.0.4": {
+    "date": "2026-12-15",
+    "title": "Chat Markdown, Live Voice-to-Mac Dictation, Lock Screen Read Aloud & Compact Cards",
+    "summary": "Syntax-highlighted Markdown in Chat, continuous live voice dictation streaming directly to your Mac terminal, Lock Screen & AirPods Read Aloud with voice picker, slimmer Inbox cards, and automatic Lock Screen notification clearing."
+  },
+  "iphone-1.0.3": {
+    "date": "2026-12-14",
+    "title": "Remote Session Rename, Swipe-to-Close & Mobile Worktree Cleanup",
+    "summary": "Rename and safely close managed rosta terminals from iPhone, inspect and clean up Git worktrees remotely, and scroll back seamlessly through live terminal history."
+  },
+  "iphone-1.0.2": {
+    "date": "2026-12-14",
+    "title": "Live CPU & Memory Badges on Inbox Cards",
+    "summary": "Monitor compact CPU and RAM usage right on your iPhone inbox cards alongside optional Njunis integration."
+  },
+  "iphone-1.0.1": {
+    "date": "2026-12-13",
+    "title": "Paginated Tool Groups & Aurora Crest App Icon",
+    "summary": "Eliminated UI stalls when expanding large 100+ tool-call agent turns and shipped the Aurora Crest icon across Home Screen and Dynamic Island."
+  },
+  "iphone-1.0.0": {
+    "date": "2026-12-10",
+    "title": "Tamok for iPhone 1.0 on the App Store",
+    "summary": "First public App Store release: live Inbox, explicit tap-to-approve permissions, Chat, live Terminal, inline Diff & PR review, and E2EE push previews over your own Tailscale network."
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "transcriptUnavailable" : {
+    "_0" : {
+      "error" : {
+        "code" : "adapterFailed",
+        "message" : "The host could not read this conversation. It keeps trying."
+      },
+      "sessionId" : "zmx:supa-0001"
+    }
+  }
+}

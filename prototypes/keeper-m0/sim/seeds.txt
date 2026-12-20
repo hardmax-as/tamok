@@ -1,0 +1,7 @@
+# Named regression seeds for the keeper simulator. `zig build test` runs every seed listed here plus seeds
+# 0..199. When a seed finds a keeper bug, fix the keeper and add the seed with a name that says what it caught.
+# Seeds that exposed a gap in the model stay here too, so the model cannot drift back. Format: <name> <seed>
+partial-frame-notice 104
+oversized-attach-snapshot 330
+tracked-row-reflow 397
+final-slot-free 439

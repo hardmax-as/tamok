@@ -1,0 +1,20 @@
+{
+  "sessionResources" : {
+    "_0" : {
+      "asOf" : "2026-11-27T16:00:00Z",
+      "sessions" : {
+        "keeper:build" : {
+          "memoryBytes" : 9437184,
+          "processes" : 2,
+          "unreadable" : 0
+        },
+        "zmx:tamok-0001~5E0F0C8A-7A57-4A9B-9C1E-3C1A0E6B2F10" : {
+          "cpuPercent" : 187.4,
+          "memoryBytes" : 1288490188,
+          "processes" : 14,
+          "unreadable" : 1
+        }
+      }
+    }
+  }
+}

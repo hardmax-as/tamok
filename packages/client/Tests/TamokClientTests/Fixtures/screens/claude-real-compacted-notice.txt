@@ -1,0 +1,52 @@
+
+※ xxxxx: Vi xxxxxx xxx å xxxxxx et xxxxxxxxxxxx xxxxxxx for xxxxx. Xxxxxxxxxx xxx XXX xxxxxxxxx 11.08, er for xxxxxx for XXXX. Xxxxx xxxx er å få xxxxxx xxxxxxxxx på xxxx xxx XXX xxxxx på en
+  xxxxxxxxxxxxx og xxxxxx xxx xxxxx. (turn off xxxxxx in /xxxxxx)
+
+❯ xxx xxx på xxx xxxxx xxxx er xxxxx xxxx å xxxxx xxx
+
+⏺ Xxx Xxxxxx("Xxx Xxxxx xxxxxx xxxxxxx xxxxxxx xxxxxxx xxxxxxxxx xxxxxxxxxxxx of xxxxx xxxxx")
+  ⎿  Xxx 1 xxxxxx in 4s
+  ⎿  Xxxxxxx by auto mode
+
+⏺ Xxx Xxxxxx("XXX Xxxxxxxx Xxxxxx of Xxxxxxxx xxxxxxxxxxxx of xxxxx xxxxxxx xxxxxxxxx xxxxxxxx")
+  ⎿  Xxx 1 xxxxxx in 5s
+  ⎿  Xxxxxxx by auto mode
+
+⏺ Xxx er to xxxx xxxxxxxxxxxx i xxxxxxxx. Xxxxx er xxxxxx.
+
+  1. XXX XXX på Xxxxxxxxxx, xxx du xxx xxxxxxxxxxxx. Xxxxx er xxx xxxxxxxx.
+  - På XXX er xxxxx xxxxxxx xxxxxxxxxxxxx of xxxxx xxxxx xxxxxxxxxx xxx xxx xxx xxxxxx.
+  - En XXX-xxxxx xxxxxx xxxxxxxxxxxxx på XXX, xxxxx xxxxx i XXX-xxxxxxxxxxxxxxxx og på XXX-xxxxxxxxxxx. Xxxxx er xxxxxxx, så xxx xxx ha xxxxxx xxxxxxxxx.
+  - Xxxx i XXX-xxxxxxxxxxxxxxxx xxxxx i xxxxxxxxxxx xxxx xxx xxx xxxxxxxx en xxxxxxxx xxxxx xxxx du er xxx.
+
+  2. Xxx Xxxxx Xxxxxx Xxxxxxx
+  - Xxxxxxxx er Xxxx Xxxxxx Xxxxx, xxxxxxx av Xxx Xxxx, Xxxxx Xxxxx. Xxx er en xxxx xxx xxx Xxx Xxxxx.
+  - Xxxx xxxxxx 021 430 3700 xxxxx og xxxx xxx de xxxxxxxxx xxxxxxxxxx. Xxxx xxxxxxxxx xxxx xxx xxxx på xxxxx xxxxx.
+  - Xxx xxx xxx kø. Xxxxx at xxxxxxxxx xxxxxxx på xxxx og xxxxxxxxxxxxxx, for xxx xxxxxx XXXX.
+
+  Xxxxxxx xxxx du xxx:
+  - Ta xxx xxxxxxxxxxxxxx og en xxxxxx xxxx av xxxxxxxxx. Xxxxxx må xxxx xxxxxxx, xxx xxxxxxxxxxxx xxxxxx. Xxxxx xxxxxx xxx xxxx xxxxxx xxxx.
+  - Xxxxx at xxxxxxxxx xxx xxxx, xxxxx xxxx, xxxxxxxx og xxxxxxx, og at xxx xxxx «xxxxxxxxx a xxxx xxxx of the xxxxxxxx».
+  - Xxxxx xxxxx xxxxx xxxxxxx, for xxxxxxxx xxx Xxxxxxx-xxxxx. Xxxx xxxx et xxxxx xxxx xxx xxxxxxxx.
+
+  Xxx xxxxx xxxxx på XXX xxxxx xxxxx xxxx du er xxx og xxxxx xxxxxxxxxxxxxxx xxx xxxxxxx.
+
+  Xxxxxx:
+  - Xxxxxxx Xxxx Xxxxxxxxxx: Xxx Xxxxx Xxxxxx Xxxxxxx (xxxxx://xxxxxxx.xxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  - XXX: xxxxxxxxxxxxxx og xxxxx xxxx xxxxxxxxxxxxx of xxxxx (xxxxx://xxxxxxx.xxx/xxxxxxxxxxxxxxxxxx
+  - XXX: xxxxx for xxxxxxxxxxxxxx xxxxxxxxx xxx xxxxxxxxxxxx (xxxxx://xxxxxxx.xxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+✻ Xxxxxxxxx for 33s · done 11:50 AM
+
+※ xxxxx: Du xxx xxxxxx et xxxxxxxxxxxx xxxxxxx xxx XXXX, og xxxxxxxxxx må xxxxxxxxx på xxxx xxxxx xxx xxx xxxxxx er for xxxxxx. Xxxxx xxxx er å få xxxxxx xxxxxxxxx på XXX, xxxxx på Xxx Xxxxx
+  Xxxxxx Xxxxxxx xxxx xxx xxxx xxx xxx.
+  ⎿  Xxxxxxxxxx xxxx XXXXXX.md
+  ⎿  Xxxxxx xxxxxxxx (xxxx, xxxxxxxx-xxxx-xxxxxxxx)
+
+⏺ Compacted while idle, before the prompt cache expired · turn off with "idleCompaction": false in settings.json
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  ⏵⏵ auto mode on (shift+tab to cycle)

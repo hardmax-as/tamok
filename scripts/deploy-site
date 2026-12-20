@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Build, verify, and deploy tamok.dev via Alchemy using macOS Keychain credentials.
+#
+#   scripts/deploy-site             deploy to production (tamok.dev + tamok.app 301)
+#   scripts/deploy-site --preview   deploy to preview workers.dev stage
+#   scripts/deploy-site --dry-run   run checks and print Alchemy plan without deploying
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SITE_DIR="${REPO_ROOT}/apps/site"
+
+MODE="prod"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --prod) MODE="prod"; shift ;;
+    --preview) MODE="preview"; shift ;;
+    --dry-run) MODE="dry-run"; shift ;;
+    -h|--help)
+      sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'
+      exit 0
+      ;;
+    *)
+      echo "deploy-site: unknown argument: $1" >&2
+      exit 2
+      ;;
+  esac
+done
+
+cd "$SITE_DIR"
+# shellcheck source=apps/site/env.sh
+source ./env.sh
+
+bun run check
+
+case "$MODE" in
+  dry-run)
+    bun alchemy.run.ts --stage prod
+    ;;
+  preview)
+    bun run deploy:preview
+    ;;
+  prod)
+    bun run deploy:prod
+    ;;
+esac

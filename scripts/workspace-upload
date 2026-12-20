@@ -1,0 +1,351 @@
+#!/usr/bin/env python3
+"""Publish a notarized Workspace release to the R2 bucket tamok-updates over its S3 API (TAM-153).
+
+    scripts/workspace-upload RELEASE_DIR VERSION            upload the DMG, appcast.xml, then Tamok-Workspace-latest.dmg
+    scripts/workspace-upload --resume RELEASE_DIR VERSION   finish publishing when the DMG (or feed) is already uploaded
+    scripts/workspace-upload --dry-run RELEASE_DIR VERSION  check the files and print the plan; no Keychain, no network
+    scripts/workspace-upload --check                        read-only ListObjectsV2 to prove the credentials work
+
+Credentials come from the login Keychain: service tamok-updates-r2, accounts access-key-id and secret-access-key, and
+the Cloudflare account id from service tamok-cloudflare-account-id. They reach curl on its standard input as a config
+file, so they never appear in a process list, and they are never printed. curl reads no config of its own
+(`--disable`) and runs with a bare environment, so no curlrc trace, proxy or key log can see a request. It signs each
+request with AWS SigV4. The update's EdDSA signature is checked against the DMG before anything is sent. The versioned
+DMG is uploaded first and may never be replaced; appcast.xml follows only once that DMG is in the bucket, and only if
+it keeps every version the live feed lists and the live feed has not changed meanwhile; Tamok-Workspace-latest.dmg
+follows last, with no-cache and Content-Disposition set to the versioned DMG filename.
+"""
+
+import argparse
+import base64
+import hashlib
+import os
+from pathlib import Path
+import plistlib
+import re
+import subprocess
+import sys
+import tempfile
+from urllib.parse import quote
+from xml.etree import ElementTree
+
+MAC = Path(__file__).resolve().parents[1] / "apps/macos"
+BUCKET = "tamok-updates"
+DOWNLOAD_URL_PREFIX = "https://tamok-updates.hardmax.no/"
+KEYCHAIN_SERVICE = "tamok-updates-r2"
+ACCOUNT_SERVICE = "tamok-cloudflare-account-id"
+IMMUTABLE = "public, max-age=31536000, immutable"
+FEED_CACHE = "no-cache"
+LATEST_KEY = "Tamok-Workspace-latest.dmg"
+LATEST_CACHE = "no-cache"
+DMG_TYPE = "application/x-apple-diskimage"
+FEED_TYPE = "application/xml"
+SPARKLE = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
+# Tests point the script at a fake S3 server on this machine. Nothing else may replace the real endpoint.
+TEST_ENDPOINT = "TAMOK_UPDATES_TEST_ENDPOINT"
+TEST_CREDENTIALS = "TAMOK_UPDATES_TEST_CREDENTIALS"
+
+
+class UploadError(Exception):
+    pass
+
+
+def keychain(service, account=None):
+    command = ["/usr/bin/security", "find-generic-password", "-s", service, *(["-a", account] if account else []), "-w"]
+    name = service + (f"/{account}" if account else "")
+    try:
+        value = subprocess.run(command, capture_output=True, text=True, timeout=60, check=True).stdout.strip()
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        raise UploadError(f"Keychain item {name} is missing or could not be read") from None
+    if not value:
+        raise UploadError(f"Keychain item {name} is empty")
+    return value
+
+
+def connection(environment=os.environ):
+    """The bucket's S3 endpoint and its credentials."""
+    test = environment.get(TEST_ENDPOINT)
+    if test is not None:
+        if not re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}/" + BUCKET, test):
+            raise UploadError(f"{TEST_ENDPOINT} may only name a loopback test server")
+        key_id, _, secret = environment.get(TEST_CREDENTIALS, "").partition(":")
+        return test, key_id, secret
+    account = keychain(ACCOUNT_SERVICE)
+    if not re.fullmatch(r"[0-9a-f]{32}", account):
+        raise UploadError(f"Keychain item {ACCOUNT_SERVICE} is not a Cloudflare account id")
+    endpoint = f"https://{account}.r2.cloudflarestorage.com/{BUCKET}"
+    return endpoint, keychain(KEYCHAIN_SERVICE, "access-key-id"), keychain(KEYCHAIN_SERVICE, "secret-access-key")
+
+
+class Bucket:
+    def __init__(self, endpoint, key_id, secret):
+        if not key_id or not secret:
+            raise UploadError("Missing R2 credentials")
+        self.endpoint = endpoint.rstrip("/")
+        self._config = 'user = "{}:{}"\n'.format(*(re.sub(r'(["\\])', r"\\\1", part) for part in (key_id, secret)))
+
+    def request(self, method, key="", query="", headers=(), upload=None):
+        """Returns (status, response headers, body). The credentials travel only in curl's stdin config."""
+        url = self.endpoint + ("/" + quote(key) if key else "") + ("?" + query if query else "")
+        with tempfile.TemporaryDirectory() as temp:
+            head, body = Path(temp) / "headers", Path(temp) / "body"
+            # --disable must come first: curl then reads no .curlrc, so an operator's trace or verbose setting cannot
+            # record the signed request. The environment holds only PATH and an empty HOME: no CURL_HOME, proxy
+            # variables or SSLKEYLOGFILE reach curl.
+            command = ["/usr/bin/curl", "--disable", "--config", "-", "--silent", "--aws-sigv4", "aws:amz:auto:s3",
+                       "--noproxy", "*", "--request", method, "--dump-header", str(head), "--output", str(body),
+                       "--write-out", "%{http_code}", "--max-time", "900", "--connect-timeout", "20"]
+            if method == "HEAD":
+                command.append("--head")
+            for header in headers:
+                command += ["--header", header]
+            if upload is not None:
+                command += ["--upload-file", str(upload)]
+            command.append(url)
+            home = Path(temp) / "home"
+            home.mkdir()
+            try:
+                result = subprocess.run(command, input=self._config, capture_output=True, text=True, timeout=960,
+                                        env={"PATH": "/usr/bin:/bin", "HOME": str(home)})
+            except subprocess.TimeoutExpired:
+                raise UploadError(f"{method} {key or '/'} timed out") from None
+            if result.returncode != 0 or not result.stdout.strip().isdigit():
+                # Only the operation and curl's exit code: no raw diagnostics in release output.
+                raise UploadError(f"{method} {key or '/'} failed (curl exit {result.returncode})")
+            fields = {}
+            for line in head.read_text(errors="replace").splitlines()[1:]:
+                name, _, value = line.partition(":")
+                if value:
+                    fields[name.strip().lower()] = value.strip()
+            return int(result.stdout), fields, body.read_bytes() if body.exists() else b""
+
+    def exists(self, key):
+        status, fields, _ = self.request("HEAD", key)
+        if status == 404:
+            return None
+        if status != 200:
+            raise UploadError(f"HEAD {key} returned HTTP {status}")
+        return fields
+
+    def put(self, path, key, content_type, cache_control, condition, content_disposition=None):
+        """`condition` is `If-None-Match: *` (create only) or `If-Match: "<etag>"` (replace only what was checked)."""
+        digest = hashlib.md5(path.read_bytes())
+        headers = [f"Content-Type: {content_type}", f"Cache-Control: {cache_control}",
+                   "Content-MD5: " + base64.b64encode(digest.digest()).decode(), condition]
+        if content_disposition is not None:
+            headers.append(f"Content-Disposition: {content_disposition}")
+        status, _, _ = self.request("PUT", key, headers=headers, upload=path)
+        if status == 412:
+            raise UploadError(f"{key} changed in {BUCKET} while publishing; nothing was replaced")
+        if status != 200:
+            raise UploadError(f"PUT {key} returned HTTP {status}")
+        if not matches(self.exists(key), path, cache_control, content_type, content_disposition):
+            raise UploadError(f"{key} in {BUCKET} does not match the local file after upload")
+
+    def get(self, key):
+        """(ETag, body) of `key`, or None when it does not exist."""
+        status, fields, body = self.request("GET", key)
+        if status == 404:
+            return None
+        if status != 200:
+            raise UploadError(f"GET {key} returned HTTP {status}")
+        return fields.get("etag", ""), body
+
+    def list(self, limit=20):
+        status, _, body = self.request("GET", query=f"list-type=2&max-keys={limit}")
+        if status != 200:
+            raise UploadError(f"ListObjectsV2 returned HTTP {status}")
+        root = ElementTree.fromstring(body)
+        names = [node.text or "" for node in root.iter() if node.tag.endswith("}Key") or node.tag == "Key"]
+        count = next((node.text for node in root.iter() if node.tag.endswith("KeyCount")), str(len(names)))
+        return int(count), names
+
+
+def matches(stored, path, cache_control, content_type, content_disposition=None):
+    """The object's size, MD5 ETag (a single PUT), Cache-Control, Content-Type and optional Content-Disposition match."""
+    return (stored is not None and stored.get("content-length") == str(path.stat().st_size)
+            and stored.get("etag", "").strip('"') == hashlib.md5(path.read_bytes()).hexdigest()
+            and stored.get("cache-control") == cache_control and stored.get("content-type") == content_type
+            and (content_disposition is None or stored.get("content-disposition") == content_disposition))
+
+
+def version_key(text):
+    return tuple(int(part) for part in text.split(".")) if re.fullmatch(r"[0-9]+(?:\.[0-9]+){0,2}", text) else None
+
+
+def feed_versions(data):
+    try:
+        items = ElementTree.fromstring(data).findall("./channel/item")
+    except ElementTree.ParseError:
+        raise UploadError("A feed is not well-formed XML") from None
+    return {item.findtext(SPARKLE + "version") or "" for item in items}
+
+
+def check_against_live(staged, live, version):
+    """The staged feed keeps every version the live one lists, and this release is newer than all of them."""
+    staged_versions, live_versions = feed_versions(staged), feed_versions(live)
+    if not live_versions <= staged_versions:
+        missing = ", ".join(sorted(live_versions - staged_versions))
+        raise UploadError(f"appcast.xml drops version(s) the live feed lists: {missing}; stage the live feed first")
+    newer = [v for v in live_versions if v != version and (version_key(v) or ()) > (version_key(version) or ())]
+    if newer:
+        raise UploadError(f"the live feed already lists newer version(s) {', '.join(sorted(newer))}")
+
+
+VERIFY = """
+import CryptoKit
+import Foundation
+let arguments = CommandLine.arguments
+guard arguments.count == 4, let raw = Data(base64Encoded: arguments[1]), let signature = Data(base64Encoded: arguments[2]),
+      let key = try? Curve25519.Signing.PublicKey(rawRepresentation: raw),
+      let archive = FileManager.default.contents(atPath: arguments[3]) else { exit(2) }
+exit(key.isValidSignature(signature, for: archive) ? 0 : 1)
+"""
+
+
+def verify_signature(archive, signature, public_key):
+    """Sparkle's check: plain Ed25519 over the archive's raw bytes, against the app's SUPublicEDKey."""
+    result = subprocess.run(["/usr/bin/xcrun", "swift", "-", public_key, signature, str(archive)], input=VERIFY,
+                            capture_output=True, text=True, timeout=300)
+    if result.returncode != 0:
+        raise UploadError(f"appcast.xml's EdDSA signature does not verify for {archive.name}")
+
+
+def dmg_public_key(archive):
+    """The SUPublicEDKey of the app inside the DMG, read from a private read-only mount."""
+    with tempfile.TemporaryDirectory() as temp:
+        mount = Path(temp) / "image"
+        mount.mkdir()
+        attach = ["/usr/bin/hdiutil", "attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", str(mount),
+                  str(archive)]
+        if subprocess.run(attach, capture_output=True, timeout=300).returncode != 0:
+            raise UploadError(f"{archive.name} could not be mounted to read its update key")
+        try:
+            plist = mount / "Tamok Workspace.app/Contents/Info.plist"
+            key = plistlib.loads(plist.read_bytes()).get("SUPublicEDKey") if plist.is_file() else None
+        finally:
+            subprocess.run(["/usr/bin/hdiutil", "detach", "-quiet", str(mount)], capture_output=True, timeout=300)
+    if not key:
+        raise UploadError(f"The app in {archive.name} has no SUPublicEDKey")
+    return key
+
+
+def release(directory, version):
+    """The DMG and appcast to publish, checked locally: the DMG is stapled and the feed points at it."""
+    if not re.fullmatch(r"[0-9]+(?:\.[0-9]+){0,2}", version):
+        raise UploadError("Expected a version such as 2 or 1.4.0")
+    archive = directory / f"Tamok-Workspace-{version}.dmg"
+    feed = directory / "appcast.xml"
+    for path in (archive, feed):
+        if not path.is_file() or path.is_symlink():
+            raise UploadError(f"Missing {path.name} in {directory}")
+    prefix = DOWNLOAD_URL_PREFIX
+    try:
+        items = ElementTree.parse(feed).findall("./channel/item")
+    except ElementTree.ParseError:
+        raise UploadError("appcast.xml is not well-formed XML") from None
+    for item in items:
+        enclosure = item.find("enclosure")
+        if item.findtext(SPARKLE + "version") == version and enclosure is not None:
+            if enclosure.get("url") != prefix + archive.name or enclosure.get("length") != str(archive.stat().st_size):
+                raise UploadError(f"appcast.xml's {version} enclosure does not point at this {archive.name}")
+            signature = enclosure.get(SPARKLE + "edSignature")
+            if not signature:
+                raise UploadError(f"appcast.xml's {version} enclosure has no EdDSA signature")
+            return archive, feed, prefix, signature
+    raise UploadError(f"appcast.xml has no item for version {version}")
+
+
+def staple_check(archive):
+    if subprocess.run(["/usr/bin/xcrun", "stapler", "validate", str(archive)], capture_output=True).returncode != 0:
+        raise UploadError(f"{archive.name} has no valid notarization ticket stapled")
+
+
+def plan(archive, feed, prefix):
+    disposition = f'attachment; filename="{archive.name}"'
+    return [
+        f"1. PUT {archive.name}  {archive.stat().st_size} bytes  Cache-Control: {IMMUTABLE}  (refused if the key exists)",
+        f"2. PUT {feed.name}  {feed.stat().st_size} bytes  Cache-Control: {FEED_CACHE}  (after 1 is verified; only if "
+        "it keeps every live version and the live feed is unchanged)",
+        f"3. PUT {LATEST_KEY}  {archive.stat().st_size} bytes  Cache-Control: {LATEST_CACHE}  "
+        f"Content-Disposition: {disposition}  (after 1 and 2 are verified; only if unchanged since check)",
+        f"Public: {prefix}{archive.name}, {prefix}{feed.name} and {prefix}{LATEST_KEY}",
+    ]
+
+
+def publish(directory, version, dry_run=False, resume=False, environment=os.environ):
+    archive, feed, prefix, signature = release(directory, version)
+    staple_check(archive)
+    verify_signature(archive, signature, dmg_public_key(archive))
+    steps = plan(archive, feed, prefix)
+    if dry_run:
+        print(f"Would publish Tamok Workspace {version} to the R2 bucket {BUCKET}:")
+        print("\n".join("  " + step for step in steps))
+        return
+    bucket = Bucket(*connection(environment))
+    stored = bucket.exists(archive.name)
+    if stored is None:
+        bucket.put(archive, archive.name, DMG_TYPE, IMMUTABLE, "If-None-Match: *")
+        print(f"uploaded {archive.name}")
+    elif not resume:
+        raise UploadError(f"{archive.name} already exists in {BUCKET}; a published release is never replaced "
+                          "(after an interrupted publish, rerun with --resume)")
+    elif not matches(stored, archive, IMMUTABLE, DMG_TYPE):
+        raise UploadError(f"{archive.name} in {BUCKET} is not this DMG; it is never replaced")
+    else:
+        print(f"{archive.name} is already in {BUCKET} and matches; continuing")
+    live = bucket.get(feed.name)
+    if live is not None:
+        check_against_live(feed.read_bytes(), live[1], version)
+    if live is not None and live[1] == feed.read_bytes():
+        print(f"{feed.name} is already live")
+    else:
+        condition = f"If-Match: {live[0]}" if live is not None else "If-None-Match: *"
+        bucket.put(feed, feed.name, FEED_TYPE, FEED_CACHE, condition)
+        print(f"uploaded {feed.name}")
+    latest = bucket.exists(LATEST_KEY)
+    disposition = f'attachment; filename="{archive.name}"'
+    if matches(latest, archive, LATEST_CACHE, DMG_TYPE, disposition):
+        print(f"{LATEST_KEY} is already live")
+        return
+    if latest is not None:
+        etag = latest.get("etag", "")
+        if not etag:
+            raise UploadError(f"HEAD {LATEST_KEY} returned no ETag")
+        latest_condition = f"If-Match: {etag}"
+    else:
+        latest_condition = "If-None-Match: *"
+    bucket.put(archive, LATEST_KEY, DMG_TYPE, LATEST_CACHE, latest_condition, content_disposition=disposition)
+    print(f"uploaded {LATEST_KEY}")
+
+
+def check(environment=os.environ):
+    bucket = Bucket(*connection(environment))
+    count, names = bucket.list()
+    print(f"Credentials work: {BUCKET} lists {count} object(s)" + (": " + ", ".join(names) if names else ""))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--check", action="store_true", help="read-only ListObjectsV2 with the Keychain credentials")
+    parser.add_argument("--dry-run", action="store_true", help="check the files and print the plan only")
+    parser.add_argument("--resume", action="store_true",
+                        help="finish publishing when the same DMG (or feed) is already uploaded (after an interrupted publish)")
+    parser.add_argument("directory", nargs="?", type=Path, help="release directory with the DMG and appcast.xml")
+    parser.add_argument("version", nargs="?", help="CFBundleVersion of the release")
+    args = parser.parse_args()
+    try:
+        if args.check:
+            if args.directory or args.dry_run or args.resume:
+                parser.error("--check takes no release")
+            check()
+        else:
+            if args.directory is None or args.version is None:
+                parser.error("Give the release directory and version, or --check")
+            publish(args.directory.resolve(), args.version, dry_run=args.dry_run, resume=args.resume)
+    except UploadError as error:
+        parser.exit(1, f"{parser.prog}: {error}\n")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,82 @@
+#!/bin/sh
+# Build and test TamokProtocol and TamokHost on real Linux via Docker / OrbStack (TAM-253).
+# Also verifies Linux cross-compilation of rosta (prototypes/keeper-m0) when the pinned Zig
+# toolchain is available locally.
+#
+#   scripts/test-linux
+#   TAMOK_LINUX_IMAGE=swift:6.2-noble scripts/test-linux
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+
+image="${TAMOK_LINUX_IMAGE:-swift:6.2-noble}"
+
+if ! command -v docker >/dev/null 2>&1; then
+  echo "test-linux: docker is required (install OrbStack or Docker Desktop)" >&2
+  exit 1
+fi
+if ! docker info >/dev/null 2>&1; then
+  echo "test-linux: docker daemon is not reachable (start OrbStack)" >&2
+  exit 1
+fi
+
+echo "== linux: container runtime ($image)"
+docker run --rm \
+  -v "$PWD:/src:ro" \
+  -v tamok-linux-build-cache:/cache \
+  -e DEBIAN_FRONTEND=noninteractive \
+  "$image" \
+  bash -euo pipefail -c '
+    swift --version
+    uname -a
+    mkdir -p /work/packages /work/prototypes /cache/protocol /cache/host
+    tar -C /src --exclude="packages/*/.build" --exclude="packages/*/.swiftpm" \
+      -cf - packages/protocol packages/host prototypes/keeper-m0 | tar -C /work -xf -
+    id -u tamok >/dev/null 2>&1 || useradd -m -s /bin/bash tamok
+    chown -R tamok:tamok /work /cache
+    su -s /bin/bash tamok -c "
+      set -euo pipefail
+      ulimit -n 8192 2>/dev/null || true
+      cd /work
+      echo \"== linux: swift test packages/protocol\"
+      swift test --no-parallel --package-path packages/protocol --scratch-path /cache/protocol
+      echo \"== linux: swift build tamok-host\"
+      swift build --package-path packages/host --product tamok-host --scratch-path /cache/host
+      echo \"== linux: swift test packages/host\"
+      swift test --no-parallel --package-path packages/host --scratch-path /cache/host
+      echo \"== linux: resume_io.c stat parser test\"
+      clang -O2 -Wall -Wextra -Werror /work/prototypes/keeper-m0/test_resume_stat.c /work/prototypes/keeper-m0/resume_io.c -o /tmp/test_resume_stat
+      /tmp/test_resume_stat
+    "
+  '
+
+cache="${TAMOK_KEEPER_TOOLCHAIN:-$HOME/Library/Caches/tamok/keeper-toolchain}"
+zig="$cache/zig-aarch64-macos-0.17.1/zig"
+hdr="$cache/ghostty-vt.xcframework/macos-arm64_x86_64/Headers"
+if [ -x "$zig" ] && [ -d "$hdr" ]; then
+  echo "== linux: cross-compile rosta (aarch64-linux-gnu, x86_64-linux-gnu)"
+  stage=$(mktemp -d "${TMPDIR:-/tmp}/tamok-rosta-linux.XXXXXX")
+  trap 'rm -rf "$stage"' EXIT INT TERM
+  (
+    cd prototypes/keeper-m0
+    for target in aarch64-linux-gnu x86_64-linux-gnu; do
+      "$zig" build-obj keeper.zig -target "$target" -O ReleaseFast -lc \
+        -femit-bin="$stage/keeper-$target.o" \
+        --cache-dir "$stage/zig-cache" \
+        --global-cache-dir "$cache/zig-global"
+      for src in frame_io.c peer.c resume_io.c history_pack.c blank_pages.c; do
+        "$zig" cc -target "$target" -O2 -Wall -Wextra -Werror -c "$src" \
+          -o "$stage/${src%.c}-$target.o"
+      done
+      for src in io.c history.c history_store.c screen.c; do
+        "$zig" cc -target "$target" -O2 -Wall -Wextra -Werror \
+          '-DFIXTURE="/tmp/fixture.sh"' -I"$hdr" -c "$src" \
+          -o "$stage/${src%.c}-$target.o"
+      done
+    done
+  )
+  echo "rosta-linux-cross: ok (aarch64-linux-gnu + x86_64-linux-gnu)"
+else
+  echo "== linux: skipping rosta cross-compile (pinned toolchain not in $cache)"
+fi
+
+echo "test-linux: ok"

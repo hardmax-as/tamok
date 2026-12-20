@@ -1,0 +1,12 @@
+{
+  "pullRequestDetails" : {
+    "badge" : {
+      "checks" : "passing",
+      "number" : 22,
+      "state" : "open",
+      "title" : "Fix checkout"
+    },
+    "requestId" : "pr-1",
+    "sessionId" : "fixture:ci"
+  }
+}

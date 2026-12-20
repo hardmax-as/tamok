@@ -1,0 +1,10 @@
+{
+  "session_id": "abc123",
+  "cwd": "/Users/example/dev/project",
+  "permission_mode": "default",
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Bash",
+  "tool_input": { "command": "rm -rf node_modules" },
+  "tool_response": { "stdout": "", "stderr": "", "interrupted": false },
+  "tool_use_id": "toolu_01ABC123"
+}

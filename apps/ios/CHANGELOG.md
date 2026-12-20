@@ -1,0 +1,61 @@
+# iPhone Changelog
+
+## Unreleased
+
+## 1.0.7
+
+- Added one-tap **Stop & Send** (`↑`) alongside **Keep in draft** (`✓`) on the inline dictation bar, opt-in **Auto-Send after dictation** (off by default, with adaptive ambient silence detection, cancelable countdown, and a strict safety firewall), and per-session **Hands-Free (AirPods)** conversation mode (continuous single `.playAndRecord` audio session for Lock Screen continuity, Read Aloud → auto-reopen microphone, barge-in, AirPods stem-mute pause, and spoken approval alerts that never auto-approve permission prompts).
+- Added a minimalist **Chat sync indicator** beside the Chat / Terminal / Changes switch (zero extra height while reading): shows a subtle spinner (`Syncing…`) while connecting, returning from background, or checking for newer messages, briefly confirms `Up to date` once the host answers, then settles to a quiet `● Live` pill.
+- Tap the sync pill or pull down to refresh Chat at any time to run a read-only sync check with the Mac; when the link drops or reconnects, a slim `Reconnecting…` or `Offline · cached` banner with one-tap **Retry** now appears on Chat, Terminal, and Changes alongside improved terminal scrollback pull.
+- Fixed the expanded Today / Earnings card in Compact Cockpit so it collapses back to the pulse bar on a single tap, and improved repository logo caching and retry handling across paired hosts.
+- Improved guidance for terminal prompts that require live-screen inspection (such as Codex hook-trust dialogs): Chat cards now explain why direct taps are locked, mark locked choices with a lock icon, present a prominent **Open live terminal** pill button, show a loading indicator while the live screen arrives, and display full-width readable choice buttons with clear step-by-step instructions inside the live terminal bar.
+
+## 1.0.6
+
+- Redesigned the iPhone home screen as a **Compact Cockpit**: unified live usage quotas and Today / Njunis status into a single 38 pt pulse bar (tap Today to expand inline), moved Search behind a top-right magnifying-glass button, streamlined live single-Mac status to a single-line pill, hid the multi-host tab when only one Mac is paired, tightened session cards to three clean lines (moving CPU/RAM badges to an opt-in Sort menu toggle and stripping backend plumbing tags), and stripped mDNS duplicate suffixes like `(5)` from host names.
+- Added **hierarchical notification rules** (`Global → Repo → Worktree → Tab`) and one-shot **Ping Once When Done** from session menus and settings, synced with Tamok Workspace and `tamok-host`.
+- Fixed an `AVAudioNode.installTap` crash when starting voice dictation across audio route switches or while Read Aloud was active, by using a fresh `AVAudioEngine` per session and validating hardware input formats before installing the tap.
+- Added **Settings → About → Open-Source Licenses**: the full licence and notice texts of every bundled component (`THIRD-PARTY-NOTICES.txt`), selectable and searchable with Find.
+- Made crash reporting opt-in: nothing is sent until you turn on **Settings → About → Crash reports**.
+- Replaced the OpenCode agent mark with Tamok's own original icon and updated dictation vocabulary to lowercase `rosta`.
+
+## 1.0.5
+
+- Unblocked mobile approval of terminal-screen permission prompts (including modern Claude Code rule-framed and fork-agent Bash prompts) in both Chat and Terminal: complete prompts can be approved directly in Chat or after paged review, while clipped or unfamiliar prompts open in the live Terminal with an inline bottom approval bar (`1. Yes`, `2. No`, …) verified against the live screen before writing (keeping standing "don't ask again" choices and one-tap push approvals blocked).
+- Fixed **Read Aloud** looping the last spoken reply after completion when long transcripts arrive split across multiple `replace=true` WebSocket frames, shift entry IDs, or reload across app switches.
+- Replaced SwiftUI `.textSelection(.enabled)` with native read-only UIKit word-and-range text selection handles directly on chat text (assistant Markdown, code blocks, and user bubbles), while keeping whole-message actions (**Read aloud**, **Copy message**, **Copy date and time**) on the side gutter beside each card and the footer bar below (plus a one-tap Copy icon on assistant replies).
+- Split `UsageStrip.body` for clean compilation under Xcode 27.3.
+
+## 1.0.4
+
+- Added rich Markdown rendering (`https`-only links, headings, lists, blockquotes) and syntax-highlighted code blocks with one-tap Copy in Chat replies.
+- Added one-tap inline live voice dictation with real-time waveform visualization and Wispr Flow keyboard preservation, fixed ~2-second pauses discarding earlier dictated text, and streamed live voice dictation directly into the Mac terminal's input line without pressing Enter until Send.
+- Upgraded **Read Aloud** with Previous, Play/Pause, Next, speed, and Stop controls (with reply position and preview), continued playback on the Lock Screen and via Control Center / AirPods, fixed replaying older replies after dictation stops, and added **Change Voice…** listing installed system voices (Premium and Enhanced first) with spoken samples saved per language.
+- Compacted Inbox cards onto slimmer single-line metadata rows (removing raw `keeper` / `hook` tags), added Claude, Codex, and Gemini icons to the usage bar, fixed swipe-to-close hit-testing with explicit confirmation and toast feedback, deduplicated hook-observed sessions, and silently cleared resolved Lock Screen notifications when answered on Mac.
+- Starting a new agent now opens straight into its Chat view (and defaults to **Tamok Workspace (rosta)** on updated hosts), with reliable delivery of long multi-line prompts, initial launch briefs, and Stop / Interrupt controls on rosta sessions.
+
+## 1.0.3
+
+- Added remote session renaming so custom terminal and agent titles sync cleanly between iPhone and Tamok Workspace.
+- Added remote closing for managed rosta terminal sessions with explicit confirmation and active-work safety checks, plus swipe-to-close gestures on inbox cards.
+- Added on-demand remote Git worktree storage inspection and safe cleanup directly from iPhone.
+- Prioritized live working sessions above idle shells in the inbox, restored continuous back-scroll history inside the live terminal view, and fixed Unicode and spaced file paths in Changes and Diff.
+- Extended queued message echo matching to 60 minutes, preserved Ghostty cursor-forward spacing in live terminal cards, and resolved screen-tour layout and voice-accessibility polish findings.
+
+## 1.0.2
+
+- Added compact live CPU and memory usage indicators directly on inbox session cards for managed rosta and host-observed sessions.
+- Improved inbox card legibility and paired-host deduplication when Tamok Workspace runs with bundled rosta sessions.
+- Added an optional Njunis time-capture onboarding step and Settings Integrations section.
+
+## 1.0.1
+
+- Paginated large tool-call groups in Chat so long coding-agent runs expand without CPU spikes or stalls, and anchored chat scrolling reliably inside `LazyVStack`.
+- Updated the Tamok app icon to **Aurora Crest (D4)** with higher legibility on the iPhone Home Screen and Dynamic Island.
+- Improved live Claude, Codex, and Gemini usage quota display, 1-click QR pairing reliability, and long-running permission approval hold windows.
+
+## 1.0.0
+
+- First public App Store release of **Tamok for iPhone** (iOS 26+) for watching and steering Claude Code, Codex, Google Antigravity (`agy`), OpenCode, and Pi sessions over your own Tailscale network.
+- Native Inbox with live status grouping (`Needs you`, `Working`, `Failed`, `Idle`), multi-host switching, usage quotas, and Live Activities.
+- Explicit tap-to-approve permission cards, Chat transcript viewer with inline attachments, live interactive Terminal with Keys sheet, Changes & Branch Diff review with inline PR comments, and end-to-end encrypted push notification previews (ChaChaPoly).

@@ -1,0 +1,92 @@
+#!/bin/sh
+# Run all tests: Swift packages, then the iOS app (unit, snapshot and UI) in the Simulator.
+#   scripts/test            everything
+#   scripts/test packages   only the Swift packages (fast)
+#   scripts/test keeper     only the keeper's own suites (scripts/test-keeper)
+# The keeper suites also run after the packages when the change touches prototypes/keeper-m0/ or the host's keeper
+# adapter (compared with origin/main), or when TAMOK_KEEPER_TESTS=1; TAMOK_KEEPER_TESTS=0 skips them.
+# Env: TAMOK_SIM_ID (a Simulator UDID; wins over the name), TAMOK_SIM (default "iPhone 18 Pro"),
+#      TAMOK_SIM_OS (default 27.2), TAMOK_DERIVED (default /tmp/tamok-dd),
+#      TAMOK_UI_SCOPE=auto selects smoke and affected UI tests (default full),
+#      TAMOK_UI_WORKERS=N asks Xcode to run tests with N parallel workers.
+#      TAMOK_RECORD_SNAPSHOTS=1 re-records every snapshot reference image in apps/ios/Snapshots (TAM-54);
+#      the snapshot tests then fail once, and every changed PNG must be looked at before it is committed.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+[ "${1-}" = "keeper" ] && exec scripts/test-keeper
+scripts/test-e2e-simulator
+
+# True when this checkout changes the keeper or the host code that talks to it, relative to origin/main.
+touches_keeper() {
+  base=$(git merge-base origin/main HEAD 2>/dev/null) || return 1
+  { git diff --name-only "$base"; git ls-files --others --exclude-standard; } | grep -qE \
+    '^prototypes/keeper-m0/|^packages/host/Sources/TamokHost/Adapters/Keeper/|^packages/host/Sources/TamokHost/Rosta/|^packages/host/Tests/TamokHostTests/Keeper'
+}
+for p in protocol client host; do
+  echo "== swift test packages/$p"
+  (
+    cd "packages/$p"
+    if [ "$p" = protocol ]; then
+      ../../scripts/test-package --quiet
+    else
+      # Client and host fixtures exercise connections, hooks and deadlines on this machine.
+      ../../scripts/test-package --quiet --no-parallel
+    fi
+  )
+done
+case "${TAMOK_KEEPER_TESTS-}" in
+  1) scripts/test-keeper ;;
+  0) ;;
+  *) if touches_keeper; then
+       echo "== the change touches the keeper; running its suites"
+       scripts/test-keeper
+     fi ;;
+esac
+[ "${1-}" = "packages" ] && exit 0
+set --
+case "${TAMOK_UI_SCOPE:-full}" in
+  full) ;;
+  auto)
+    selection=$(scripts/test-scope)
+    printf '== selected iPhone UI tests\n%s\n' "$selection"
+    set -- -only-testing:TamokTests
+    while IFS= read -r selector; do
+      set -- "$@" "-only-testing:$selector"
+    done <<EOF
+$selection
+EOF
+    ;;
+  *) echo "test: TAMOK_UI_SCOPE must be auto or full" >&2; exit 2 ;;
+esac
+case "${TAMOK_UI_WORKERS-}" in
+  '') ;;
+  0*|*[!0-9]*) echo "test: TAMOK_UI_WORKERS must be a positive integer" >&2; exit 2 ;;
+  *) set -- "$@" -parallel-testing-enabled YES -parallel-testing-worker-count "$TAMOK_UI_WORKERS" ;;
+esac
+if [ -n "${TAMOK_SIM_ID-}" ]; then
+  destination="platform=iOS Simulator,id=$TAMOK_SIM_ID"
+else
+  destination="platform=iOS Simulator,name=${TAMOK_SIM:-iPhone 18 Pro},OS=${TAMOK_SIM_OS:-27.2}"
+fi
+if [ "${TAMOK_RECORD_SNAPSHOTS-}" = "1" ]; then
+  # TEST_RUNNER_ variables reach the test process; swift-snapshot-testing reads SNAPSHOT_TESTING_RECORD.
+  export TEST_RUNNER_SNAPSHOT_TESTING_RECORD=all
+  echo "== recording snapshot references"
+fi
+dd="${TAMOK_DERIVED:-/tmp/tamok-dd}"
+result="$dd/results/$(date +%Y%m%d-%H%M%S).xcresult"
+mkdir -p "$dd/results"
+stamp="$dd/results/ios-test-build.key"
+rm -f "$stamp"
+build_key=$(scripts/ios-test-build inputs "$destination")
+echo "== xcodebuild test ($destination) → $result"
+xcodebuild test -project apps/ios/Tamok.xcodeproj -scheme Tamok \
+  -destination "$destination" \
+  -derivedDataPath "$dd" -resultBundlePath "$result" -quiet \
+  -skipPackagePluginValidation "$@"
+# Publish the pre-build key only after the test action succeeds. Later edits invalidate it.
+scripts/ios-test-build record "$dd" "$build_key"
+shots="$dd/screenshots/$(basename "$result" .xcresult)"
+mkdir -p "$shots"
+xcrun xcresulttool export attachments --path "$result" --output-path "$shots" >/dev/null
+echo "test: ok (screenshots in $shots)"

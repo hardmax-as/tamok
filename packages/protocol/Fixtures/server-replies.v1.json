@@ -1,0 +1,55 @@
+[
+  {
+    "transcript" : {
+      "entries" : [
+        {
+          "id" : "t1",
+          "role" : "user",
+          "text" : "Fix the login redirect",
+          "timestamp" : "2026-11-27T16:00:00Z"
+        },
+        {
+          "id" : "t2",
+          "role" : "tool",
+          "text" : "npm test",
+          "timestamp" : "2026-11-27T16:00:00Z",
+          "toolName" : "Bash"
+        },
+        {
+          "id" : "t3",
+          "role" : "assistant",
+          "text" : "Fixed the redirect.",
+          "timestamp" : "2026-11-27T16:01:37Z",
+          "turnDurationMs" : 97000
+        }
+      ],
+      "replace" : true,
+      "sessionId" : "zmx:supa-0001"
+    }
+  },
+  {
+    "screen" : {
+      "_0" : {
+        "capturedAt" : "2026-11-27T16:00:00Z",
+        "columns" : 120,
+        "rows" : 40,
+        "sessionId" : "zmx:supa-0001",
+        "vt" : "\u001b[1mok\u001b[0m"
+      }
+    }
+  },
+  {
+    "writeResult" : {
+      "requestId" : "req-1"
+    }
+  },
+  {
+    "writeResult" : {
+      "error" : {
+        "code" : "stalePrompt",
+        "message" : "The prompt changed"
+      },
+      "requestId" : "req-9"
+    }
+  }
+]

@@ -1,0 +1,16 @@
+{
+  "startSession" : {
+    "request" : {
+      "agent" : "claude",
+      "brief" : "Review the cart.\nKeep $(touch /tmp/no) literal.",
+      "place" : {
+        "newBranch" : "feat/cart",
+        "path" : "/example/shop",
+        "repoId" : "/example/shop"
+      },
+      "sourceId" : "tmux",
+      "targetId" : "/tmp/tmux-501/default"
+    },
+    "requestId" : "start-1"
+  }
+}

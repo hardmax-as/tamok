@@ -1,0 +1,99 @@
+[
+  {
+    "hello": {
+      "_0": {
+        "deviceId": "phone",
+        "groupsVersion": 1,
+        "protocolVersion": 1
+      }
+    }
+  },
+  {
+    "listGroups": {
+      "requestId": "1"
+    }
+  },
+  {
+    "createGroup": {
+      "group": {
+        "id": "00000000-0000-0000-0000-000000000001",
+        "name": "Research",
+        "tint": "slate"
+      },
+      "requestId": "2"
+    }
+  },
+  {
+    "renameGroup": {
+      "groupId": "00000000-0000-0000-0000-000000000001",
+      "name": "Personal",
+      "requestId": "3"
+    }
+  },
+  {
+    "setGroupTint": {
+      "groupId": "00000000-0000-0000-0000-000000000001",
+      "requestId": "4"
+    }
+  },
+  {
+    "reorderGroups": {
+      "groupIds": [
+        "00000000-0000-0000-0000-000000000002",
+        "00000000-0000-0000-0000-000000000001"
+      ],
+      "requestId": "5"
+    }
+  },
+  {
+    "moveGroupMember": {
+      "groupId": "00000000-0000-0000-0000-000000000001",
+      "member": {
+        "folder": {
+          "repoId": "/repo"
+        }
+      },
+      "requestId": "6"
+    }
+  },
+  {
+    "moveGroupMember": {
+      "groupId": "00000000-0000-0000-0000-000000000002",
+      "member": {
+        "pinnedSession": {
+          "sessionId": "fixture:one"
+        }
+      },
+      "requestId": "7"
+    }
+  },
+  {
+    "moveGroupMember": {
+      "member": {
+        "folder": {
+          "repoId": "/repo"
+        }
+      },
+      "requestId": "8"
+    }
+  },
+  {
+    "deleteGroup": {
+      "groupId": "00000000-0000-0000-0000-000000000001",
+      "requestId": "9"
+    }
+  },
+  {
+    "reorderGroupsIfCurrent": {
+      "requestId": "10",
+      "previous": [
+        "00000000-0000-0000-0000-000000000002",
+        "00000000-0000-0000-0000-000000000001"
+      ],
+      "groupIds": [
+        "00000000-0000-0000-0000-000000000001",
+        "00000000-0000-0000-0000-000000000002"
+      ]
+    }
+  }
+]

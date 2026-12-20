@@ -1,0 +1,54 @@
+{
+  "repos" : {
+    "_0" : {
+      "asOf" : "2026-11-27T16:00:00Z",
+      "repos" : [
+        {
+          "id" : "/Users/example/dev/shop",
+          "kind" : "git",
+          "lastSeenAt" : "2026-11-27T15:58:00Z",
+          "logo" : {
+            "byteCount" : 68,
+            "contentType" : "image/png",
+            "hash" : "9f86d081884c7d65"
+          },
+          "name" : "shop",
+          "worktrees" : [
+            {
+              "branch" : "main",
+              "isMain" : true,
+              "path" : "/Users/example/dev/shop"
+            },
+            {
+              "branch" : "feat/auth",
+              "isMain" : false,
+              "path" : "/Users/example/.supacode/repos/shop/feat-auth"
+            },
+            {
+              "isMain" : false,
+              "path" : "/Users/example/dev/shop/.claude/worktrees/agent-1"
+            }
+          ]
+        },
+        {
+          "id" : "/Users/example/dev/marketing",
+          "kind" : "git",
+          "lastSeenAt" : "2026-11-21T16:00:00Z",
+          "name" : "marketing",
+          "worktrees" : [
+            {
+              "branch" : "main",
+              "isMain" : true,
+              "path" : "/Users/example/dev/marketing"
+            }
+          ]
+        },
+        {
+          "id" : "/Users/example/Documents/Notes",
+          "kind" : "folder",
+          "name" : "Notes"
+        }
+      ]
+    }
+  }
+}

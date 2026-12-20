@@ -1,0 +1,23 @@
+{
+  "subagentTranscript" : {
+    "_0" : {
+      "entries" : [
+        {
+          "id" : "u1",
+          "role" : "user",
+          "text" : "Review the diff for reuse.",
+          "timestamp" : "2026-11-27T16:00:00Z"
+        },
+        {
+          "id" : "t1:0",
+          "role" : "tool",
+          "text" : "git diff main",
+          "timestamp" : "2026-11-27T16:00:02Z",
+          "toolName" : "Bash"
+        }
+      ],
+      "sessionId" : "zmx:supa-0001",
+      "subagentId" : "a0a72bd9acbc34799"
+    }
+  }
+}

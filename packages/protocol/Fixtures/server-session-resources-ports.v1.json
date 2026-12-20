@@ -1,0 +1,29 @@
+{
+  "sessionResources" : {
+    "_0" : {
+      "asOf" : "2026-11-27T16:00:00Z",
+      "sessions" : {
+        "zmx:web-dev" : {
+          "cpuPercent" : 14.5,
+          "listeningPorts" : [
+            {
+              "host" : "127.0.0.1",
+              "pid" : 4120,
+              "port" : 3000,
+              "processName" : "node"
+            },
+            {
+              "host" : "::1",
+              "pid" : 4188,
+              "port" : 5173,
+              "processName" : "vite"
+            }
+          ],
+          "memoryBytes" : 268435456,
+          "processes" : 5,
+          "unreadable" : 0
+        }
+      }
+    }
+  }
+}

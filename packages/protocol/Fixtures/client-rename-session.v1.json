@@ -1,0 +1,15 @@
+[
+  {
+    "renameSession" : {
+      "requestId" : "rename-1",
+      "sessionId" : "keeper:r-1234567890",
+      "title" : "Release 0.2.12 polish"
+    }
+  },
+  {
+    "renameSession" : {
+      "requestId" : "rename-2",
+      "sessionId" : "keeper:r-1234567890"
+    }
+  }
+]

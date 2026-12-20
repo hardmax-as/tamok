@@ -1,0 +1,60 @@
+{
+  "branchDiff" : {
+    "_0" : {
+      "baseRef" : "origin/main",
+      "branch" : "refactor/parser",
+      "capturedAt" : "2026-11-27T16:00:00Z",
+      "commits" : 3,
+      "files" : [
+        {
+          "binary" : false,
+          "file" : {
+            "additions" : 1,
+            "deletions" : 1,
+            "path" : "Sources/Config/Parser.swift",
+            "staged" : false,
+            "status" : "modified"
+          },
+          "lines" : [
+            {
+              "kind" : "meta",
+              "text" : "diff --git a/Sources/Config/Parser.swift b/Sources/Config/Parser.swift"
+            },
+            {
+              "kind" : "hunk",
+              "text" : "@@ -11 +11 @@ struct Parser {"
+            },
+            {
+              "kind" : "removed",
+              "oldLine" : 11,
+              "text" : "  var index = 0"
+            },
+            {
+              "kind" : "added",
+              "newLine" : 11,
+              "text" : "  var lexer: Lexer"
+            }
+          ]
+        },
+        {
+          "binary" : true,
+          "file" : {
+            "path" : "Resources/logo.png",
+            "staged" : false,
+            "status" : "added"
+          },
+          "lines" : [
+            {
+              "kind" : "meta",
+              "text" : "Binary files /dev/null and b/Resources/logo.png differ"
+            }
+          ]
+        }
+      ],
+      "mergeBase" : "4f1c2a9e0b7d",
+      "sessionId" : "zmx:supa-0001",
+      "totalFiles" : 4,
+      "truncated" : true
+    }
+  }
+}

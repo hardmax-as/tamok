@@ -1,0 +1,86 @@
+#!/usr/bin/python3 -I
+"""Identify the local inputs to the Tamok simulator build shared by scripts/test and scripts/e2e."""
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+
+def add_file(key, name):
+    info = os.stat(name)
+    key.update(os.fsencode(name) + b"\0" + f"{info.st_ino}:{info.st_size}:{info.st_ctime_ns}\n".encode())
+
+
+def build_key(destination):
+    key = hashlib.sha256()
+    root = Path.cwd()
+    for value in (str(root), destination, os.environ.get("TOOLCHAINS", ""), os.environ.get("XCODE_XCCONFIG_FILE", "")):
+        key.update(os.fsencode(value) + b"\0")
+    key.update(subprocess.check_output(["xcrun", "--find", "xcodebuild"]))
+    key.update(subprocess.check_output(["xcodebuild", "-version"]))
+    config = os.environ.get("XCODE_XCCONFIG_FILE")
+    if config:
+        add_file(key, config)
+    files = subprocess.check_output([
+        "git", "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--",
+        "apps/ios", "packages/client", "packages/protocol",
+    ]).split(b"\0")
+    # Include local edits and untracked build inputs, even when two runs use the same commit.
+    for name in sorted(set(filter(None, files))):
+        try:
+            add_file(key, name)
+        except FileNotFoundError:
+            continue
+    return key.hexdigest()
+
+
+def product_key(dd):
+    products = dd / "Build/Products/Debug-iphonesimulator"
+    app = products / "Tamok.app"
+    runner = products / "TamokUITests-Runner.app"
+    required = (app / "Tamok", app / "PlugIns/TamokTests.xctest/TamokTests",
+                runner / "TamokUITests-Runner", runner / "PlugIns/TamokUITests.xctest/TamokUITests")
+    if not all(os.access(path, os.X_OK) and path.is_file() for path in required):
+        return ""
+    key = hashlib.sha256()
+    for bundle in (app, runner):
+        for path in sorted(bundle.rglob("*")):
+            if path.is_file():
+                add_file(key, path)
+    return key.hexdigest()
+
+
+def main():
+    action, value = sys.argv[1:3]
+    if action == "inputs":
+        print(build_key(value))
+        return
+    dd = Path(value)
+    stamp = dd / "results/ios-test-build.key"
+    if action == "record":
+        products = product_key(dd)
+        if products:
+            with tempfile.NamedTemporaryFile(mode="w", dir=stamp.parent, delete=False) as output:
+                output.write(sys.argv[3] + "\n" + products + "\n")
+            os.replace(output.name, stamp)
+    elif action == "action":
+        # The local CI wrapper reserves simulator capacity and verifies the selected tests.
+        # Only choose the alternate action there once its operator enables support for it.
+        if os.environ.get("TAMOK_CI_PROFILE") and os.environ.get("TAMOK_CI_REUSE_TEST_BUILD") != "1":
+            print("test")
+            return
+        try:
+            saved = stamp.read_text(encoding="ascii").splitlines()
+            reusable = len(saved) == 2 and saved[1] and saved == [build_key(sys.argv[3]), product_key(dd)]
+        except (OSError, UnicodeError):
+            # A clean, an interrupted write or a missing bundle leaves the normal Xcode test action available.
+            reusable = False
+        print("test-without-building" if reusable else "test")
+    else:
+        raise SystemExit("expected inputs, record or action")
+
+
+if __name__ == "__main__":
+    main()

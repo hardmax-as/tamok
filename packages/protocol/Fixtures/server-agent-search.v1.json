@@ -1,0 +1,28 @@
+{
+  "agentSearch" : {
+    "page" : {
+      "enabled" : true,
+      "indexLocation" : "/host/AgentSessionSearch/index.sqlite",
+      "results" : [
+        {
+          "agent" : "codex",
+          "folder" : "/tree",
+          "lastActivity" : "1970-01-01T00:00:00Z",
+          "messageCount" : 3,
+          "project" : "/repo",
+          "resumeCommand" : [
+            "codex",
+            "resume",
+            "00000000-0000-0000-0000-000000000001"
+          ],
+          "sampled" : false,
+          "sessionId" : "00000000-0000-0000-0000-000000000001",
+          "snippet" : "a lantern",
+          "title" : "Notes",
+          "worktree" : "/tree"
+        }
+      ]
+    },
+    "requestId" : "q"
+  }
+}

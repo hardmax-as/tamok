@@ -1,0 +1,12 @@
+{
+  "streamingText" : {
+    "_0" : {
+      "complete" : false,
+      "sessionId" : "zmx:supa-0001",
+      "source" : "hook",
+      "text" : "Here is the plan.\n\nFirst, read the screen",
+      "truncated" : false,
+      "updatedAt" : "2026-11-27T16:00:00Z"
+    }
+  }
+}

@@ -1,0 +1,4 @@
+# Pinned developer tools for Tamok. Install with `mise install` (scripts/bootstrap does it).
+[tools]
+"aqua:realm/SwiftLint" = "0.65.1"
+"github:nicklockwood/SwiftFormat" = { version = "0.64.7", asset_pattern = "swiftformat.zip", bin = "swiftformat" }

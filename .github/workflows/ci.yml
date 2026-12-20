@@ -1,0 +1,81 @@
+# Tamok CI on the public repository (free GitHub standard runners):
+# - pull requests (not drafts) and manual runs: site lint/typecheck/build (`ubuntu-latest`),
+#   plus Swift lint, package tests, iOS app tests (unit + UI) and fixture E2E (`xcode-27`);
+# - pushes to main: site check + Swift lint + package tests.
+# Actions are pinned by full commit SHA with the release tag in a comment; scripts/check-workflows
+# (run by scripts/lint) rejects tag or branch references.
+name: ci
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+jobs:
+  site:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.2"
+      - name: Install site dependencies
+        working-directory: apps/site
+        run: bun install --frozen-lockfile
+      - name: Lint, typecheck, test, and build tamok.dev
+        working-directory: apps/site
+        run: bun run check
+
+  swift:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - name: Toolchain
+        run: xcodebuild -version && swift --version
+      - name: Lint
+        run: scripts/lint
+      - name: Package tests
+        run: scripts/test packages
+      - name: iOS app tests (unit + UI)
+        if: github.event_name != 'push'
+        env:
+          TAMOK_DERIVED: ${{ runner.temp }}/tamok-dd
+        run: scripts/test
+      - name: E2E against tamok-host serve --fixtures
+        if: github.event_name != 'push'
+        timeout-minutes: 15
+        env:
+          TAMOK_DERIVED: ${{ runner.temp }}/tamok-dd
+          TAMOK_E2E_BUILD: ${{ runner.temp }}/host-build
+        run: scripts/e2e
+      - name: Upload test results and screenshots
+        if: always() && github.event_name != 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-test-results
+          path: |
+            ${{ runner.temp }}/tamok-dd/results
+            ${{ runner.temp }}/tamok-dd/screenshots
+          if-no-files-found: ignore
+          retention-days: 14

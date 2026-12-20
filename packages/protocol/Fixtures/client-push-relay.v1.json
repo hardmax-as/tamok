@@ -1,0 +1,12 @@
+[
+  {
+    "registerPushRelay" : {
+      "_0" : {
+        "environment" : "production",
+        "handle" : "dGFtb2stdGVzdC1oYW5kbA",
+        "relay" : "https://tamok-push.hardmax.no",
+        "sendKey" : "qF5YL4lGHWN1RbpKf2NJ83_j5JgdGphjhdGAHEdJrBs"
+      }
+    }
+  }
+]

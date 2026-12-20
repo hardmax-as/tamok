@@ -1,0 +1,18 @@
+{
+  "resumeSession" : {
+    "request" : {
+      "conversationId" : "2ce610f7-458d-4a55-bf0a-de85d0029fa5",
+      "start" : {
+        "agent" : "claude",
+        "brief" : "Review the cart.\nKeep $(touch /tmp/no) literal.",
+        "place" : {
+          "path" : "/example/shop",
+          "repoId" : "/example/shop"
+        },
+        "sourceId" : "tmux",
+        "targetId" : "/tmp/tmux-501/default"
+      }
+    },
+    "requestId" : "resume-1"
+  }
+}

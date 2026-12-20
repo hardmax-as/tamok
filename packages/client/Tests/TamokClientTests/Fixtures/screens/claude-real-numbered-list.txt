@@ -1,0 +1,50 @@
+
+
+⏺ Xxxxxxxxxx xxxxxxx "Xxxx for Xxxxxx Xxxxx xxx of the xxxxx xxxxxx" xxxxxxxxx (xxxx xxxx 0)
+
+  Read 1 xxxx, xxx 4 xxxxx xxxxxxxx
+
+⏺ Xxxxxxxx av #000 xxxxxx på xxx xxxxx xxxxxxxx xxxxxx. Xxx xxxxxxx xxx xxx i XX-000 og xxxx så xxx.
+
+  Called xxxxxx-xxxxx-xxxxxxxxx
+
+⏺ Xxxxxxxx av #000 xxx xxxxxxx xxxxxx, så Xxxxxx-xxxxxxxxx er xxxx i xxxxxxx xxxx. Xxx xxx xxx xxxxx xxxxxxxx xxxxxx xxx på PR-en. Xxxx xxxxxxx i
+  xxxxxx-xxxxxx-xxx-xxxxxx-xxxxxxxx.xxxx.ts xxxxxxxx, xxx xxxxxxxxxxxx xxxxxxx xxxxxx xxx XXXXXXXXX i xxxx-xxx (3/3). Xxxxx xxxx-xxxxxx xxxxxx,
+  xxx Xxxxxx XXX, Xxxxxx Xxx og xxxxxxx xxxxxx xxxx. Xxxxxxx xxxxxx xxxxxxxx xxxxxxx xxxxxxx (#000), og xxxxxxxxx xxx xxxxxx xxx.
+
+  Xxx xxx xxxx xxx en xxxxxxxxx på XX-000 (xxxxx://xxxxxxx.xxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx om at xxxxxx nå xxx xxxxxxx en xxxxxx. Xxx xxx
+  xxxxx xxx to xxxxxx på xxx, så xxx xxxxxxxx xxxxxx xxxxxxxxx xxx Xxx.
+
+  Xxxx xxx xxxxx xxx xxxxxxx xxxxxx på xxxx? Xxxxxxxxxx er gh xxx xxxxx 46085424097 --xxxxxx. Xxx xxxx-xxxxxx xxxxx, xxxxxxxxxx xxxxxxxxx xxxx
+  xxx xxxxxx av XXX og xxx xxx xxxxxxx. Xxx xxxx xxx xxxx xxxx xxxx ja, xxxxx xxx i xxxxxxx er å xxxxxx en xxxxxx. Xxxxxxxxxxx xxx #000 xxx xxx
+  xxxxx xxxx xxx xxxxxx xxx xxxx.
+
+  Xxxxx xxxxxx xxxxxxxx på xxx:
+  - #000 (XX-000, xxxx xxxxxx): xxxx xxx xxxxx xxx xxx CI er xxxxx? Xxx xxx xxxx xxxxxx en xxxxxx, xxx xxxxx xxxxxx for xxx xxxxxxxx xxxxxx.
+  - XX-000 (xxxxx på Xxxxxxx): xxxx xxx xxxxxx en xxxxxx?
+  - Xxxx xxx xxxx et Xxxxxx-xxxxx for at xxxXxxx i xxxxxxxxxx xxxx xxxxx xxx xxxxxxxxxxxxxxxx xxx Xxxxx Xxxxx?
+
+✻ Xxxxxx for 1m 2s · done 2:19 AM
+
+❯ xxx xxxxxxxxx du
+
+⏺ Xxx xxxxxxxxx xxxxx xxxxxxxxxxx:
+
+  1. Xxxx xxx xxxxxxx xxxxxx-xxxxxx på xxxx nå. #000 er xxxxxxxxxxx og xxxxx xxxxx CI. Xxx xxxxxx xxx xxxxxxx xxxxxxxx xxx xxx xxxxxxxx
+     xxxxxxxxxxxx. Xxxx vi xxxxxx, xxxx #000 xxxxxxxx xxx xxx xxxxx xxxxxx, og xxx er xxxxx xxxxx xxx xxx.
+  2. Ta XX-000 xxx xxxxx xxx. Xxxxxx xxx xxxxxxx to xxxxxxxxx på xxx, og xxx xxx xxxxxxxxx å xxxxxx xxxxxxxx. Xxx er en xxxxx xxxx xxx xxxx
+     xxxxxxx xxxxxx: xxxxx xxx XXX-xxxxxxxx xxx xxxxxxx xxx xxxxxx xxxxxxx, xxxxxxxxx xxXxxx xxx xxxXxxxxxx. Xxx xxxxxx xxxxxxxxxxx xxx xxx Xxx.
+  3. Xxxxx #000 xxx XX-000 er xxxxxx. Xxxxx xxxxx xxxx xxxxxx, så xxxxxxxxxxx xxx xxxx å si for xxxxxxx. Xxx da xxxxxxx #000 å xxx xxxxxxx av xxx
+     xxxxx xxxxxxxx xxxxxx.
+  4. Så XX-000 (xxxxx på Xxxxxxx). Xxx er xxx xxxxxx av xxxxx xxx xxxxxx xxx xxxxxxxx xxxxxx. Xxx én xxxxxx om xxxxxx xxx xxx xxx xxx xxxxx.
+  5. Xxx xxxxxx for xxxXxxx nå, xxx xxx xxxxxxxxx. Xxx xxxxxx xxxxxxxxx og xxxxxx for at xxx xxxxxx xxxxxxxxxxxxx xxx #000 xxxx xxxx xxxxx.
+
+  Si «ja» xxxx du er xxxx, så xxxxxx xxx xxxxx 1 og 5 og xxxxxxx en xxxxxx på XX-000.
+
+✻ Xxxxxxx for 12s · done 9:25 AM
+                                                                                                           xxx xxxx? /xxxxx to xxxx 115k xxxxxx
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── XX-00 xxxx E2E ─
+❯
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  ⏵⏵ auto mode on (shift+tab to cycle) · ⧉ xxxxx

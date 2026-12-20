@@ -1,0 +1,388 @@
+#!/usr/bin/env python3
+"""Build a host-architecture Workspace DMG for private qualification or Developer ID distribution."""
+
+import argparse
+import base64
+from html import escape
+import json
+import os
+from pathlib import Path
+import plistlib
+import re
+import shutil
+import subprocess
+import tempfile
+
+
+MAC = Path(__file__).resolve().parents[1]
+HOST = MAC.parents[1] / "packages/host"
+FIXTURE_ID = "local.tamok.distribution-fixture"
+MARKS = tuple("agent-" + name + ".png" for name in (
+    "claude", "codex", "gemini", "opencode", "other", "pi", "shell",
+))
+MEDIA = MAC.parents[1] / "packages/client/Sources/TamokClient/Announcements/Media"
+# Open-source licences shown by Tamok Workspace → Open-Source Licenses…, from scripts/generate-third-party-notices.
+NOTICES = MAC / "Sources/TamokWorkspace/Resources/THIRD-PARTY-NOTICES.txt"
+CLIENT_RESOURCES = MARKS + ("features.json",) + tuple(
+    path.name for path in sorted(MEDIA.iterdir())
+    if path.suffix.lower() in {".png", ".heic", ".heif", ".mp4", ".mov", ".m4v"}
+)
+
+
+GITHUB_HANDLE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$")
+
+
+def release_notes():
+    """HTML for a Sparkle appcast description or release notes page, from the bundled manifest."""
+    pages = json.loads((MEDIA / "features.json").read_text())
+    blocks = []
+    for page in pages:
+        block = f"<h2>{escape(page['title'])}</h2>" + "".join(
+            f"<p>{escape(text)}</p>" for text in page["paragraphs"]
+        )
+        handles = []
+        for raw in page.get("contributors") or []:
+            handle = str(raw).strip().lstrip("@")
+            if GITHUB_HANDLE.fullmatch(handle):
+                handles.append(f'<a href="https://github.com/{handle}">@{handle}</a>')
+        if handles:
+            block += f"<p>Contributors: {', '.join(handles)}</p>"
+        blocks.append(block)
+    return "\n".join(blocks)
+
+
+def build(package, product, universal=False):
+    # Sparkle is a public binary artifact; SwiftPM's Keychain credential lookup can wait on a dialog.
+    command = ["swift", "build", "--package-path", package, "-c", "release", "--disable-keychain",
+               "--disable-automatic-resolution", "--product", product, "--jobs", "3", "-Xswiftc", "-j3"]
+    if universal:
+        command.extend(["--arch", "arm64", "--arch", "x86_64"])
+    subprocess.run(command, check=True)
+    return Path(subprocess.check_output([*command, "--show-bin-path"], text=True).strip())
+
+
+# The code-signing identifier a keeper requires of its host (prototypes/keeper-m0/peer.c, KeeperSigning.swift), the
+# same one scripts/sign-host gives the installed host. The helper's bundle identifier stays `<bundle id>.host`.
+HOST_SIGNING_ID = "com.hardmax.tamok-host"
+# The code-signing identifier tamok-host requires of tamok-keeper (KeeperSigning.keeperIdentifier).
+KEEPER_SIGNING_ID = "com.hardmax.tamok-keeper.start-v1"
+# The code-signing identifier for the minimal native rosta-attach CLI helper (KeeperSigning.rostaAttachIdentifier).
+ROSTA_ATTACH_SIGNING_ID = "com.hardmax.tamok-rosta"
+KEEPER_SOURCE = MAC.parents[1] / "prototypes/keeper-m0"
+KEEPER_TOOLCHAIN = Path.home() / "Library/Caches/tamok/keeper-toolchain"
+
+
+def resolve_rosta_attach(explicit=None, toolchain=None, local_bin=None):
+    """Locate the optional minimal native `rosta-attach` helper built alongside tamok-keeper."""
+    if explicit is not None:
+        path = Path(explicit)
+        if not path.is_file():
+            raise ValueError(f"rosta-attach not found at {path}")
+        return path
+    toolchain_dir = KEEPER_TOOLCHAIN if toolchain is None else Path(toolchain)
+    cached = toolchain_dir / "rosta-attach"
+    if cached.is_file():
+        return cached
+    installed = (Path.home() / ".local/bin/rosta-attach") if local_bin is None else Path(local_bin)
+    if installed.is_file():
+        return installed
+    return None
+
+
+def resolve_keeper(explicit=None, release=False, universal=False, toolchain=None, local_bin=None):
+    """Locate or build tamok-keeper. Release builds fail clearly if no keeper binary is available."""
+    if explicit is not None:
+        path = Path(explicit)
+        if not path.is_file():
+            raise ValueError(f"tamok-keeper not found at {path}")
+        return path
+    toolchain_dir = KEEPER_TOOLCHAIN if toolchain is None else Path(toolchain)
+    zig = toolchain_dir / "zig-aarch64-macos-0.17.1/zig"
+    libvt = toolchain_dir / "ghostty-vt.xcframework/macos-arm64_x86_64/libghostty-vt.a"
+    if zig.is_file() and libvt.is_file() and (KEEPER_SOURCE / "build.sh").is_file():
+        env = {**os.environ, "EVIDENCE": str(toolchain_dir)}
+        mode = "universal" if universal else "zig"
+        subprocess.run([str(KEEPER_SOURCE / "build.sh"), mode], check=True, env=env)
+        built = toolchain_dir / "rosta"
+        if built.is_file():
+            return built
+    cached = toolchain_dir / "rosta"
+    if cached.is_file():
+        return cached
+    installed = (Path.home() / ".local/bin/tamok-keeper") if local_bin is None else Path(local_bin)
+    if installed.is_file():
+        return installed
+    if release:
+        raise ValueError("--release requires tamok-keeper (pass --keeper PATH or install the keeper toolchain)")
+    return None
+
+
+def seal(bundle, identity=None, runtime=False, identifier=None, entitlements=None):
+    # Release builds sign everything with Developer ID and the hardened runtime. Local builds sign ad hoc, and the
+    # bundled host still takes the runtime, as scripts/sign-host signs the installed one (TAM-200).
+    if identity:
+        options = ["--timestamp", "--options", "runtime"]
+    else:
+        options = ["--timestamp=none", *(["--options", "runtime"] if runtime else [])]
+    if identifier:
+        options += ["--identifier", identifier]
+    if entitlements is not None:
+        options += ["--entitlements", str(entitlements)]
+    subprocess.run(["/usr/bin/codesign", "--force", "--sign", identity or "-", *options, bundle], check=True)
+
+
+def copy_payload(products, relative, destination):
+    source = products / relative
+    if not source.resolve().is_relative_to(products.resolve()):
+        raise ValueError("Release input points outside the product directory")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, destination)
+
+
+def resource(products, name, filenames, contents, identity=None):
+    # Copy only the release target's declared inputs, even after a test build in the same directory.
+    origin = Path(name) / "Contents"
+    bundle = contents / "Resources" / name
+    for item in ["Info.plist", *("Resources/" + f for f in filenames)]:
+        copy_payload(products, origin / item, bundle / "Contents" / item)
+    seal(bundle, identity)
+
+
+def framework(products, name, contents):
+    """Copy a linked framework as built, keeping its symlinks and its helpers' own signatures."""
+    source = products / name
+    if source.is_symlink() or not source.resolve().is_relative_to(products.resolve()):
+        raise ValueError("Release input points outside the product directory")
+    shutil.copytree(source, contents / "Frameworks" / name, symlinks=True)
+
+
+def validate_sentry_dsn(dsn):
+    if not dsn:
+        return ""
+    cleaned = dsn.strip()
+    if not re.fullmatch(r"https://[^@\s/]+@[^/\s]+(?:/[^/\s]+)*/[0-9]+", cleaned):
+        raise ValueError("TamokSentryDSN requires a valid HTTPS Sentry DSN")
+    return cleaned
+
+
+def update_keys(plist, version, feed, public_key, release=False, sentry_dsn=None):
+    if version is not None:
+        plist["CFBundleVersion"] = plist["CFBundleShortVersionString"] = version
+    if sentry_dsn is not None:
+        plist["TamokSentryDSN"] = validate_sentry_dsn(sentry_dsn)
+    elif "TamokSentryDSN" in plist:
+        plist["TamokSentryDSN"] = ""
+    if release:
+        if feed is not None and feed != plist["SUFeedURL"]:
+            raise ValueError("Release builds use the SUFeedURL in Info.plist")
+        feed = plist["SUFeedURL"]
+        public_key = public_key if public_key is not None else plist.get("SUPublicEDKey")
+        plist.update(SURequireSignedFeed=True, SUVerifyUpdateBeforeExtraction=True)
+    elif (feed is None) != (public_key is None):
+        raise ValueError("An update feed needs its public key, and the key its feed")
+    if feed is not None:
+        try:
+            valid = len(base64.b64decode(public_key or "", validate=True)) == 32
+        except ValueError:
+            valid = False
+        if not valid:
+            raise ValueError("SUPublicEDKey requires a base64-encoded 32-byte Ed25519 public key")
+        plist.update(SUFeedURL=feed, SUPublicEDKey=public_key)
+    return plist
+
+
+def executable(products, name, contents):
+    path = contents / "MacOS" / name
+    copy_payload(products, name, path)
+    path.chmod(0o755)
+
+
+def normalize_bundle_permissions(bundle):
+    """Ensure standard macOS app permissions (0755 dirs/executables, 0644 files) regardless of builder umask."""
+    def fix(path):
+        if path.is_symlink():
+            return
+        if path.is_dir():
+            path.chmod(0o755)
+        elif path.is_file():
+            path.chmod(0o755 if (path.stat().st_mode & 0o100) else 0o644)
+
+    fix(bundle)
+    for item in bundle.rglob("*"):
+        fix(item)
+
+
+def assemble(
+    root, identifier, workspace, host, version=None, feed=None, public_key=None,
+    identity=None, sentry_dsn=None, keeper=None, rosta_attach=None
+):
+    old_umask = os.umask(0o022)
+    try:
+        _assemble(
+            root, identifier, workspace, host, version=version, feed=feed, public_key=public_key,
+            identity=identity, sentry_dsn=sentry_dsn, keeper=keeper, rosta_attach=rosta_attach,
+        )
+    finally:
+        os.umask(old_umask)
+
+
+def _assemble(
+    root, identifier, workspace, host, version=None, feed=None, public_key=None,
+    identity=None, sentry_dsn=None, keeper=None, rosta_attach=None
+):
+    app = root / "Tamok Workspace.app"
+    contents = app / "Contents"
+    executable(workspace, "TamokWorkspace", contents)
+    root.chmod(0o755)
+    framework(workspace, "Sparkle.framework", contents)
+    normalize_bundle_permissions(contents / "Frameworks/Sparkle.framework")
+    if identity:
+        sparkle = contents / "Frameworks/Sparkle.framework"
+        current = sparkle / "Versions/Current"
+        for target in ["Autoupdate", "Updater.app", "XPCServices/Downloader.xpc", "XPCServices/Installer.xpc"]:
+            seal(current / target, identity)
+        seal(sparkle, identity)
+    plist = update_keys(
+        plistlib.loads((MAC / "Info.plist").read_bytes()),
+        version,
+        feed,
+        public_key,
+        release=bool(identity),
+        sentry_dsn=sentry_dsn,
+    )
+    plist["CFBundleIdentifier"] = identifier
+    (contents / "Info.plist").write_bytes(plistlib.dumps(plist))
+    subprocess.run([MAC / "build-icon", contents / "Resources"], check=True)
+    (contents / "Resources").mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(NOTICES, contents / "Resources" / NOTICES.name)
+    resource(workspace, "TamokClient_TamokClient.bundle", CLIENT_RESOURCES, contents, identity)
+
+    helper = contents / "Helpers/TamokHost.app"
+    nested = helper / "Contents"
+    executable(host, "tamok-host", nested)
+    if keeper is not None:
+        keeper_source = Path(keeper)
+        if not keeper_source.is_file():
+            raise FileNotFoundError(f"tamok-keeper not found at {keeper_source}")
+        keeper_dest = nested / "MacOS/tamok-keeper"
+        keeper_dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(keeper_source, keeper_dest)
+        keeper_dest.chmod(0o755)
+        seal(keeper_dest, identity, runtime=True, identifier=KEEPER_SIGNING_ID)
+    if rosta_attach is not None:
+        attach_source = Path(rosta_attach)
+        if not attach_source.is_file():
+            raise FileNotFoundError(f"rosta-attach not found at {attach_source}")
+        attach_dest = nested / "MacOS/rosta-attach"
+        attach_dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(attach_source, attach_dest)
+        attach_dest.chmod(0o755)
+        seal(attach_dest, identity, runtime=True, identifier=ROSTA_ATTACH_SIGNING_ID)
+    (nested / "Info.plist").write_bytes(plistlib.dumps({
+        "CFBundleExecutable": "tamok-host", "CFBundleIdentifier": identifier + ".host",
+        "CFBundlePackageType": "APPL", "CFBundleVersion": plist["CFBundleVersion"],
+        "LSBackgroundOnly": True, "LSMinimumSystemVersion": plist["LSMinimumSystemVersion"],
+    }))
+    for name in ["swift-nio_NIOPosix.bundle", "swift-nio__NIOFileSystem.bundle"]:
+        resource(host, name, ["PrivacyInfo.xcprivacy"], nested, identity)
+    label = identifier + ".host-agent"
+    agents = contents / "Library/LaunchAgents"
+    agents.mkdir(parents=True)
+    (agents / (label + ".plist")).write_bytes(plistlib.dumps({
+        "Label": label,
+        "BundleProgram": "Contents/Helpers/TamokHost.app/Contents/MacOS/tamok-host",
+        "ProgramArguments": ["tamok-host", "serve", "--port", "0"],
+        "EnvironmentVariables": {
+            "TAMOK_DATA_DIR": "~/Library/Application Support/" + identifier + "/Host",
+            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+            "MallocSpaceEfficient": "1",
+        },
+        "RunAtLoad": True,
+        "KeepAlive": True,
+        "ThrottleInterval": 15,
+        "Umask": 0o077,
+    }))
+    normalize_bundle_permissions(app)
+    seal(helper, identity, runtime=True, identifier=HOST_SIGNING_ID)
+    workspace_entitlements = MAC / "Distribution/TamokWorkspace.entitlements"
+    seal(app, identity, entitlements=workspace_entitlements if workspace_entitlements.is_file() else None)
+    normalize_bundle_permissions(app)
+    subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", app], check=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--print-release-notes", action="store_true", help="Print the bundled notes as Sparkle HTML")
+    parser.add_argument("output", nargs="?", type=Path, help="New .dmg in an existing private directory")
+    parser.add_argument("--bundle-id", default=FIXTURE_ID)
+    parser.add_argument("--version", help="CFBundleVersion and CFBundleShortVersionString, digits and dots")
+    parser.add_argument("--update-feed", help="Appcast URL; with --update-public-key turns on in-app updates")
+    parser.add_argument("--update-public-key", help="Base64 Ed25519 public key that signs the update archives")
+    parser.add_argument("--sentry-dsn", help="Optional HTTPS Sentry DSN injected into TamokSentryDSN")
+    parser.add_argument("--keeper", type=Path, help="Optional tamok-keeper executable to bundle in TamokHost.app")
+    parser.add_argument("--rosta-attach", type=Path, help="Optional native rosta-attach executable to bundle")
+    parser.add_argument("--release", action="store_true", help="Build a Developer ID distribution DMG")
+    parser.add_argument("--universal", action="store_true", help="Build Universal2 (arm64 + x86_64) binaries")
+    parser.add_argument("--host-arch-only", action="store_true", help="Skip Universal2 even on --release")
+    args = parser.parse_args()
+    if args.print_release_notes and args.output is None:
+        print(release_notes())
+        return
+    if args.output is None or args.print_release_notes:
+        parser.error("Choose an output image or --print-release-notes")
+    release = args.release
+    public_key = args.update_public_key
+    if release and public_key is None:
+        public_key = os.environ.get("TAMOK_UPDATE_PUBLIC_KEY")
+    sentry_dsn = args.sentry_dsn
+    if sentry_dsn is None and release:
+        sentry_dsn = os.environ.get("SENTRY_DSN_MAC") or None
+    try:
+        update_keys(
+            plistlib.loads((MAC / "Info.plist").read_bytes()),
+            args.version,
+            args.update_feed,
+            public_key,
+            release,
+            sentry_dsn=sentry_dsn,
+        )
+    except ValueError as error:
+        parser.error(str(error))
+    if release and (not args.version or args.bundle_id == FIXTURE_ID):
+        parser.error("--release requires --version and the approved distribution --bundle-id")
+    identity = "Developer ID Application: Hardmax AS (QS22KUQ4QT)" if release else None
+    if args.version is not None and not re.fullmatch(r"[0-9]+(?:\.[0-9]+){0,2}", args.version):
+        parser.error("Expected a version such as 2 or 1.4.0")
+    if not re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", args.bundle_id):
+        parser.error("Expected a reverse-DNS bundle identifier")
+    if args.bundle_id == plistlib.loads((MAC / "Info.plist").read_bytes())["CFBundleIdentifier"]:
+        parser.error("The development identity is reserved for build-local")
+    output = args.output.absolute()
+    if output.suffix != ".dmg" or os.path.lexists(output):
+        parser.error("Choose a new .dmg path")
+    universal = (args.universal or release) and not args.host_arch_only
+    try:
+        keeper = resolve_keeper(args.keeper, release=release, universal=universal)
+        rosta_attach = resolve_rosta_attach(args.rosta_attach)
+    except ValueError as error:
+        parser.error(str(error))
+    workspace = build(MAC, "TamokWorkspace", universal=universal)
+    host = build(HOST, "tamok-host", universal=universal)
+    with tempfile.TemporaryDirectory(dir=output.parent) as temp:
+        root = Path(temp) / "image"
+        assemble(
+            root, args.bundle_id, workspace, host, args.version, args.update_feed,
+            public_key, identity, sentry_dsn=sentry_dsn, keeper=keeper, rosta_attach=rosta_attach,
+        )
+        image = Path(temp) / "candidate.dmg"
+        subprocess.run(["/usr/bin/hdiutil", "create", "-quiet", "-fs", "HFS+", "-format", "UDZO",
+                        "-volname", "Tamok Workspace", "-srcfolder", root, image], check=True)
+        if identity:
+            subprocess.run(["/usr/bin/codesign", "--sign", identity, "--timestamp", image], check=True)
+        image.chmod(0o600)
+        os.link(image, output)  # Publish atomically, including when two builds choose the same name.
+    print(output)
+
+
+if __name__ == "__main__":
+    main()

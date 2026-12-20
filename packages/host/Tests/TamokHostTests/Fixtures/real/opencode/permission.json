@@ -1,0 +1,15 @@
+{
+  "location": {
+    "directory": "/example/project"
+  },
+  "data": [
+    {
+      "id": "per_example",
+      "sessionID": "ses_example",
+      "action": "inspect",
+      "resources": [
+        "sample.txt"
+      ]
+    }
+  ]
+}

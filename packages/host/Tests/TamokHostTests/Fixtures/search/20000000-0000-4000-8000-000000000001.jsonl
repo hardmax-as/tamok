@@ -1,0 +1,2 @@
+{"type":"user","sessionId":"20000000-0000-4000-8000-000000000001","cwd":"/Users/demo/dev/shop","timestamp":"2026-12-05T18:30:00Z","message":{"content":"Review the checkout timeout"}}
+{"type":"assistant","message":{"content":"Refresh the checkout token before retrying."}}

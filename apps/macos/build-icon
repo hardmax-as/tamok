@@ -1,0 +1,22 @@
+#!/bin/sh
+# Compile the shared status symbols, palette and macOS app icon into Contents/Resources/Assets.car.
+# AppIcon.icns serves older readers. Info.plist uses AppIcon for both forms of the application icon.
+set -eu
+[ "$#" -eq 1 ] || { echo "usage: build-icon <bundle>/Contents/Resources" >&2; exit 2; }
+mac=$(cd "$(dirname "$0")" && pwd -P)
+mkdir -p "$1"
+resources=$(cd "$1" && pwd -P)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+# actool hands the work to a long-lived helper with its own working directory, so every path is absolute.
+design="$mac/../ios/Tamok/Design"
+xcrun actool "$mac/AppIcon.icon" "$design/Elv.xcassets" "$design/Palette.xcassets" \
+  --compile "$resources" --platform macosx --minimum-deployment-target 26.0 \
+  --app-icon AppIcon --output-partial-info-plist "$work/partial.plist" --output-format human-readable-text \
+  > "$work/log" 2>&1 || { cat "$work/log" >&2; exit 1; }
+# A missing or unreadable icon still exits 0 and writes nothing.
+if [ ! -s "$resources/Assets.car" ] || [ ! -s "$resources/AppIcon.icns" ] || grep -q ': error:' "$work/log"; then
+  cat "$work/log" >&2
+  echo "build-icon: actool did not write the app icon" >&2
+  exit 1
+fi

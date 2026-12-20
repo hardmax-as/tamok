@@ -1,0 +1,43 @@
+---
+---
+
+<div
+  id="docs-search-backdrop"
+  class="search-backdrop"
+  hidden
+  role="dialog"
+  aria-modal="true"
+  aria-label="Search Tamok documentation and changelog"
+>
+  <div class="search-dialog">
+    <div class="search-input-row">
+      <svg
+        width="17"
+        height="17"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <circle cx="11" cy="11" r="8"></circle>
+        <path d="m21 21-4.3-4.3"></path>
+      </svg>
+      <input
+        id="docs-search-input"
+        type="search"
+        placeholder="Search docs, shortcuts, rosta, changelog…"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button type="button" class="search-close-btn" data-close-search>Esc</button>
+    </div>
+    <div id="docs-search-results" class="search-results" role="listbox"></div>
+    <div class="search-footer">
+      <span><kbd>↑</kbd> <kbd>↓</kbd> navigate · <kbd>↵</kbd> open</span>
+      <span><a href="/llms.txt">llms.txt</a></span>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,146 @@
+{
+  "smoke": [
+    "OnboardingUITests/testTheDemoIsOneTapFromTheWelcome",
+    "InboxUITests/testDenyAsksForConfirmationFirst",
+    "SessionViewUITests/testLiveCardShowsTheWorkingAgentsScreen",
+    "ChangesUITests/testChangesTabShowsBranchFilesPullRequestAndADiff",
+    "PushUITests/testTappedPushOpensItsSessionOnColdLaunch",
+    "SubagentUITests/testOldFinishedSubagentsWaitBehindTheRunningList",
+    "AttachmentUITests/testImagesAndFilesInTheChatOpenAsPreviews",
+    "InboxSearchUITests/testSearchByTitleRepositoryAndWorktreeInFolders",
+    "StartSheetExtrasUITests/testASuggestionFillsTheBriefAndAModeShowsItsFlagsBeforeStart",
+    "PolishUITests/testSettingsCanPreviewAndCloseOnboarding"
+  ],
+  "paths": {
+    "packages/host/": [
+      "FixtureHostAttachmentE2EUITests",
+      "FixtureHostChangesE2EUITests",
+      "FixtureHostE2EUITests",
+      "FixtureHostModelE2EUITests",
+      "FixtureHostOnboardingE2EUITests",
+      "FixtureHostStartE2EUITests",
+      "FixtureHostViewsE2EUITests",
+      "FixtureMultiHostE2EUITests"
+    ],
+    "packages/protocol/": [
+      "FixtureHostAttachmentE2EUITests",
+      "FixtureHostChangesE2EUITests",
+      "FixtureHostE2EUITests",
+      "FixtureHostModelE2EUITests",
+      "FixtureHostOnboardingE2EUITests",
+      "FixtureHostStartE2EUITests",
+      "FixtureHostViewsE2EUITests",
+      "FixtureMultiHostE2EUITests"
+    ],
+    "prototypes/keeper-m0/": [
+      "FixtureHostAttachmentE2EUITests",
+      "FixtureHostChangesE2EUITests",
+      "FixtureHostE2EUITests",
+      "FixtureHostModelE2EUITests",
+      "FixtureHostOnboardingE2EUITests",
+      "FixtureHostStartE2EUITests",
+      "FixtureHostViewsE2EUITests",
+      "FixtureMultiHostE2EUITests"
+    ],
+    "apps/macos/": [],
+    "docs/": [],
+    "README.md": [],
+    "AGENTS.md": [],
+    "CLAUDE.md": [],
+    "CONTRIBUTING.md": [],
+    "TRADEMARK.md": [],
+    "apps/ios/TamokTests/": [],
+    "apps/ios/Snapshots/": [],
+    "apps/ios/Tamok/Inbox/": [
+      "FixtureHostE2EUITests",
+      "FixtureHostViewsE2EUITests",
+      "FixtureMultiHostE2EUITests",
+      "FjellglassUITests",
+      "InboxArchiveUITests",
+      "InboxGroupActionsUITests",
+      "InboxHeaderUITests",
+      "InboxParkingUITests",
+      "InboxRowUITests",
+      "InboxSearchUITests",
+      "InboxSurfaceRoutingUITests",
+      "InboxUITests",
+      "InboxViewsUITests",
+      "MultiHostUITests",
+      "PullRequestUITests",
+      "SoftEdgeScreensUITests",
+      "SubagentUITests",
+      "TodayLimitsUITests"
+    ],
+    "apps/ios/Tamok/Onboarding/": [
+      "FixtureHostOnboardingE2EUITests",
+      "OnboardingUITests",
+      "PolishUITests",
+      "SoftEdgeScreensUITests"
+    ],
+    "apps/ios/Tamok/PullRequest/": [
+      "ChangesUITests",
+      "FixtureHostChangesE2EUITests",
+      "InboxRowUITests",
+      "PullRequestUITests",
+      "SoftEdgeScreensUITests"
+    ],
+    "apps/ios/Tamok/Push/": [
+      "PushBannerTapUITests",
+      "PushUITests",
+      "SessionViewUITests"
+    ],
+    "apps/ios/Tamok/Session/": [
+      "AttachmentUITests",
+      "ChangesUITests",
+      "ChatSyncUITests",
+      "FixtureHostAttachmentE2EUITests",
+      "FixtureHostChangesE2EUITests",
+      "FixtureHostE2EUITests",
+      "FixtureHostModelE2EUITests",
+      "FixtureHostStartE2EUITests",
+      "InboxUITests",
+      "ModelPickerUITests",
+      "PolishUITests",
+      "PullRequestUITests",
+      "SessionHeaderUITests",
+      "SessionViewUITests",
+      "SoftEdgeScreensUITests",
+      "SubagentUITests"
+    ],
+    "apps/ios/Tamok/Session/Voice/": [
+      "FixtureHostE2EUITests"
+    ],
+    "apps/ios/Tamok/Settings/": [
+      "AppearanceUITests",
+      "AttachmentUITests",
+      "FixtureHostOnboardingE2EUITests",
+      "MultiHostUITests",
+      "OnboardingUITests",
+      "PolishUITests",
+      "PushUITests",
+      "SoftEdgeScreensUITests"
+    ],
+    "apps/ios/Tamok/Start/": [
+      "FixtureHostStartE2EUITests",
+      "SoftEdgeScreensUITests",
+      "StartSheetExtrasUITests"
+    ],
+    "apps/ios/Tamok/Templates/": [
+      "AttachmentUITests",
+      "FixtureHostStartE2EUITests",
+      "SoftEdgeScreensUITests",
+      "StartSheetExtrasUITests"
+    ],
+    "apps/ios/InboxSurfaces/": [
+      "FixtureHostE2EUITests",
+      "InboxSurfaceRoutingUITests"
+    ],
+    "apps/ios/TamokWidgets/": [
+      "InboxSurfaceRoutingUITests"
+    ],
+    "apps/ios/TamokNotifications/": [
+      "PushBannerTapUITests",
+      "PushUITests"
+    ]
+  }
+}

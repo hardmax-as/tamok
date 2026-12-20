@@ -1,0 +1,24 @@
+[
+  {
+    "setModel" : {
+      "change" : {
+        "field" : "model",
+        "interrupt" : false,
+        "value" : "gpt-6-sol"
+      },
+      "requestId" : "m1",
+      "sessionId" : "fixture:docs"
+    }
+  },
+  {
+    "setModel" : {
+      "change" : {
+        "field" : "effort",
+        "interrupt" : true,
+        "value" : "high"
+      },
+      "requestId" : "e1",
+      "sessionId" : "fixture:docs"
+    }
+  }
+]

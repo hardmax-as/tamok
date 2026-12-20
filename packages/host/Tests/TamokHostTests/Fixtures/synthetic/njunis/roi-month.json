@@ -1,0 +1,12 @@
+{
+  "rows": [
+    {"clientName": "Example Client", "repoName": "example-app", "unionMs": 36000000, "billedAmount": 12500, "billedCurrency": "NOK", "aiCosts": [{"currency": "USD", "amount": 12.5}], "marginAmount": null, "multiplier": null, "tokensInformational": true},
+    {"clientName": "Example Client", "repoName": "example-api", "unionMs": 18000000, "billedAmount": 6250, "billedCurrency": "NOK", "aiCosts": [], "marginAmount": 6250, "multiplier": null, "tokensInformational": false},
+    {"clientName": "Other Client", "repoName": "side-project", "unionMs": 7200000, "billedAmount": 1900, "billedCurrency": "NOK", "aiCosts": [], "marginAmount": 1900, "multiplier": null, "tokensInformational": false},
+    {"clientName": null, "repoName": "notes", "unionMs": 3600000, "billedAmount": null, "billedCurrency": null, "aiCosts": [], "marginAmount": null, "multiplier": null, "tokensInformational": false},
+    {"clientName": "US Client", "repoName": "us-work", "unionMs": 3600000, "billedAmount": 100, "billedCurrency": "USD", "aiCosts": [], "marginAmount": 100, "multiplier": null, "tokensInformational": false}
+  ],
+  "costsByCurrency": [{"currency": "USD", "amount": 12.5}],
+  "subscriptionByCurrency": [],
+  "perTokenUsd": 0
+}

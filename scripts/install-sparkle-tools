@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Install the pinned Sparkle release tools once, outside the repository (TAM-153).
+
+    scripts/install-sparkle-tools
+
+Copies `generate_appcast` and `sign_update` from the resolved Sparkle package
+(`apps/macos/.build/artifacts/sparkle/Sparkle/bin`) to `~/.local/libexec/tamok-sparkle/<version>/bin`, where
+`scripts/workspace-appcast` finds them. They read the Sparkle signing key from the login Keychain, so macOS asks once
+per tool. One fixed copy keeps that answer when worktrees and `.build` folders come and go. The version comes from
+`apps/macos/Package.resolved`, so a Sparkle upgrade installs beside the old tools and asks again for the new binaries.
+An existing copy that differs from the package is refused, never replaced.
+"""
+
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+MAC = Path(__file__).resolve().parents[1] / "apps/macos"
+TOOLS = ("generate_appcast", "sign_update")
+
+
+def sparkle_version(mac=MAC):
+    pins = json.loads((mac / "Package.resolved").read_text())["pins"]
+    return next(pin["state"]["version"] for pin in pins if pin["identity"] == "sparkle")
+
+
+def installed_dir(version, home=None):
+    return (home or Path.home()) / ".local/libexec/tamok-sparkle" / version / "bin"
+
+
+def describe(path):
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    info = subprocess.run(["/usr/bin/codesign", "-dv", "--verbose=2", path], capture_output=True, text=True).stderr
+    cdhash = next((line.split("=", 1)[1] for line in info.splitlines() if line.startswith("CDHash=")), "unsigned")
+    return f"{path}  sha256 {digest}  cdhash {cdhash}"
+
+
+def install(mac=MAC, home=None):
+    version = sparkle_version(mac)
+    source = mac / ".build/artifacts/sparkle/Sparkle/bin"
+    if not all((source / tool).is_file() for tool in TOOLS):
+        raise SystemExit(f"Resolve the Mac package first (swift package resolve in {mac}); missing {source}")
+    target = installed_dir(version, home)
+    target.mkdir(parents=True, exist_ok=True)
+    for tool in TOOLS:
+        origin, copy = source / tool, target / tool
+        if copy.exists():
+            if copy.read_bytes() != origin.read_bytes():
+                raise SystemExit(f"{copy} differs from Sparkle {version}'s {tool}; remove it yourself if that is wrong")
+        else:
+            shutil.copy2(origin, copy)
+            copy.chmod(0o755)
+        subprocess.run(["/usr/bin/codesign", "--verify", "--strict", copy], check=True)
+        print(describe(copy))
+    return target
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        raise SystemExit(__doc__)
+    install()

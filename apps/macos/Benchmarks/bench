@@ -1,0 +1,32 @@
+#!/bin/sh
+# Terminal app benchmark. Builds the harness and fixture shell into a cache, then runs them.
+#   apps/macos/Benchmarks/bench run --app PATH --profile tamok|generic [options]
+#   apps/macos/Benchmarks/bench passive --bundle-id ID --seconds 60
+# See README.md beside this script for what each metric can and cannot see.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+cache=${TB_CACHE:-"$HOME/Library/Caches/tamok-benchmark"}
+mkdir -p "$cache"
+hash=$(cat "$here"/Sources/*.swift "$here/fixture-shell.c" | shasum -a 256 | cut -c1-16)
+bin="$cache/$hash"
+if [ ! -x "$bin/terminal-bench" ] || [ ! -x "$bin/tb-fixture-shell" ]; then
+  mkdir -p "$bin"
+  clang -O2 -Wall -Wextra -o "$bin/tb-fixture-shell" "$here/fixture-shell.c"
+  xcrun swiftc -O -parse-as-library -swift-version 5 -o "$bin/terminal-bench" "$here"/Sources/*.swift
+fi
+revision=$(git -C "$here" rev-parse --short HEAD 2>/dev/null || echo unknown)
+# Launch Services gives an app the launching process's whole environment, plus the harness's own
+# variables. Started from a terminal inside another terminal app, the app under test would inherit that
+# app's session variables (ZMX_SESSION, its socket path, its tab IDs). An inherited ZMX_SESSION makes
+# every zmx attach in the app under test exit at once. The harness therefore runs with the environment
+# an app gets from the Dock: the login basics and launchd's default PATH.
+clean() {
+  exec /usr/bin/env -i HOME="$HOME" USER="${USER:-$(id -un)}" LOGNAME="${LOGNAME:-$(id -un)}" \
+    SHELL="${SHELL:-/bin/zsh}" TMPDIR="${TMPDIR:-/tmp}" LANG="${LANG:-en_US.UTF-8}" \
+    PATH=/usr/bin:/bin:/usr/sbin:/sbin TB_GIT_REVISION="$revision" \
+    ${TB_ALLOW_FOREGROUND:+TB_ALLOW_FOREGROUND="$TB_ALLOW_FOREGROUND"} "$@"
+}
+case "${1:-}" in
+  run) shift; clean "$bin/terminal-bench" run --fixture "$bin/tb-fixture-shell" "$@" ;;
+  *) clean "$bin/terminal-bench" "$@" ;;
+esac

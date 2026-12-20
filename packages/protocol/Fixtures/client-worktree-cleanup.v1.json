@@ -1,0 +1,23 @@
+[
+  {
+    "readWorktreeCleanup" : {
+      "requestId" : "wt-read-1"
+    }
+  },
+  {
+    "removeWorktree" : {
+      "confirmDirty" : false,
+      "path" : "/Users/demo/.worktrees/shop/feat-auth",
+      "repositoryRoot" : "/Users/demo/dev/shop",
+      "requestId" : "wt-rm-1"
+    }
+  },
+  {
+    "removeWorktree" : {
+      "confirmDirty" : true,
+      "path" : "/Users/demo/.worktrees/shop/fix-checkout",
+      "repositoryRoot" : "/Users/demo/dev/shop",
+      "requestId" : "wt-rm-2"
+    }
+  }
+]

@@ -1,0 +1,109 @@
+{
+  "startTs": 1795816800000,
+  "endTs": 1795903200000,
+  "generatedAt": 1795859231715,
+  "sources": [
+    {
+      "tool": "codex",
+      "latestReadingTs": 1795856326163,
+      "pendingReadings": 0,
+      "pendingInPeriod": 0,
+      "refusedSample": null,
+      "captureConfigured": null,
+      "availability": "observed",
+      "unavailableReason": null,
+      "windows": [
+        {
+          "limitId": "codex",
+          "capturePaths": [
+            {
+              "limitId": "codex",
+              "observationCount": 9,
+              "latestObservedAt": 1795858457429,
+              "latestPercent": 21,
+              "resetsAt": 1796011335000
+            }
+          ],
+          "quietCapturePaths": ["usage-cache"],
+          "limitName": null,
+          "planType": null,
+          "windowMinutes": 10080,
+          "peakPercent": 21,
+          "peakAt": 1795858457429,
+          "atCapObservations": 0,
+          "throttledEpisodes": 0,
+          "observationCount": 9,
+          "latestObservedAt": 1795858457429,
+          "latestPercent": 21,
+          "resetsAt": 1796011335000,
+          "currentHeadroomPercent": 79
+        }
+      ]
+    },
+    {
+      "tool": "claude_code",
+      "latestReadingTs": 1795858457429,
+      "pendingReadings": 0,
+      "pendingInPeriod": 0,
+      "refusedSample": {
+        "ageMs": 72439149,
+        "reason": "stale"
+      },
+      "captureConfigured": true,
+      "availability": "observed",
+      "unavailableReason": null,
+      "windows": [
+        {
+          "limitId": "",
+          "capturePaths": [
+            {
+              "limitId": "statusline",
+              "observationCount": 9,
+              "latestObservedAt": 1795858457429,
+              "latestPercent": 42,
+              "resetsAt": 1795862831715
+            }
+          ],
+          "quietCapturePaths": ["usage-cache"],
+          "limitName": null,
+          "planType": null,
+          "windowMinutes": 300,
+          "peakPercent": 42,
+          "peakAt": 1795858457429,
+          "atCapObservations": 0,
+          "throttledEpisodes": 0,
+          "observationCount": 9,
+          "latestObservedAt": 1795858457429,
+          "latestPercent": 42,
+          "resetsAt": 1795862831715,
+          "currentHeadroomPercent": 58
+        },
+        {
+          "limitId": "",
+          "capturePaths": [
+            {
+              "limitId": "statusline",
+              "observationCount": 9,
+              "latestObservedAt": 1795858457429,
+              "latestPercent": 37,
+              "resetsAt": 1796266800000
+            }
+          ],
+          "quietCapturePaths": ["usage-cache"],
+          "limitName": null,
+          "planType": null,
+          "windowMinutes": 10080,
+          "peakPercent": 37,
+          "peakAt": 1795858457429,
+          "atCapObservations": 0,
+          "throttledEpisodes": 0,
+          "observationCount": 9,
+          "latestObservedAt": 1795858457429,
+          "latestPercent": 37,
+          "resetsAt": 1796266800000,
+          "currentHeadroomPercent": 63
+        }
+      ]
+    }
+  ]
+}

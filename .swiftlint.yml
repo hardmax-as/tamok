@@ -1,0 +1,50 @@
+# SwiftLint config (version pinned in mise.toml). Formatting is SwiftFormat's job; this file is for correctness.
+included:
+  - apps
+  - packages
+excluded:
+  - "**/.build"
+  - prototypes
+  - research
+disabled_rules:
+  - trailing_comma        # SwiftFormat owns commas
+  - opening_brace         # SwiftFormat owns braces
+  - identifier_name       # short names like id, lhs are fine
+opt_in_rules:
+  - force_unwrapping
+  - implicitly_unwrapped_optional
+  - empty_count
+  - first_where
+  - contains_over_first_not_nil
+line_length:
+  warning: 120
+  error: 160
+  ignores_comments: true
+custom_rules:
+  no_unchecked_sendable:
+    name: "No @unchecked Sendable"
+    regex: "@unchecked\\s+Sendable"
+    message: "Do not silence Sendable checking (docs/STACK.md, concurrency guard rails). Add a reviewed exception if truly needed."
+    severity: error
+  no_nonisolated_unsafe:
+    name: "No nonisolated(unsafe)"
+    regex: "nonisolated\\(unsafe\\)"
+    message: "nonisolated(unsafe) hides data races (docs/STACK.md)."
+    severity: error
+  no_task_detached:
+    name: "No Task.detached"
+    regex: "Task\\.detached"
+    message: "Use structured concurrency or @concurrent (docs/STACK.md)."
+    severity: error
+  no_observable_object:
+    name: "No ObservableObject"
+    regex: ":\\s*ObservableObject|@Published"
+    message: "Use @Observable (Observation), not ObservableObject/@Published."
+    severity: error
+  ios_scroll_edges:
+    name: "One scroll edge for every iPhone screen"
+    included: "apps/ios/Tamok/.*\\.swift"
+    excluded: "apps/ios/Tamok/Design/SoftScrollEdges\\.swift"
+    regex: "scrollEdgeEffectStyle\\(|toolbarBackgroundVisibility\\(\\s*\\.visible|toolbarBackground\\((?!\\s*\\.hidden)"
+    message: "Screens inherit the soft scroll edge from SoftScrollEdges (TAM-170): no per-screen edge style or visible bar background."
+    severity: error

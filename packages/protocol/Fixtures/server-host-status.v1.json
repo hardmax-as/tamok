@@ -1,0 +1,34 @@
+[
+  {
+    "hostStatus" : {
+      "_0" : {
+        "asOf" : "2026-11-27T16:00:00Z",
+        "hostName" : "Example's MacBook Pro",
+        "power" : {
+          "batteryPercent" : 64,
+          "charging" : false,
+          "onACPower" : false
+        }
+      }
+    }
+  },
+  {
+    "hostStatus" : {
+      "_0" : {
+        "asOf" : "2026-11-27T16:00:00Z",
+        "hostName" : "Example's Mac mini",
+        "power" : {
+          "onACPower" : true
+        }
+      }
+    }
+  },
+  {
+    "hostStatus" : {
+      "_0" : {
+        "asOf" : "2026-11-27T16:00:00Z",
+        "hostName" : "example-mac"
+      }
+    }
+  }
+]

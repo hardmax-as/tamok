@@ -1,0 +1,13 @@
+diff --git a/prototypes/keeper-m0/keeper.zig b/prototypes/keeper-m0/keeper.zig
+--- a/prototypes/keeper-m0/keeper.zig
++++ b/prototypes/keeper-m0/keeper.zig
+@@ -84,7 +84,8 @@ pub const Viewer = struct {
+             v.end = pending;
+         }
+         @memcpy(v.output[v.end..][0..tail.len], tail);
+-        v.end += tail.len;
++        // Injected bug: drop the last byte of output queued behind earlier output.
++        v.end += if (pending > 0 and tail.len > 1) tail.len - 1 else tail.len;
+         return true;
+     }
+ 

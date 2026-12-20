@@ -1,0 +1,328 @@
+#!/usr/bin/env python3
+"""Generate THIRD-PARTY-NOTICES.txt from the pinned lockfiles and bundle it into the iPhone and Workspace apps.
+
+The same file is written to the repository root, to apps/ios/Tamok/ (the synchronized folder copies it into
+Tamok.app) and to apps/macos/Sources/TamokWorkspace/Resources/ (a SwiftPM resource that Distribution/build-dmg also
+copies into Contents/Resources). Each SwiftPM package's licence and notice files are read with
+`git show <pinned revision>:<path>` from SwiftPM's repository cache or a local checkout, so generation needs no
+network unless --fetch is given. Components without their own licence files (the Zig archive and the prebuilt
+libghostty-vt XCFramework the rosta keeper links) come from scripts/third-party-licenses/, checked by SHA-256.
+
+--check is offline. It verifies that the three copies exist and are identical, that every shipped pin in the three
+lockfiles is listed at its pinned version and revision, that Tamok's LICENSE and NOTICE, the bundled font licences
+and the vendored keeper licences are embedded verbatim, and that the required sections are present.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+NAME = "THIRD-PARTY-NOTICES.txt"
+OUTPUTS = (
+    Path(NAME),
+    Path("apps/ios/Tamok") / NAME,
+    Path("apps/macos/Sources/TamokWorkspace/Resources") / NAME,
+)
+IPHONE, WORKSPACE, HOST = "Tamok for iPhone", "Tamok Workspace", "tamok-host (standalone and bundled in Tamok Workspace)"
+LOCKFILES = (
+    (Path("apps/ios/Tamok.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"), IPHONE),
+    (Path("apps/macos/Package.resolved"), WORKSPACE),
+    (Path("packages/host/Package.resolved"), HOST),
+)
+# Pins that only build tests (TamokTests snapshots); none of them is linked into a shipped binary.
+TEST_ONLY = {"swift-snapshot-testing", "swift-custom-dump", "swift-issue-reporting", "swift-syntax"}
+# Shown first, in this order; the remaining pins follow alphabetically.
+FIRST = ("sentry-cocoa", "swiftterm", "sparkle")
+# Licences whose files hold more than the primary licence, described for the reader.
+LICENSE_LABELS = {
+    "sentry-cocoa": "MIT; includes KSCrash (MIT), YANDEX (MIT), fishhook (BSD-3-Clause) and Apple code (APSL-2.0)",
+    "sparkle": "MIT; includes bsdiff (BSD-2-Clause), sais-lite (MIT), ed25519 (Zlib), SUSignatureVerifier (BSD-2-Clause)",
+}
+NOTES = {"swift-crypto": "Linked only into Linux builds of tamok-host."}
+FONTS = (
+    ("Hanken Grotesk (variable)", "apps/ios/Tamok/Design/Fonts/OFL.txt", "https://github.com/marcologous/hanken-grotesk"),
+    ("JetBrains Mono 2.304 (variable)", "apps/ios/Tamok/Design/Fonts/JetBrainsMono-OFL.txt",
+     "https://github.com/JetBrains/JetBrainsMono"),
+)
+VENDORED = Path("scripts/third-party-licenses")
+REQUIRED_MARKERS = (
+    "Apache License", "APSL", "KSCrash", "fishhook", "SwiftTerm", "xterm.js", "Sparkle", "EXTERNAL LICENSES",
+    "SIL OPEN FONT LICENSE", "libghostty-vt", "Zig",
+)
+LICENSE_FILE = re.compile(r"^(LICEN[CS]E|COPYING|NOTICE|THIRD[_-]PARTY[_-]NOTICES)([._-][A-Za-z0-9._-]*)?$", re.IGNORECASE)
+RULE = "=" * 78
+THIN = "-" * 78
+FETCH_CACHE = Path.home() / "Library/Caches/tamok/third-party-notices"
+
+
+class NoticesError(Exception):
+    pass
+
+
+@dataclass
+class Component:
+    title: str
+    version: str
+    license: str
+    used_in: list[str]
+    source: str
+    texts: list[tuple[str, str]] = field(default_factory=list)
+    note: str | None = None
+
+    @property
+    def heading(self) -> str:
+        return f"{self.title} {self.version}".strip()
+
+
+@dataclass
+class Pin:
+    identity: str
+    name: str
+    location: str
+    version: str
+    revision: str
+    used_in: list[str]
+
+
+def clean(text: str) -> str:
+    return text.replace("\r\n", "\n").replace("\r", "\n").strip("\n")
+
+
+def normalized(text: str) -> str:
+    return " ".join(text.split())
+
+
+def read_pins(root: Path) -> list[Pin]:
+    pins: dict[str, Pin] = {}
+    for lockfile, product in LOCKFILES:
+        for raw in json.loads((root / lockfile).read_text(encoding="utf-8"))["pins"]:
+            identity = raw["identity"]
+            if identity in TEST_ONLY:
+                continue
+            state = raw["state"]
+            name = raw["location"].rstrip("/").rsplit("/", 1)[-1].removesuffix(".git")
+            version = state.get("version") or state["revision"][:12]
+            pin = pins.get(identity)
+            if pin is None:
+                pins[identity] = Pin(identity, name, raw["location"], version, state["revision"], [product])
+            elif (pin.version, pin.revision) != (version, state["revision"]):
+                raise NoticesError(f"{identity} is pinned at both {pin.version} and {version}; align the lockfiles")
+            elif product not in pin.used_in:
+                pin.used_in.append(product)
+    order = {identity: index for index, identity in enumerate(FIRST)}
+    return sorted(pins.values(), key=lambda pin: (order.get(pin.identity, len(order)), pin.name.lower()))
+
+
+def detect_license(text: str) -> str:
+    if "Apache License" in text and "Version 2.0" in text:
+        return "Apache-2.0 with Runtime Library Exception" if "Runtime Library Exception" in text else "Apache-2.0"
+    if "Permission is hereby granted, free of charge" in text:
+        return "MIT"
+    if "Redistribution and use in source and binary forms" in text:
+        return "BSD-3-Clause" if "Neither the name" in text else "BSD-2-Clause"
+    raise NoticesError("unrecognized licence; review it and add the package to LICENSE_LABELS")
+
+
+def git(directory: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
+    return subprocess.run(["git", "-C", str(directory), *args], capture_output=True, check=False)
+
+
+def candidate_repositories(pin: Pin, extra: list[Path]) -> list[Path]:
+    home = Path.home()
+    candidates = sorted((home / "Library/Caches/org.swift.swiftpm/repositories").glob(f"{pin.name}-*"))
+    checkouts = [ROOT / "apps/macos/.build/checkouts", ROOT / "packages/host/.build/checkouts", *extra]
+    checkouts += sorted(home.glob("Library/Developer/Xcode/DerivedData/*/SourcePackages/checkouts"))
+    candidates += [base / pin.name for base in checkouts]
+    candidates.append(FETCH_CACHE / f"{pin.name}.git")
+    return [path for path in candidates if path.is_dir()]
+
+
+def repository_for(pin: Pin, extra: list[Path], fetch: bool) -> Path:
+    for path in candidate_repositories(pin, extra):
+        if git(path, "cat-file", "-e", pin.revision + "^{commit}").returncode == 0:
+            return path
+    if fetch:
+        mirror = FETCH_CACHE / f"{pin.name}.git"
+        if not mirror.is_dir():
+            mirror.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["git", "clone", "--quiet", "--bare", "--filter=blob:none", pin.location, str(mirror)],
+                           check=True)
+        subprocess.run(["git", "-C", str(mirror), "fetch", "--quiet", "origin", pin.revision], check=True)
+        return mirror
+    raise NoticesError(
+        f"{pin.name} {pin.version} ({pin.revision[:12]}) is in no local SwiftPM cache or checkout; "
+        "resolve the package, pass --sources DIR, or rerun with --fetch"
+    )
+
+
+def package_component(pin: Pin, extra: list[Path], fetch: bool) -> Component:
+    repository = repository_for(pin, extra, fetch)
+    listing = git(repository, "ls-tree", "--name-only", pin.revision).stdout.decode().splitlines()
+    names = [name for name in listing if LICENSE_FILE.match(name)]
+    names.sort(key=lambda name: (0 if name.upper().startswith(("LICEN", "COPYING")) else 1, name))
+    if not names:
+        raise NoticesError(f"{pin.name} {pin.version} has no licence file at its top level")
+    texts = []
+    for name in names:
+        blob = git(repository, "show", f"{pin.revision}:{name}")
+        if blob.returncode != 0:
+            raise NoticesError(f"cannot read {name} from {pin.name} at {pin.revision[:12]}")
+        texts.append((name, clean(blob.stdout.decode("utf-8", errors="replace"))))
+    try:
+        license_label = LICENSE_LABELS.get(pin.identity) or detect_license(texts[0][1])
+    except NoticesError as error:
+        raise NoticesError(f"{pin.name} {pin.version}: {error}") from None
+    return Component(
+        title=pin.name, version=pin.version, license=license_label, used_in=pin.used_in,
+        source=f"{pin.location.removesuffix('.git')} @ {pin.revision}", texts=texts, note=NOTES.get(pin.identity),
+    )
+
+
+def vendored_components(root: Path) -> list[Component]:
+    manifest = json.loads((root / VENDORED / "manifest.json").read_text(encoding="utf-8"))
+    components = []
+    for entry in manifest["components"]:
+        texts = []
+        for relative, digest in entry["files"].items():
+            data = (root / VENDORED / relative).read_bytes()
+            if hashlib.sha256(data).hexdigest() != digest:
+                raise NoticesError(f"{VENDORED / relative} does not match its SHA-256 in manifest.json")
+            texts.append((Path(relative).name, clean(data.decode("utf-8"))))
+        components.append(Component(entry["title"], entry["version"], entry["license"], entry["used_in"],
+                                    entry["source"], texts))
+    return components
+
+
+def own_components(root: Path) -> list[Component]:
+    tamok = Component(
+        title="Tamok", version="", license="Apache-2.0",
+        used_in=[IPHONE, WORKSPACE, "tamok-host", "rosta keeper (tamok-keeper)"],
+        source="Hardmax AS, https://tamok.dev",
+        texts=[("LICENSE", clean((root / "LICENSE").read_text(encoding="utf-8"))),
+               ("NOTICE", clean((root / "NOTICE").read_text(encoding="utf-8")))],
+    )
+    fonts = [
+        Component(title, "", "OFL-1.1", [IPHONE], url, [(Path(path).name, clean((root / path).read_text(encoding="utf-8")))])
+        for title, path, url in FONTS
+    ]
+    return [tamok], fonts
+
+
+def components(root: Path, extra: list[Path], fetch: bool) -> list[Component]:
+    tamok, fonts = own_components(root)
+    packages = [package_component(pin, extra, fetch) for pin in read_pins(root)]
+    return [*tamok, *packages, *fonts, *vendored_components(root)]
+
+
+def render(parts: list[Component]) -> str:
+    lines = [
+        "Tamok Third-Party Notices",
+        "=========================",
+        "",
+        "Tamok for iPhone, Tamok Workspace for macOS, tamok-host and the rosta keeper (tamok-keeper) are made by",
+        "Hardmax AS and licensed under the Apache License 2.0. They include the open-source software listed below.",
+        "Each component keeps its own copyright and licence; the full licence and notice texts follow its entry.",
+        "",
+        "Generated by scripts/generate-third-party-notices from the pinned lockfiles",
+        *(f"  {lockfile}" for lockfile, _ in LOCKFILES),
+        "the bundled font licences in apps/ios/Tamok/Design/Fonts and the keeper licences in",
+        f"  {VENDORED}/manifest.json",
+        "",
+        "Components",
+        "----------",
+    ]
+    lines += [f"  {part.heading} ({part.license})" for part in parts]
+    printed: dict[str, str] = {}
+    for part in parts:
+        lines += ["", RULE, part.heading, f"License: {part.license}", f"Used in: {', '.join(part.used_in)}",
+                  f"Source: {part.source}"]
+        if part.note:
+            lines.append(f"Note: {part.note}")
+        lines.append(THIN)
+        for label, text in part.texts:
+            key = normalized(text)
+            if len(part.texts) > 1:
+                lines += ["", f"--- {label} ---", ""]
+            else:
+                lines.append("")
+            if key in printed:
+                lines.append(f"[The text of {label} is identical to the one printed for {printed[key]} above.]")
+            else:
+                printed[key] = part.heading
+                lines.append(text)
+    return "\n".join(lines) + "\n"
+
+
+def check(root: Path) -> list[str]:
+    errors = []
+    copies = {}
+    for output in OUTPUTS:
+        path = root / output
+        if not path.is_file():
+            errors.append(f"{output} is missing")
+        else:
+            copies[output] = path.read_bytes()
+    if errors:
+        return errors + ["run scripts/generate-third-party-notices"]
+    first = copies[OUTPUTS[0]]
+    errors += [f"{output} differs from {OUTPUTS[0]}" for output, data in copies.items() if data != first]
+    text = first.decode("utf-8")
+    errors += [f"required section missing: {marker}" for marker in REQUIRED_MARKERS if marker not in text]
+    try:
+        pins = read_pins(root)
+        tamok, fonts = own_components(root)
+        vendored = vendored_components(root)
+    except (NoticesError, OSError, KeyError, ValueError) as error:
+        return errors + [str(error)]
+    for pin in pins:
+        if f"\n{pin.name} {pin.version}\nLicense: " not in text or f"@ {pin.revision}\n" not in text:
+            errors.append(f"{pin.name} {pin.version} ({pin.revision[:12]}) from the lockfiles is not listed")
+    for part in [*tamok, *fonts]:
+        for label, body in part.texts:
+            if body not in text:
+                errors.append(f"{part.heading} {label} is not embedded verbatim")
+    for part in vendored:
+        if f"\n{part.heading}\nLicense: " not in text:
+            errors.append(f"{part.heading} from {VENDORED}/manifest.json is not listed")
+    if errors:
+        errors.append("run scripts/generate-third-party-notices")
+    return errors
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--check", action="store_true", help="Verify the bundled copies offline; write nothing")
+    parser.add_argument("--fetch", action="store_true", help="Clone missing pinned packages from their URLs")
+    parser.add_argument("--sources", type=Path, action="append", default=[],
+                        help="Extra directory holding package checkouts by name (repeatable)")
+    parser.add_argument("--root", type=Path, default=ROOT, help=argparse.SUPPRESS)
+    args = parser.parse_args(argv)
+    root = args.root.resolve()
+    if args.check:
+        errors = check(root)
+        for error in errors:
+            print(f"third-party notices: {error}", file=sys.stderr)
+        return 1 if errors else 0
+    try:
+        text = render(components(root, args.sources, args.fetch))
+    except NoticesError as error:
+        print(f"third-party notices: {error}", file=sys.stderr)
+        return 1
+    for output in OUTPUTS:
+        path = root / output
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    print(f"third-party notices: wrote {len(text.encode())} bytes to {', '.join(map(str, OUTPUTS))}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

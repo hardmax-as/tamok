@@ -1,0 +1,25 @@
+[
+  {
+    "sendQueuedNow" : {
+      "requestId" : "r-1",
+      "sessionId" : "claude-1"
+    }
+  },
+  {
+    "sendQueuedNow" : {
+      "requestId" : "r-2",
+      "sessionId" : "keeper:build",
+      "terminalInstance" : "5E0F0C8A-7A57-4A9B-9C1E-3C1A0E6B2F10"
+    }
+  },
+  {
+    "deliverReviewedQueue" : {
+      "requestId" : "r-3",
+      "review" : {
+        "digest" : "+VLnD09Jy+AiSDdjpJ1VOMvpTb7LH59dudjhJjai/Zg=",
+        "turn" : "5E0F0C8A-7A57-4A9B-9C1E-3C1A0E6B2F10"
+      },
+      "sessionId" : "s"
+    }
+  }
+]

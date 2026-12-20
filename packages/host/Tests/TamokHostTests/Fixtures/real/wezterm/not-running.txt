@@ -1,0 +1,1 @@
+ERROR  wezterm > failed to connect to Socket("/Users/example/.local/share/wezterm/sock"): connecting to /Users/example/.local/share/wezterm/sock; terminating

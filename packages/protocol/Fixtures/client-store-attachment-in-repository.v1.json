@@ -1,0 +1,10 @@
+{
+  "storeAttachmentInRepository" : {
+    "folder" : "/Users/demo/dev/app",
+    "operationId" : "5E5E5E5E-0000-4000-8000-0000000000A1",
+    "path" : "attachments/login.png",
+    "requestId" : "save-1",
+    "sessionId" : "zmx:supa-0001",
+    "storedName" : "20261128-101500-login.png"
+  }
+}

@@ -1,0 +1,25 @@
+user@example plain % printf "\033[1;31mred\033[0m \342\234\263 done\n"
+(B[0;1m[31mred(B[0m ✳ done
+user@example plain %
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

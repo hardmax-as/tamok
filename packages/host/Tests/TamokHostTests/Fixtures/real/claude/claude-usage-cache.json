@@ -1,0 +1,143 @@
+{
+  "cachedUsageUtilization": {
+    "fetchedAtMs": 1795786792635,
+    "accountUuid": "e61d1fe5-0dcb-4c27-8004-856bed3f4522",
+    "utilization": {
+      "five_hour": null,
+      "seven_day": {
+        "utilization": 37,
+        "resets_at": "2026-12-03T03:00:00.484921+00:00",
+        "limit_dollars": null,
+        "used_dollars": null,
+        "remaining_dollars": null,
+        "locked_reason": null
+      },
+      "seven_day_oauth_apps": null,
+      "seven_day_opus": null,
+      "seven_day_sonnet": null,
+      "seven_day_cowork": null,
+      "seven_day_omelette": null,
+      "tangelo": null,
+      "iguana_necktie": null,
+      "omelette_promotional": null,
+      "nimbus_quill": null,
+      "cinder_cove": null,
+      "copper_kite": null,
+      "brass_thimble": null,
+      "harbor_lantern": null,
+      "maple_sundial": null,
+      "wattle_ember": null,
+      "promo_credits": null,
+      "amber_ladder": null,
+      "granite_teacup": null,
+      "amber_cistern": null,
+      "amber_cistern_offer": null,
+      "juniper_tide": null,
+      "cedar_ember": null,
+      "starry_waterfall": null,
+      "amber_gauge": null,
+      "pace": null,
+      "indicator": null,
+      "message_limit": null,
+      "usage_scopes": null,
+      "extra_usage": {
+        "is_enabled": false,
+        "monthly_limit": null,
+        "used_credits": null,
+        "utilization": null,
+        "currency": null,
+        "decimal_places": null,
+        "disabled_reason": null,
+        "user_disabled": false,
+        "spend_limit_reached": false,
+        "credits_can_pay": "credits_can_pay placeholder 1",
+        "credits_ever_enabled": false,
+        "daily": null,
+        "weekly": null
+      },
+      "limits": [
+        {
+          "kind": "weekly_all",
+          "group": "weekly",
+          "percent": 37,
+          "severity": "normal",
+          "resets_at": "2026-12-03T03:00:00.484921+00:00",
+          "scope": null,
+          "is_active": true
+        },
+        {
+          "kind": "weekly_scoped",
+          "group": "weekly",
+          "percent": 7,
+          "severity": "normal",
+          "resets_at": "2026-12-03T03:00:00.485087+00:00",
+          "scope": {
+            "model": {
+              "id": null,
+              "display_name": "Fable"
+            },
+            "surface": null
+          },
+          "is_active": false
+        }
+      ],
+      "spend": {
+        "used": {
+          "amount_minor": 0,
+          "currency": "currency placeholder 3",
+          "exponent": 2
+        },
+        "limit": null,
+        "percent": 0,
+        "severity": "normal",
+        "enabled": false,
+        "disabled_reason": null,
+        "cap": null,
+        "balance": null,
+        "auto_reload": null,
+        "disclaimer": "disclaimer placeholder 4",
+        "can_purchase_credits": false,
+        "can_toggle": false
+      },
+      "member_dashboard_available": false,
+      "usage_credits_settings_path": null,
+      "seven_day_breakdown": {
+        "as_of": "as_of placeholder 5",
+        "window_started_at": "window_started_at placeholder 6",
+        "rows": [
+          {
+            "key": "key placeholder 7",
+            "display_name": "display_name placeholder 8",
+            "percent": 98,
+            "percent_of_limit": 36
+          },
+          {
+            "key": "key placeholder 9",
+            "display_name": "display_name placeholder 10",
+            "percent": 2,
+            "percent_of_limit": 1
+          },
+          {
+            "key": "key placeholder 11",
+            "display_name": "display_name placeholder 12",
+            "percent": 0,
+            "percent_of_limit": 0
+          },
+          {
+            "key": "key placeholder 13",
+            "display_name": "display_name placeholder 14",
+            "percent": 0,
+            "percent_of_limit": 0
+          }
+        ]
+      },
+      "weekly_scoped_shares": [
+        {
+          "limit_index": 1,
+          "used_percent_of_weekly": 4,
+          "allowance_percent_of_weekly": 50
+        }
+      ]
+    }
+  }
+}

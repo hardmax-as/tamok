@@ -1,0 +1,14 @@
+{
+ "result": {
+  "text": "claude\nLast login: Sat Nov 28 13:11:56 on ttys034\nuser@example claude-repo % claude",
+  "workspace_id": "40043896-4FFB-42AB-9637-F341C78AFDAE",
+  "window_ref": "window:1000010000",
+  "surface_ref": "surface:1000010001",
+  "window_id": "5BDEE0BB-D98E-4DA2-B43F-3F8D5DF5A3FA",
+  "workspace_ref": "workspace:1000010001",
+  "surface_id": "8C099CBB-15C5-4688-8F6E-B0BE72BD6050",
+  "base64": "Y2xhdWRlCkxhc3QgbG9naW46IFNhdCBOb3YgMjggMTM6MTE6NTYgb24gdHR5czAzNAp1c2VyQGV4YW1wbGUgY2xhdWRlLXJlcG8gJSBjbGF1ZGU="
+ },
+ "ok": true,
+ "id": "1"
+}

@@ -1,0 +1,16 @@
+{
+  "startOptions" : {
+    "_0" : {
+      "conversations" : [
+
+      ],
+      "path" : "/example/shop",
+      "repoId" : "/example/shop",
+      "requestId" : "opencode",
+      "supportsOpenCode" : true,
+      "targets" : [
+
+      ]
+    }
+  }
+}

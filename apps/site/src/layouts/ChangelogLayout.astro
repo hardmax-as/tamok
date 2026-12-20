@@ -1,0 +1,71 @@
+---
+import icon from "../../../ios/Tamok/Assets.xcassets/AppIcon.appiconset/icon-1024.png?url";
+import ogNight from "../assets/night.webp?url";
+import "../site.css";
+import "../docs.css";
+import DocsTopbar from "../components/DocsTopbar.astro";
+import SearchModal from "../components/SearchModal.astro";
+
+interface Props {
+  title: string;
+  description: string;
+  canonicalPath: string;
+}
+
+const { title, description, canonicalPath } = Astro.props;
+const siteOrigin = Astro.site ?? new URL("https://tamok.dev");
+const canonicalUrl = new URL(canonicalPath, siteOrigin).href;
+const ogImageUrl = new URL(ogNight, siteOrigin).href;
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="alternate" type="application/rss+xml" title="Tamok Changelog" href="/changelog.xml" />
+    <meta property="og:site_name" content="Tamok" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+    <link rel="icon" href={icon} />
+    <title>{title}</title>
+    <script is:inline>
+      try {
+        var saved = localStorage.getItem("tamok-docs-theme");
+        if (saved === "light" || saved === "dark") {
+          document.documentElement.dataset.theme = saved;
+        }
+      } catch (e) {}
+    </script>
+  </head>
+  <body class="docs-body">
+    <DocsTopbar activeSection="changelog" showSearchButton={true} />
+    <slot />
+    <footer class="docs-footer">
+      <div class="docs-footer-inner">
+        <span>Made in Norway by Hardmax AS · Apache-2.0</span>
+        <nav class="docs-footer-links" aria-label="Footer">
+          <a href="/">Home</a>
+          <a href="/docs">Docs</a>
+          <a href="/changelog">Changelog</a>
+          <a href="/changelog.xml">RSS</a>
+          <a href="/llms.txt">llms.txt</a>
+          <a href="/support">Support</a>
+          <a href="/privacy">Privacy</a>
+          <a href="https://www.youtube.com/@tamokapp" rel="noopener noreferrer">YouTube</a>
+        </nav>
+      </div>
+    </footer>
+    <SearchModal />
+    <script src="../docs-client.ts"></script>
+  </body>
+</html>

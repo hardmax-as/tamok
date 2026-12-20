@@ -1,0 +1,46 @@
+{
+  "snapshot" : {
+    "seq" : 21,
+    "sessions" : [
+      {
+        "agent" : "claude",
+        "capabilities" : 0,
+        "cwd" : "/Users/example/dev/app",
+        "id" : "zmx:supa-0001",
+        "source" : "zmx",
+        "state" : {
+          "working" : {
+
+          }
+        },
+        "statusSource" : "hook",
+        "subagents" : [
+          {
+            "activityLine" : "$ swift test --filter ParserTests",
+            "agentType" : "general-purpose",
+            "id" : "a0a72bd9acbc34799",
+            "lastActivityAt" : "2026-11-27T15:59:56Z",
+            "startedAt" : "2026-11-27T15:55:00Z",
+            "status" : "running",
+            "title" : "Simplify review: reuse"
+          },
+          {
+            "agentType" : "web-fetch",
+            "id" : "a5201ab7544cf6865",
+            "lastActivityAt" : "2026-11-27T15:50:00Z",
+            "startedAt" : "2026-11-27T15:45:00Z",
+            "status" : "done",
+            "title" : "Verify the API docs"
+          },
+          {
+            "id" : "ac6ddd09738725747",
+            "status" : "failed",
+            "title" : "Simplify round 2: altitude"
+          }
+        ],
+        "title" : "Fix login redirect",
+        "updatedAt" : "2026-11-27T16:00:00Z"
+      }
+    ]
+  }
+}

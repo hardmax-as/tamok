@@ -1,0 +1,92 @@
+#!/bin/sh
+# Offline check of GitHub workflow files: every `uses:` must name an immutable reference.
+#   scripts/check-workflows              check .github/workflows/*.yml|*.yaml and .github/**/action.yml
+#   scripts/check-workflows FILE...      check the given files
+#   scripts/check-workflows --self-test  run the built-in accept/reject cases
+# Every job receives a repository token, and release jobs also receive signing secrets, so the rule
+# applies to all jobs rather than only to those that name `secrets.`. Accepted forms:
+#   uses: owner/repo[/path]@<40 hex commit> # <tag>   (the tag comment is required)
+#   uses: ./local/path
+#   uses: docker://image@sha256:<64 hex>
+# Anything else (tags, branches, short SHAs, block scalars, missing tag comment) fails.
+set -eu
+
+check_file() {
+  awk -v file="$1" '
+    function fail(msg) { printf "%s:%d: %s\n    %s\n", file, NR, msg, $0 > "/dev/stderr"; bad = 1 }
+    /^[[:space:]]*#/ { next }
+    {
+      line = $0
+      if (line !~ /^[[:space:]]*(-[[:space:]]+)?["\047]?uses["\047]?[[:space:]]*:/ && line !~ /[{,][[:space:]]*["\047]?uses["\047]?[[:space:]]*:/) next
+      if (line !~ /^[[:space:]]*(-[[:space:]]+)?uses:[[:space:]]/) { fail("unsupported uses: syntax; write `uses: <ref>` on one line"); next }
+      v = line
+      sub(/^[[:space:]]*(-[[:space:]]+)?uses:[[:space:]]+/, "", v)
+      comment = ""
+      i = index(v, "#")
+      if (i > 0) { comment = substr(v, i + 1); v = substr(v, 1, i - 1) }
+      sub(/[[:space:]]+$/, "", v)
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", comment)
+      if (v ~ /^\.\//) next
+      if (v ~ /^docker:\/\/[^@[:space:]]+@sha256:[0-9a-f]{64}$/) next
+      if (v !~ /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(\/[A-Za-z0-9_.\/-]+)?@[0-9a-f]{40}$/) {
+        fail("action reference is not pinned to a full commit SHA")
+        next
+      }
+      if (comment == "") fail("pinned action lacks a `# <tag>` comment naming the reviewed release")
+    }
+    END { exit bad }
+  ' "$1"
+}
+
+self_test() {
+  dir=$(mktemp -d)
+  trap 'rm -rf "$dir"' EXIT
+  sha=0123456789abcdef0123456789abcdef01234567
+  digest=$(printf '%064d' 0)
+  printf '%s\n' "jobs:" "  a:" "    steps:" \
+    "      # uses: actions/checkout@v7 (comments are ignored)" \
+    "      - uses: actions/checkout@$sha # v7.0.1" \
+    "      - uses: owner/repo/sub/path@$sha # v1.2.3" \
+    "      - uses: ./.github/actions/local" \
+    "      - uses: docker://alpine@sha256:$digest" \
+    "  b:" "    uses: owner/repo/.github/workflows/x.yml@$sha # v2" >"$dir/good.yml"
+  check_file "$dir/good.yml" || { echo "check-workflows: self-test rejected a pinned file" >&2; exit 1; }
+  n=0
+  for bad in \
+    "      - uses: actions/checkout@v7" \
+    "      - uses: actions/checkout@main" \
+    "      - uses: \"actions/checkout@v7\"" \
+    "      - uses: actions/checkout@0123456 # v7" \
+    "      - uses: actions/checkout@$sha" \
+    "      - uses: docker://alpine:3" \
+    "      - uses: >-" \
+    "      - {uses: actions/checkout@v7}" \
+    "    uses: owner/repo/.github/workflows/x.yml@main"; do
+    n=$((n + 1))
+    printf '%s\n' "jobs:" "  a:" "    steps:" "$bad" >"$dir/bad$n.yml"
+    if check_file "$dir/bad$n.yml" 2>/dev/null; then
+      echo "check-workflows: self-test accepted a moving reference: $bad" >&2
+      exit 1
+    fi
+  done
+  echo "check-workflows: self-test ok ($n rejections)"
+}
+
+if [ "${1:-}" = "--self-test" ]; then
+  self_test
+  exit 0
+fi
+
+cd "$(git rev-parse --show-toplevel)"
+if [ "$#" -eq 0 ]; then
+  set -- $(find .github -type f \( -path '.github/workflows/*.yml' -o -path '.github/workflows/*.yaml' -o -name action.yml -o -name action.yaml \) 2>/dev/null | sort)
+fi
+status=0
+for f in "$@"; do
+  check_file "$f" || status=1
+done
+if [ "$status" -ne 0 ]; then
+  echo "check-workflows: pin each action by full commit SHA with its tag in a comment (gh api repos/<owner>/<repo>/git/ref/tags/<tag>)" >&2
+  exit 1
+fi
+echo "check-workflows: ok ($# files)"

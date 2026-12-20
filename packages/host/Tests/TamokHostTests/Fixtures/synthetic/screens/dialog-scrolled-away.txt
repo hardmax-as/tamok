@@ -1,0 +1,20 @@
+ Select an option:
+ ❯ 1. Run the tests
+   2. Skip
+⏺ Running the tests.
+  ⎿  PASS src/a.test.ts
+  ⎿  PASS src/b.test.ts
+  ⎿  PASS src/c.test.ts
+  ⎿  PASS src/d.test.ts
+  ⎿  PASS src/e.test.ts
+  ⎿  PASS src/f.test.ts
+  ⎿  PASS src/g.test.ts
+  ⎿  PASS src/h.test.ts
+  ⎿  PASS src/i.test.ts
+  ⎿  PASS src/j.test.ts
+  ⎿  PASS src/k.test.ts
+⏺ All 11 suites pass.
+
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ >                                                                            │
+╰──────────────────────────────────────────────────────────────────────────────╯

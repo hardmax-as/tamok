@@ -1,0 +1,153 @@
+{
+ "result": {
+  "active": {
+   "surface_ref": "surface:1000010000",
+   "surface_type": "terminal",
+   "tab_id": "43948D02-C326-430D-BEC2-EC7F03712247",
+   "tab_ref": "tab:1000010000",
+   "window_ref": "window:1000010000",
+   "workspace_id": "0D37367A-42C2-4BB1-B0B6-EED28B6FBC18",
+   "pane_id": "0820DE1C-02E9-4CE1-B999-124DD7FDAE26",
+   "is_browser_surface": false,
+   "window_id": "5BDEE0BB-D98E-4DA2-B43F-3F8D5DF5A3FA",
+   "pane_ref": "pane:1000010000",
+   "workspace_ref": "workspace:1000010000",
+   "surface_id": "43948D02-C326-430D-BEC2-EC7F03712247"
+  },
+  "windows": [
+   {
+    "selected_workspace_id": "0D37367A-42C2-4BB1-B0B6-EED28B6FBC18",
+    "id": "5BDEE0BB-D98E-4DA2-B43F-3F8D5DF5A3FA",
+    "workspaces": [
+     {
+      "ref": "workspace:1000010000",
+      "pinned": false,
+      "panes": [
+       {
+        "surfaces": [
+         {
+          "title": "~",
+          "id": "43948D02-C326-430D-BEC2-EC7F03712247",
+          "selected_in_pane": true,
+          "pane_ref": "pane:1000010000",
+          "selected": true,
+          "index_in_pane": 0,
+          "focused": true,
+          "type": "terminal",
+          "pane_id": "0820DE1C-02E9-4CE1-B999-124DD7FDAE26",
+          "ref": "surface:1000010000",
+          "render_health": "rendering",
+          "url": null,
+          "tty": "ttys034",
+          "index": 0
+         }
+        ],
+        "selected_surface_id": "43948D02-C326-430D-BEC2-EC7F03712247",
+        "focused": true,
+        "surface_ids": [
+         "43948D02-C326-430D-BEC2-EC7F03712247"
+        ],
+        "surface_refs": [
+         "surface:1000010000"
+        ],
+        "ref": "pane:1000010000",
+        "id": "0820DE1C-02E9-4CE1-B999-124DD7FDAE26",
+        "selected_surface_ref": "surface:1000010000",
+        "index": 0,
+        "surface_count": 1
+       }
+      ],
+      "id": "0D37367A-42C2-4BB1-B0B6-EED28B6FBC18",
+      "index": 0,
+      "description": null,
+      "selected": true,
+      "layout": {
+       "pane": {
+        "id": "0820DE1C-02E9-4CE1-B999-124DD7FDAE26",
+        "ref": "pane:1000010000"
+       }
+      },
+      "title": "~"
+     },
+     {
+      "description": null,
+      "id": "40043896-4FFB-42AB-9637-F341C78AFDAE",
+      "title": "claude-repo",
+      "selected": false,
+      "layout": {
+       "pane": {
+        "ref": "pane:1000010001",
+        "id": "60DA7816-A30D-40D0-876B-56940EC45BA1"
+       }
+      },
+      "pinned": false,
+      "ref": "workspace:1000010001",
+      "panes": [
+       {
+        "surface_ids": [
+         "8C099CBB-15C5-4688-8F6E-B0BE72BD6050",
+         "5E1A3C2B-7D4F-4A8E-9B6C-0F1E2D3C4B5A"
+        ],
+        "selected_surface_ref": "surface:1000010001",
+        "surface_count": 2,
+        "surfaces": [
+         {
+          "selected": true,
+          "index_in_pane": 0,
+          "tty": "ttys021",
+          "index": 0,
+          "type": "terminal",
+          "title": "✳ Fix the login bug",
+          "pane_id": "60DA7816-A30D-40D0-876B-56940EC45BA1",
+          "render_health": "not_started",
+          "focused": true,
+          "pane_ref": "pane:1000010001",
+          "url": null,
+          "id": "8C099CBB-15C5-4688-8F6E-B0BE72BD6050",
+          "ref": "surface:1000010001",
+          "selected_in_pane": true
+         },
+         {
+          "selected": false,
+          "index_in_pane": 1,
+          "tty": "ttys022",
+          "index": 1,
+          "type": "terminal",
+          "title": "codex",
+          "pane_id": "60DA7816-A30D-40D0-876B-56940EC45BA1",
+          "render_health": "not_started",
+          "focused": false,
+          "pane_ref": "pane:1000010001",
+          "url": null,
+          "id": "5E1A3C2B-7D4F-4A8E-9B6C-0F1E2D3C4B5A",
+          "ref": "surface:1000010002",
+          "selected_in_pane": false
+         }
+        ],
+        "ref": "pane:1000010001",
+        "id": "60DA7816-A30D-40D0-876B-56940EC45BA1",
+        "index": 0,
+        "surface_refs": [
+         "surface:1000010001",
+         "surface:1000010002"
+        ],
+        "focused": true,
+        "selected_surface_id": "8C099CBB-15C5-4688-8F6E-B0BE72BD6050"
+       }
+      ],
+      "index": 1
+     }
+    ],
+    "ref": "window:1000010000",
+    "visible": true,
+    "workspace_count": 2,
+    "selected_workspace_ref": "workspace:1000010000",
+    "index": 0,
+    "key": false
+   }
+  ],
+  "caller": null
+ },
+ "ok": true,
+ "id": "1"
+}

@@ -1,0 +1,28 @@
+{
+  "bundleData" : "IyB2MiBnaXQgYnVuZGxlCgo=",
+  "bundleRef" : "refs/heads/feat/session-handoff",
+  "note" : "Finish the failing test on the Linux host.",
+  "summary" : {
+    "baseCommit" : "fedcba9876543210fedcba9876543210fedcba98",
+    "bundleBytes" : 17,
+    "exportedAt" : "2026-11-27T16:00:00Z",
+    "headCommit" : "0123456789abcdef0123456789abcdef01234567",
+    "patchBytes" : 54,
+    "remoteURL" : "https://github.com/hardmax-as/tamok.git",
+    "repoName" : "tamok",
+    "sourceBranch" : "feat/session-handoff",
+    "uncommittedFileCount" : 1,
+    "unpushedCommitCount" : 2,
+    "untrackedBytes" : 15,
+    "untrackedFileCount" : 1
+  },
+  "uncommittedPatch" : "LS0tIGEvUkVBRE1FLm1kCisrKyBiL1JFQURNRS5tZApAQCAtMSArMSBAQAotb2xkCituZXcK",
+  "untrackedFiles" : [
+    {
+      "content" : "dmVyaWZ5IG9uIGxpbnV4",
+      "isExecutable" : false,
+      "relativePath" : "notes/todo.txt"
+    }
+  ],
+  "version" : 1
+}

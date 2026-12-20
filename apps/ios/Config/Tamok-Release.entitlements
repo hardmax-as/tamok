@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.application-groups</key>
+  <array><string>group.com.hardmax.tamok.inbox</string></array>
+  <key>aps-environment</key>
+  <string>production</string>
+  <!-- The app's own group first, so it stays the default for new items (the device token stays private
+       to the app); the second is shared with the Notification Service Extension for push preview keys
+       only (TAM-30). -->
+  <key>keychain-access-groups</key>
+  <array>
+    <string>$(AppIdentifierPrefix)com.hardmax.tamok</string>
+    <string>$(AppIdentifierPrefix)com.hardmax.tamok.push</string>
+  </array>
+</dict>
+</plist>

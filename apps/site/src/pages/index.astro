@@ -1,0 +1,870 @@
+---
+import night from "../assets/night.webp?url";
+import dawn from "../assets/dawn.webp?url";
+import inboxDark from "../assets/iphone-inbox-dark.webp?url";
+import inboxLight from "../assets/iphone-inbox-light.webp?url";
+import chatDark from "../assets/iphone-chat-dark.webp?url";
+import chatLight from "../assets/iphone-chat-light.webp?url";
+import replyDark from "../assets/iphone-reply-dark.webp?url";
+import replyLight from "../assets/iphone-reply-light.webp?url";
+import changesDark from "../assets/iphone-changes-dark.webp?url";
+import changesLight from "../assets/iphone-changes-light.webp?url";
+import tourDark from "../assets/iphone-tour-dark.mp4?url";
+import tourDarkPoster from "../assets/iphone-tour-dark.webp?url";
+import tourLight from "../assets/iphone-tour-light.mp4?url";
+import tourLightPoster from "../assets/iphone-tour-light.webp?url";
+import workspaceTerminalDark from "../assets/workspace-terminal-dark.webp?url";
+import workspaceTerminalLight from "../assets/workspace-terminal-light.webp?url";
+import workspaceInboxDark from "../assets/workspace-inbox-dark.webp?url";
+import workspaceInboxLight from "../assets/workspace-inbox-light.webp?url";
+import workspaceDiffDark from "../assets/workspace-diff-dark.webp?url";
+import workspaceDiffLight from "../assets/workspace-diff-light.webp?url";
+import workspaceLocalDark from "../assets/workspace-local-dark.webp?url";
+import workspaceLocalLight from "../assets/workspace-local-light.webp?url";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { buildChangelogReleases } from "../lib/changelog";
+
+const releases = buildChangelogReleases();
+const latestWorkspace = releases.find((r) => r.platform === "workspace");
+const latestIphone = releases.find((r) => r.platform === "iphone");
+---
+
+<BaseLayout
+  title="Tamok — Native All-in-One Cockpit for Coding Agents on Mac & iPhone"
+  description="Free, open-source (Apache-2.0) native Swift workspace for macOS and iPhone companion for Claude Code, Codex, Gemini, OpenCode, Pi, and local LLMs — backed by rosta persistent terminals (46 MiB RAM idle, 51 MiB full stack) over your own Tailscale network."
+  canonicalPath="/"
+  isHome={true}
+>
+  <main id="home">
+    <section
+      class="hero"
+      aria-labelledby="title"
+      style={`--night:url("${night}");--dawn:url("${dawn}")`}
+    >
+      <canvas aria-hidden="true"></canvas>
+      <div class="hero-copy">
+        <p class="platform">
+          Free &amp; Open-Source · Apache-2.0 · Native macOS &amp; iPhone
+        </p>
+        <h1 id="title">
+          Your agents,<br />on <em>Mac</em> &amp; <em>iPhone.</em>
+        </h1>
+        <p>
+          All-in-one native Swift workspace (46 MiB RAM idle · 51 MiB full stack
+          vs. 256–871 MiB Electron) with <strong>rosta</strong> persistent
+          terminals that survive restarts and upgrades — paired directly with
+          iPhone over Tailscale.
+        </p>
+        <ul class="hero-pillars" aria-label="Key advantages">
+          <li>Native Swift · 46 MiB idle</li>
+          <li>rosta · 1.02 MiB/tab</li>
+          <li>Sessions survive restarts</li>
+          <li>Free &amp; Open-Source</li>
+        </ul>
+        <div class="hero-links">
+          <a
+            class="button"
+            href="https://tamok-notify.hardmax.no/v1/download/macos/latest?source=site"
+          >
+            <span>Download for Mac</span>
+            <span class="stat-pill stat-pill-dark" data-dl-count hidden></span>
+          </a>
+          <a
+            class="app-store-btn"
+            href="https://apps.apple.com/app/id6840112966"
+            rel="noopener noreferrer"
+            aria-label="Download Tamok for iPhone on the App Store"
+          >
+            <svg width="16" height="19" viewBox="0 0 17 20" fill="currentColor" aria-hidden="true">
+              <path d="M13.54 10.62c-.02-2.06 1.68-3.05 1.76-3.1-.96-1.4-2.45-1.59-2.98-1.61-1.26-.13-2.47.74-3.11.74-.64 0-1.63-.72-2.68-.7-1.38.02-2.65.8-3.36 2.04-1.44 2.49-.37 6.18 1.03 8.2.68.99 1.5 2.1 2.57 2.06 1.03-.04 1.42-.67 2.67-.67 1.25 0 1.6.67 2.69.65 1.11-.02 1.81-1.01 2.49-2 .79-1.15 1.11-2.26 1.13-2.32-.02-.01-2.18-.84-2.21-3.29ZM11.5 4.53c.57-.69.95-1.65.85-2.6-.82.03-1.82.55-2.4 1.24-.52.6-.98 1.58-.86 2.51.91.07 1.84-.46 2.41-1.15Z"/>
+            </svg>
+            <span class="app-store-text">
+              <small>Download on the</small>
+              <strong>App Store</strong>
+            </span>
+          </a>
+          <a
+            class="button-ghost"
+            href="https://github.com/hardmax-as/tamok"
+            rel="noopener noreferrer"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55 0-.27-.01-1-.02-1.96-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.76 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.66.79.55A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+            </svg>
+            <span>Star on GitHub</span>
+            <span class="stat-pill" data-gh-stars hidden></span>
+          </a>
+        </div>
+        <p class="terms">
+          macOS 26+ &amp; iOS 26+ · Direct over Tailscale ·{" "}
+          <a href="/docs">Read Docs</a>
+        </p>
+        <div class="controls">
+          <fieldset>
+            <legend class="sr">Scene and app appearance</legend>
+            <label
+              ><input type="radio" name="scene" value="night" checked />Polar
+              night</label
+            >
+            <label><input type="radio" name="scene" value="dawn" />Dawn</label>
+          </fieldset>
+          <button
+            hidden
+            id="motion"
+            aria-pressed="true"
+            aria-label="Animate mountain scene and app preview"
+            >Motion</button
+          >
+        </div>
+      </div>
+
+      <div
+        class="hero-stage"
+        id="hero-stage"
+        data-view="tour"
+        data-mac="terminal"
+        data-state="idle"
+        role="region"
+        aria-label="Interactive synchronized preview: real Tamok Workspace on Mac and Tamok for iPhone screens from Demo Mode"
+      >
+        <figure class="hs-mac">
+          <div class="hs-mac-screen">
+            <div class="hs-mac-layer" data-hs-mac-layer="terminal">
+              <img
+                class="media-night"
+                src={workspaceTerminalDark}
+                width="1600"
+                height="956"
+                fetchpriority="high"
+                decoding="async"
+                alt="Tamok Workspace on macOS in Tamokdalen appearance: compact sidebar on polar-ui fix/login-redirect and live Claude Code terminal in rosta."
+              />
+              <img
+                class="media-dawn"
+                src={workspaceTerminalLight}
+                width="1600"
+                height="956"
+                loading="lazy"
+                decoding="async"
+                alt="Tamok Workspace on macOS in Light appearance: compact sidebar on polar-ui fix/login-redirect and live Claude Code terminal in rosta."
+              />
+              <div class="hs-mac-live-prompt" data-hs-mac-live hidden>
+                <span class="hs-mac-live-text" data-hs-mac-live-text></span><span
+                  class="hs-mac-cursor"
+                  aria-hidden="true"></span>
+              </div>
+              <pre
+                class="hs-mac-reply-log"
+                data-hs-mac-reply-log
+                hidden></pre>
+            </div>
+
+            <div class="hs-mac-layer" data-hs-mac-layer="inbox">
+              <img
+                class="media-night"
+                src={workspaceInboxDark}
+                width="1600"
+                height="956"
+                loading="lazy"
+                decoding="async"
+                alt="Tamok Workspace Inbox in Tamokdalen appearance: sessions grouped by Needs you, Failed, Working, and Idle, synced with iPhone."
+              />
+              <img
+                class="media-dawn"
+                src={workspaceInboxLight}
+                width="1600"
+                height="956"
+                loading="lazy"
+                decoding="async"
+                alt="Tamok Workspace Inbox in Light appearance: sessions grouped by Needs you, Failed, Working, and Idle, synced with iPhone."
+              />
+            </div>
+
+            <div class="hs-mac-layer" data-hs-mac-layer="diff">
+              <img
+                class="media-night"
+                src={workspaceDiffDark}
+                width="1600"
+                height="956"
+                loading="lazy"
+                decoding="async"
+                alt="Tamok Workspace Changes and Diff inspector in Tamokdalen appearance: syntax-highlighted diff of src/auth/redirect.ts with Unified and Split toggles."
+              />
+              <img
+                class="media-dawn"
+                src={workspaceDiffLight}
+                width="1600"
+                height="956"
+                loading="lazy"
+                decoding="async"
+                alt="Tamok Workspace Changes and Diff inspector in Light appearance: syntax-highlighted diff of src/auth/redirect.ts with Unified and Split toggles."
+              />
+            </div>
+
+            <span class="hs-callout" data-hs-callout aria-hidden="true">
+              <i></i><span data-hs-callout-text
+                >polar-ui · fix/login-redirect · live in rosta</span
+              >
+            </span>
+            <span class="hs-signal" aria-hidden="true"></span>
+          </div>
+        </figure>
+
+        <div class="hs-phone">
+          <div class="hs-phone-screen">
+            <div class="hs-view" data-hs-layer="tour">
+              <video
+                class="hs-video media-night"
+                data-hs-video
+                muted
+                playsinline
+                preload="metadata"
+                poster={tourDarkPoster}
+                src={tourDark}
+                aria-label="Recording of Tamok for iPhone in Demo Mode, dark appearance: opening a waiting Claude session and approving a tool call."
+              ></video>
+              <video
+                class="hs-video media-dawn"
+                data-hs-video
+                muted
+                playsinline
+                preload="none"
+                poster={tourLightPoster}
+                src={tourLight}
+                aria-label="Recording of Tamok for iPhone in Demo Mode, light appearance: opening a waiting Claude session and approving a tool call."
+              ></video>
+              <button type="button" class="hs-play" data-hs-play hidden
+                >Play tour</button
+              >
+            </div>
+            <div class="hs-view" data-hs-layer="inbox">
+              <img
+                class="media-night"
+                src={inboxDark}
+                width="540"
+                height="1174"
+                decoding="async"
+                alt="Tamok for iPhone inbox in dark appearance: paired Macs, Claude and Codex usage limits, and two sessions under Needs you."
+              />
+              <img
+                class="media-dawn"
+                src={inboxLight}
+                width="540"
+                height="1174"
+                loading="lazy"
+                decoding="async"
+                alt="Tamok for iPhone inbox in light appearance: paired Macs, Claude and Codex usage limits, and two sessions under Needs you."
+              />
+            </div>
+            <div class="hs-view" data-hs-layer="approve">
+              <img
+                class="media-night hs-approve-img"
+                src={chatDark}
+                width="540"
+                height="1174"
+                decoding="async"
+                alt="Tamok for iPhone chat in dark appearance: Claude asks to run npm test, with Deny and Allow once buttons."
+              />
+              <img
+                class="media-dawn hs-approve-img"
+                src={chatLight}
+                width="540"
+                height="1174"
+                loading="lazy"
+                decoding="async"
+                alt="Tamok for iPhone chat in light appearance: Claude asks to run npm test, with Deny and Allow once buttons."
+              />
+              <img
+                class="media-night hs-reply-img"
+                src={replyDark}
+                width="540"
+                height="1174"
+                loading="lazy"
+                decoding="async"
+                alt="Tamok for iPhone chat composer in dark appearance: live reply bar ready to stream into the Mac terminal."
+              />
+              <img
+                class="media-dawn hs-reply-img"
+                src={replyLight}
+                width="540"
+                height="1174"
+                loading="lazy"
+                decoding="async"
+                alt="Tamok for iPhone chat composer in light appearance: live reply bar ready to stream into the Mac terminal."
+              />
+              <button
+                type="button"
+                class="hs-hot hs-hot-allow"
+                data-hs-allow
+                tabindex="-1">Allow once</button
+              >
+              <button
+                type="button"
+                class="hs-hot hs-hot-deny"
+                data-hs-deny
+                tabindex="-1">Deny</button
+              >
+              <span class="hs-coach" aria-hidden="true">Tap Allow or type below</span>
+              <button
+                type="button"
+                class="hs-open-reply"
+                data-hs-open-reply
+                tabindex="-1">Or try live typing →</button
+              >
+              <div class="hs-phone-sent" data-hs-phone-sent hidden></div>
+              <form class="hs-reply-form" data-hs-reply-form>
+                <label class="sr" for="hs-reply-input"
+                  >Type a reply on iPhone to mirror live into the Mac terminal</label
+                >
+                <input
+                  id="hs-reply-input"
+                  type="text"
+                  maxlength="64"
+                  autocomplete="off"
+                  placeholder="Type here → mirrors to Mac…"
+                  data-hs-reply-input
+                />
+                <button type="submit" aria-label="Send reply to Mac">↑</button>
+              </form>
+              <p class="hs-toast" data-hs-toast aria-live="polite"></p>
+            </div>
+            <div class="hs-view" data-hs-layer="diff">
+              <img
+                class="media-night"
+                src={changesDark}
+                width="680"
+                height="1479"
+                decoding="async"
+                alt="Tamok for iPhone Changes tab in dark appearance: branch status, PR #128 checks with e2e running and lint and unit passing, and the changed files."
+              />
+              <img
+                class="media-dawn"
+                src={changesLight}
+                width="680"
+                height="1479"
+                loading="lazy"
+                decoding="async"
+                alt="Tamok for iPhone Changes tab in light appearance: branch status, PR #128 checks with e2e running and lint and unit passing, and the changed files."
+              />
+            </div>
+            <span class="hs-island" aria-hidden="true"></span>
+          </div>
+        </div>
+
+        <div class="hs-dock">
+          <div class="hs-steps" role="group" aria-label="Choose a synchronized preview">
+            <button type="button" data-hs-step="tour" aria-pressed="true"
+              >Live tour</button
+            >
+            <button type="button" data-hs-step="inbox" aria-pressed="false"
+              >Inbox</button
+            >
+            <button type="button" data-hs-step="approve" aria-pressed="false"
+              >Approve &amp; Reply</button
+            >
+            <button type="button" data-hs-step="diff" aria-pressed="false"
+              >Diff &amp; CI</button
+            >
+          </div>
+          <div class="hs-quick-row" aria-label="Try live iPhone to Mac typing">
+            <span class="hs-quick-label">Try live typing:</span>
+            <button
+              type="button"
+              class="hs-quick-chip"
+              data-hs-quick="Add a regression test for ?returnTo=/checkout"
+              >"Add query-param test"</button
+            >
+            <button
+              type="button"
+              class="hs-quick-chip"
+              data-hs-quick="Summarize the diff before I push"
+              >"Summarize the diff"</button
+            >
+          </div>
+          <p class="hs-link" data-hs-link aria-live="polite">
+            <span class="hs-link-dot" aria-hidden="true"></span>
+            <span data-hs-link-text>Tailscale · direct · 12 ms</span>
+          </p>
+          <p class="hs-caption" data-hs-caption>
+            Real Demo Mode recording: open a waiting Claude session on iPhone
+            while it runs locally in rosta on your Mac.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="agnostic" class="agnostic-section" aria-labelledby="agnostic-title">
+      <div class="agnostic-header">
+        <div>
+          <p class="eyebrow">Agnostic by design · Any agent · Any terminal · Local or cloud</p>
+          <h2 id="agnostic-title">Works with every agent and terminal you already use.</h2>
+          <p class="strip-lead">
+            Keep your workflow — or move into Tamok Workspace at your own pace.{" "}
+            <code>tamok-host</code> discovers live sessions across 13+ terminal
+            multiplexers and desktop workspaces, tracks every major coding agent,
+            and launches local models on Apple Silicon out of the box.
+          </p>
+        </div>
+        <div class="strip-meta">
+          <span>macOS 26+ · iOS 26+ · Linux host preview</span>
+          <span>Free &amp; Open-Source · Apache-2.0</span>
+          {
+            latestWorkspace && latestIphone && (
+              <a href="/changelog">
+                Latest: Workspace {latestWorkspace.version} · iPhone{" "}
+                {latestIphone.version} →
+              </a>
+            )
+          }
+        </div>
+      </div>
+
+      <div class="compat-grid">
+        <div class="compat-card">
+          <h3>Coding agents (first-class + 25 CLIs)</h3>
+          <div class="pill-wrap">
+            <span class="pill pill-accent">Claude Code</span>
+            <span class="pill pill-accent">OpenAI Codex</span>
+            <span class="pill pill-accent">Gemini (agy)</span>
+            <span class="pill pill-accent">OpenCode</span>
+            <span class="pill pill-accent">Pi</span>
+            <span class="pill">+25 recognized CLIs</span>
+          </div>
+          <p>
+            Hooks, OSC 7501, transcripts, live usage limits, per-account switching,
+            and mid-run model &amp; reasoning-effort controls.
+          </p>
+        </div>
+
+        <div class="compat-card">
+          <h3>Terminals, multiplexers &amp; workspaces</h3>
+          <div class="pill-wrap">
+            <span class="pill pill-accent">rosta</span>
+            <span class="pill">tmux</span>
+            <span class="pill">zmx</span>
+            <span class="pill">Zellij</span>
+            <span class="pill">cmux</span>
+            <span class="pill">kitty</span>
+            <span class="pill">WezTerm</span>
+            <span class="pill">herdr</span>
+            <span class="pill">Rex</span>
+            <span class="pill">Orca</span>
+            <span class="pill">SupaCode</span>
+            <span class="pill">T3 Code</span>
+            <span class="pill">Paradev</span>
+            <span class="pill">Plain terminals</span>
+          </div>
+          <p>
+            Every adapter sits behind one tested interface — Tamok never
+            redirects <code>~/.claude</code> or <code>~/.codex</code> and
+            coexists cleanly with your existing setup.
+          </p>
+        </div>
+      </div>
+
+      <div class="local-showcase">
+        <div class="local-copy">
+          <p class="eyebrow">Local LLMs on Apple Silicon</p>
+          <h3>Run Claude Code, Codex &amp; OpenCode completely offline.</h3>
+          <p>
+            Pick any model from <strong>Ollama</strong>, <strong>LM Studio</strong>,{" "}
+            <strong>MLX</strong>, or <strong>llama.cpp</strong> inside Tamok
+            Workspace — zero API keys, zero cloud tokens, still steerable from
+            iPhone over your local network.
+          </p>
+          <ul class="local-examples">
+            <li>
+              <code>Ollama · qwen3-coder:30b</code> — run Claude Code, Codex, and
+              OpenCode side-by-side on one MacBook (shown right).
+            </li>
+            <li>
+              <code>LM Studio / MLX</code> — instant local endpoint detection with
+              one-click agent launch in any worktree.
+            </li>
+            <li>
+              <code>llama.cpp</code> — point any repo at your own local server
+              while keeping full diff, PR, and iPhone push support.
+            </li>
+          </ul>
+        </div>
+        <figure class="mac-shot">
+          <img
+            class="media-night"
+            src={workspaceLocalDark}
+            loading="lazy"
+            decoding="async"
+            width="1600"
+            height="1000"
+            alt="Three coding agents (Claude Code, Codex, and OpenCode) running side-by-side in Tamok Workspace powered by local qwen3-coder:30b via Ollama."
+          />
+          <img
+            class="media-dawn"
+            src={workspaceLocalLight}
+            loading="lazy"
+            decoding="async"
+            width="1600"
+            height="1000"
+            alt="Three coding agents (Claude Code, Codex, and OpenCode) running side-by-side in Tamok Workspace in Light mode powered by local qwen3-coder:30b via Ollama."
+          />
+          <figcaption>
+            Real capture: Claude Code, Codex, and OpenCode running in parallel
+            against local <code>qwen3-coder:30b</code> via Ollama in Tamok Workspace.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="iphone" class="iphone-features">
+      <div class="iphone-intro">
+        <p class="eyebrow">Tamok for iPhone</p>
+        <h2>Find the session that needs you.</h2>
+        <p>
+          The inbox groups every session on every paired Mac by status —{" "}
+          <strong>Needs you</strong>, <strong>Working</strong>,{" "}
+          <strong>Failed</strong>, and <strong>Idle</strong> — with instant
+          push alerts that auto-clear from your Lock Screen as soon as you answer
+          on Mac.
+        </p>
+        <div class="cta-row">
+          <a
+            class="app-store-btn"
+            href="https://apps.apple.com/app/id6840112966"
+            rel="noopener noreferrer"
+            aria-label="Download Tamok for iPhone on the App Store"
+          >
+            <svg width="16" height="19" viewBox="0 0 17 20" fill="currentColor" aria-hidden="true">
+              <path d="M13.54 10.62c-.02-2.06 1.68-3.05 1.76-3.1-.96-1.4-2.45-1.59-2.98-1.61-1.26-.13-2.47.74-3.11.74-.64 0-1.63-.72-2.68-.7-1.38.02-2.65.8-3.36 2.04-1.44 2.49-.37 6.18 1.03 8.2.68.99 1.5 2.1 2.57 2.06 1.03-.04 1.42-.67 2.67-.67 1.25 0 1.6.67 2.69.65 1.11-.02 1.81-1.01 2.49-2 .79-1.15 1.11-2.26 1.13-2.32-.02-.01-2.18-.84-2.21-3.29ZM11.5 4.53c.57-.69.95-1.65.85-2.6-.82.03-1.82.55-2.4 1.24-.52.6-.98 1.58-.86 2.51.91.07 1.84-.46 2.41-1.15Z"/>
+            </svg>
+            <span class="app-store-text">
+              <small>Download on the</small>
+              <strong>App Store</strong>
+            </span>
+          </a>
+          <a href="/docs/iphone">iPhone guide</a>
+        </div>
+      </div>
+      <ul class="feature-grid">
+        <li>
+          <h3>Markdown Chat, Terminal &amp; Changes</h3>
+          <p>
+            Read rich Markdown replies with syntax-highlighted code blocks,
+            follow the live terminal, and review diffs with PR checks, commit,
+            and push.
+          </p>
+        </li>
+        <li>
+          <h3>Live controls &amp; live typing</h3>
+          <p>
+            Approve permission cards with one tap, stream typed or dictated
+            drafts live into the Mac terminal, and switch models mid-run.
+          </p>
+        </li>
+        <li>
+          <h3>Usage &amp; resource telemetry</h3>
+          <p>
+            Claude, Codex, and Gemini usage limits with reset times on top of
+            the inbox, plus live CPU/RAM per session and remote worktree cleanup.
+          </p>
+        </li>
+        <li>
+          <h3>Inline Voice &amp; Background Read Aloud</h3>
+          <p>
+            One-tap live speech-to-text with waveform visualization and
+            hands-free Read Aloud with Previous/Next and Lock Screen playback.
+          </p>
+        </li>
+        <li>
+          <h3>Try it without a Mac</h3>
+          <p>
+            Tap <strong>Try the demo</strong> on first launch to explore every
+            screen with sample sessions before pairing anything.
+          </p>
+        </li>
+        <li>
+          <h3>1-scan QR pairing</h3>
+          <p>
+            Scan the QR code from Workspace once; your phone talks directly to
+            your Mac over your own Tailscale tailnet.
+          </p>
+        </li>
+      </ul>
+    </section>
+
+    <section id="workspace" class="workspace-showcase">
+      <div class="workspace-copy">
+        <p class="eyebrow">Tamok Workspace · macOS</p>
+        <h2>Native all-in-one workspace for parallel agents.</h2>
+        <p>
+          Built in native SwiftUI and AppKit for macOS 26 Liquid Glass (46 MiB
+          RAM idle · 51 MiB full stack vs. 256–871 MiB Electron workspaces) —
+          with{" "}
+          <strong>Tamokdalen</strong>, <strong>Dark</strong>,{" "}
+          <strong>Light</strong>, and <strong>System</strong> backdrops.
+        </p>
+        <ul class="feature-list">
+          <li>
+            <strong>Actionable PR, CI &amp; Rich Diff Inspector:</strong>{" "}
+            syntax-highlighted Unified &amp; Split diffs, <code>⌘F</code> search,
+            inline review comments, Merge/Ready/Close PR, Re-run Failed Jobs,
+            and Copy/Send Failed CI Logs.
+          </li>
+          <li>
+            <strong>Keyboard-first ergonomics:</strong> Command Palette (
+            <code>⌘P</code> with <code>#123</code> PR and <code>path:line</code>{" "}
+            jump), <code>⇧⌘T</code> Undo Close, <code>⌥⌘J</code> Next Needs-You,{" "}
+            <code>tamok.json</code> trust-gated setup/run scripts (<code>⌘R</code>
+            ), APFS copy-on-write worktrees, and reversible worktree archiving.
+          </li>
+          <li>
+            <strong>Complete daily cockpit:</strong> macOS notifications &amp;
+            live Dock badge, Broadcast (<code>⇧⌘B</code>), Resume Conversation (
+            <code>⇧⌘R</code>), Keep Awake, Direct SSH Worktrees, tear-off
+            terminal windows, and automatic Sparkle updates.
+          </li>
+        </ul>
+        <div class="cta-row">
+          <a
+            class="button"
+            href="https://tamok-notify.hardmax.no/v1/download/macos/latest?source=site"
+            >Download macOS DMG</a
+          >
+          <div class="scene-inline" role="group" aria-label="Workspace appearance">
+            <button type="button" data-scene-toggle="night" aria-pressed="true"
+              >Tamokdalen</button
+            >
+            <button type="button" data-scene-toggle="dawn" aria-pressed="false"
+              >Light</button
+            >
+          </div>
+        </div>
+      </div>
+      <figure class="mac-shot">
+        <img
+          class="media-night"
+          src={workspaceDiffDark}
+          loading="lazy"
+          decoding="async"
+          width="1600"
+          height="956"
+          alt="Full Tamok Workspace window in Tamokdalen appearance showing worktrees, Claude Code in rosta, and the syntax-highlighted Changes and Diff inspector."
+        />
+        <img
+          class="media-dawn"
+          src={workspaceDiffLight}
+          loading="lazy"
+          decoding="async"
+          width="1600"
+          height="956"
+          alt="Full Tamok Workspace window in Light appearance showing worktrees, Claude Code in rosta, and the syntax-highlighted Changes and Diff inspector."
+        />
+        <figcaption>
+          Real Workspace capture — follows Polar night / Dawn across the whole page.
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="control" class="principles" aria-labelledby="control-title">
+      <div>
+        <p class="eyebrow">Explicit control · Built-in trust</p>
+        <h2 id="control-title">Watch freely. Type only on tap.</h2>
+      </div>
+      <ol class="principle-list">
+        <li>
+          <span class="principle-mark" aria-hidden="true">01</span>
+          <h3>Reading is passive</h3>
+          <p>
+            Session lists, transcripts, terminal screens, diffs, and PR checks
+            are mirrored read-only. Inspecting never alters a running agent.
+          </p>
+        </li>
+        <li>
+          <span class="principle-mark" aria-hidden="true">02</span>
+          <h3>Writing waits for you</h3>
+          <p>
+            Approvals, replies, interrupts, and <code>tamok.json</code> scripts
+            only run after an explicit user tap. Zero auto-approve, zero hidden
+            background typing.
+          </p>
+        </li>
+        <li>
+          <span class="principle-mark" aria-hidden="true">03</span>
+          <h3>Your machines, your tailnet</h3>
+          <p>
+            Phone and Mac talk directly over Tailscale. Optional push alerts
+            carry minimal metadata or end-to-end encrypted previews (ChaChaPoly).
+          </p>
+        </li>
+      </ol>
+    </section>
+
+    <div class="details">
+      <section id="rosta">
+        <p class="eyebrow">rosta · Open-source Zig terminal backend</p>
+        <h2>Shells that survive restarts and upgrades.</h2>
+        <p>
+          <strong>rosta</strong> (Zig + <code>libghostty-vt</code>, named after
+          Rostadalen in Målselv alongside Tamokdalen) is Tamok's bundled
+          terminal multiplexer. Close or upgrade Workspace, reconnect after
+          sleep, or reopen a closed tab with <code>⇧⌘T</code> — your Claude,
+          Codex, and Gemini sessions keep running untouched.
+        </p>
+        <div class="table-scroll">
+          <table class="bench-table">
+            <caption class="sr"
+              >Apple M5 Pro measurements comparing rosta against zmx 0.8.1 and
+              tmux 3.8</caption
+            >
+            <thead>
+              <tr>
+                <th scope="col">Per session (M5 Pro)</th>
+                <th scope="col">rosta</th>
+                <th scope="col">zmx 0.8.1</th>
+                <th scope="col">tmux 3.8</th>
+                <th scope="col">vs zmx</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Detached memory</td>
+                <td>1.09 MiB</td>
+                <td>3.02 MiB</td>
+                <td>3.43 MiB</td>
+                <td class="delta">−64%</td>
+              </tr>
+              <tr>
+                <td>Attached (in-process / CLI)</td>
+                <td>1.16 / 2.41 MiB</td>
+                <td>4.47 MiB</td>
+                <td>7.21 MiB</td>
+                <td class="delta">−74% / −46%</td>
+              </tr>
+              <tr>
+                <td>PTY echo p50</td>
+                <td>0.282 ms</td>
+                <td>0.341 ms</td>
+                <td>0.369 ms</td>
+                <td class="delta">−17%</td>
+              </tr>
+              <tr>
+                <td>PTY echo p95</td>
+                <td>0.390 ms</td>
+                <td>0.472 ms</td>
+                <td>0.514 ms</td>
+                <td class="delta">−17%</td>
+              </tr>
+              <tr>
+                <td>32 idle sessions†</td>
+                <td>34.8 MiB</td>
+                <td>98.9 MiB</td>
+                <td>2.8 MiB*</td>
+                <td class="delta">−65%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="bench-note">
+          Re-verified on a neutral GitHub-hosted Apple silicon VM (
+          <code>macos-26</code>, 9 multiplexers incl. <code>zmx 1.0.2</code>,
+          36,000 keys): rosta posted the smallest attached footprint (
+          <strong>1.02 MiB</strong> detached / <strong>1.05 MiB</strong>{" "}
+          attached) and lowest VT-stateful echo latency (
+          <strong>0.219 ms</strong> p50 / <strong>0.329 ms</strong> p95). With
+          16 tabs open, Workspace used <strong>160.4 MiB</strong> total
+          including keepers and shells (−22% vs <code>zmx</code>) at{" "}
+          <strong>16.8 ms</strong> key-to-glyph p50. † 32-session idle scaling.
+          * <code>tmux</code> shares one server process. Full methodology:{" "}
+          <a href="/docs/benchmarks">Docs → Benchmarks</a>.
+        </p>
+      </section>
+
+      <section id="setup">
+        <p class="eyebrow">Getting started · 3-minute setup</p>
+        <h2>Pair your Mac or Linux host with iPhone.</h2>
+        <p>
+          <strong>Tamok Workspace</strong> ships as a signed, notarized macOS
+          DMG with <code>tamok-host</code> and <strong>rosta</strong> bundled
+          inside (macOS 26+, Universal2). You can also build{" "}
+          <code>tamok-host</code> from source on <strong>macOS</strong> or{" "}
+          <strong>Linux</strong> (preview, <code>x86_64</code> &amp;{" "}
+          <code>aarch64</code>). Free and open-source under Apache-2.0.
+        </p>
+        <ol>
+          <li>
+            <strong>Install Workspace:</strong> download{" "}
+            <a
+              href="https://tamok-notify.hardmax.no/v1/download/macos/latest?source=site"
+              >Tamok Workspace</a
+            > (macOS 26+) and drag it to Applications.
+          </li>
+          <li>
+            <strong>Connect over Tailscale:</strong> open{" "}
+            <strong>Local Host Setup</strong> in Workspace, enable the host, and
+            click <strong>Publish on Tailscale &amp; Show QR</strong>.
+          </li>
+          <li>
+            <strong>Pair iPhone:</strong> install{" "}
+            <a
+              href="https://apps.apple.com/app/id6840112966"
+              rel="noopener noreferrer">Tamok for iPhone</a
+            > from the App Store and scan the QR code — or tap{" "}
+            <strong>Try the demo</strong> right away.
+          </li>
+        </ol>
+        <div class="cta-row">
+          <a
+            class="button"
+            href="https://tamok-notify.hardmax.no/v1/download/macos/latest?source=site"
+            >Download for Mac</a
+          >
+          <a
+            class="app-store-btn"
+            href="https://apps.apple.com/app/id6840112966"
+            rel="noopener noreferrer"
+            aria-label="Download Tamok for iPhone on the App Store"
+          >
+            <svg width="15" height="18" viewBox="0 0 17 20" fill="currentColor" aria-hidden="true">
+              <path d="M13.54 10.62c-.02-2.06 1.68-3.05 1.76-3.1-.96-1.4-2.45-1.59-2.98-1.61-1.26-.13-2.47.74-3.11.74-.64 0-1.63-.72-2.68-.7-1.38.02-2.65.8-3.36 2.04-1.44 2.49-.37 6.18 1.03 8.2.68.99 1.5 2.1 2.57 2.06 1.03-.04 1.42-.67 2.67-.67 1.25 0 1.6.67 2.69.65 1.11-.02 1.81-1.01 2.49-2 .79-1.15 1.11-2.26 1.13-2.32-.02-.01-2.18-.84-2.21-3.29ZM11.5 4.53c.57-.69.95-1.65.85-2.6-.82.03-1.82.55-2.4 1.24-.52.6-.98 1.58-.86 2.51.91.07 1.84-.46 2.41-1.15Z"/>
+            </svg>
+            <span class="app-store-text">
+              <small>Download on the</small>
+              <strong>App Store</strong>
+            </span>
+          </a>
+          <a href="/docs/quickstart">Quickstart</a>
+          <a
+            class="icon-link"
+            href="https://www.youtube.com/@tamokapp"
+            rel="noopener noreferrer"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31.3 31.3 0 0 0 0 12a31.3 31.3 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1A31.3 31.3 0 0 0 24 12a31.3 31.3 0 0 0-.5-5.8ZM9.6 15.6V8.4l6.3 3.6-6.3 3.6Z"/>
+            </svg>
+            <span>YouTube</span>
+          </a>
+        </div>
+
+        <aside class="njunis-banner" aria-label="Companion integration: Njunis">
+          <div>
+            <p class="eyebrow">Optional companion · Also by Hardmax AS</p>
+            <h3>Bill agent hours to clients? Pair Tamok with Njunis.</h3>
+            <p>
+              <strong>Njunis</strong> automatically measures background work from
+              Claude Code, Codex, OpenCode, and Zed per repository and client —
+              with one-click verified setup right inside Tamok Settings and live
+              Today totals on iPhone.
+            </p>
+          </div>
+          <a
+            class="button-ghost"
+            href="https://njunis.app"
+            rel="noopener noreferrer">Explore njunis.app →</a
+          >
+        </aside>
+      </section>
+    </div>
+  </main>
+  <script>
+    import "../hero";
+    import "../hero-stage";
+  </script>
+</BaseLayout>

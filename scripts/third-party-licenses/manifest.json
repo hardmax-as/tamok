@@ -1,0 +1,77 @@
+{
+  "about": "Licence texts for components that ship without their own licence files: the Zig 0.17.1 archive's standard library and compiler-rt compiled into tamok-keeper and rosta-attach, and the prebuilt libghostty-vt 1.0.2 XCFramework linked into tamok-keeper (prototypes/keeper-m0/fetch.sh). The libghostty-vt third-party list is Ghostty's deps/libghostty-vt-third-party.json at tag vt-1.0.2 (entries with \"use\": \"linked\"). Fetched and checked on 2026-12-16; scripts/generate-third-party-notices verifies each SHA-256.",
+  "components": [
+    {
+      "title": "Zig standard library and compiler-rt",
+      "version": "0.17.1",
+      "license": "MIT",
+      "used_in": ["rosta keeper (tamok-keeper, bundled in Tamok Workspace)"],
+      "source": "https://ziglang.org/download/0.17.1/zig-aarch64-macos-0.17.1.tar.xz (LICENSE in the archive)",
+      "files": {
+        "zig-0.17.1/LICENSE": "5c537d6853e005298a285d508cff9ac7192cea23576c840d485b2b586a7ff177"
+      }
+    },
+    {
+      "title": "libghostty-vt",
+      "version": "1.0.2",
+      "license": "MIT",
+      "used_in": ["rosta keeper (tamok-keeper, bundled in Tamok Workspace)"],
+      "source": "https://github.com/ghostty-org/ghostty/tree/vt-1.0.2 (LICENSE)",
+      "files": {
+        "libghostty-vt-1.0.2/LICENSE": "386211873e5b7a02f663ae4d7adf96285999f91608f8f9f31fecfd0f4095e6f1"
+      }
+    },
+    {
+      "title": "Highway (in libghostty-vt)",
+      "version": "1.2.0",
+      "license": "Apache-2.0 OR BSD-3-Clause; distributed here under BSD-3-Clause",
+      "used_in": ["rosta keeper (tamok-keeper, bundled in Tamok Workspace)"],
+      "source": "https://deps.files.ghostty.org/highway-66486a10623fa0d72fe91260f96c892e41aceb06.tar.gz (SHA-256 87d4f8893ef4e08f224973608ffebf94268a81380ba79c12e8841968c80aa212, LICENSE-BSD3)",
+      "files": {
+        "highway-1.2.0/LICENSE-BSD3": "d25e82e26acd42ca3ccc9993622631163425b869b9e16284226d534cff6470f2"
+      }
+    },
+    {
+      "title": "simdutf (in libghostty-vt)",
+      "version": "9.0.0",
+      "license": "Apache-2.0 OR MIT; distributed here under MIT",
+      "used_in": ["rosta keeper (tamok-keeper, bundled in Tamok Workspace)"],
+      "source": "https://github.com/ghostty-org/ghostty/tree/vt-1.0.2/pkg/simdutf/vendor (LICENSE-MIT)",
+      "files": {
+        "simdutf-9.0.0/LICENSE-MIT": "fc8dbc04e03ad4efc08a647ffe7f995b811a95bc04c0e85a56d5277c6593fa5f"
+      }
+    },
+    {
+      "title": "translate-c (in libghostty-vt)",
+      "version": "2.0.0",
+      "license": "MIT",
+      "used_in": ["rosta keeper (tamok-keeper, bundled in Tamok Workspace)"],
+      "source": "https://deps.files.ghostty.org/translate_c-02ff0c523fb92a38939b04d0145c4a9602a74d56.tar.gz (SHA-256 e344433bcce14759529e58ea600e67d7c39846b1775b122f88db7cb4dad58591, LICENSE)",
+      "files": {
+        "translate-c-2.0.0/LICENSE": "5c537d6853e005298a285d508cff9ac7192cea23576c840d485b2b586a7ff177"
+      }
+    },
+    {
+      "title": "uucode (in libghostty-vt)",
+      "version": "0.2.0",
+      "license": "MIT AND Unicode-3.0",
+      "used_in": ["rosta keeper (tamok-keeper, bundled in Tamok Workspace)"],
+      "source": "https://deps.files.ghostty.org/uucode-1fb73433bba5d93366c57f23ff2e9d7939746500.tar.gz (SHA-256 9e574f5b72c07f426eb31e2604860f22ba0fc5f9ccb44ef44e3212a5e9001828, LICENSE.md and licenses/)",
+      "files": {
+        "uucode-0.2.0/LICENSE.md": "312e901e142be2477b4ca859e9311f9e3f80d33372991759b7921c1893605f33",
+        "uucode-0.2.0/LICENSE_Bjoern_Hoehrmann": "de219cece932aad5a817bf763393d8d149d378a15d2ad5320e3331eac07626dd",
+        "uucode-0.2.0/LICENSE_unicode": "1eda5a3b026870c737b22e8bcd4954338612c790db688242e003f41a4fa95175"
+      }
+    },
+    {
+      "title": "Wuffs (in libghostty-vt)",
+      "version": "0.4.0-alpha.10",
+      "license": "Apache-2.0 OR MIT; distributed here under MIT",
+      "used_in": ["rosta keeper (tamok-keeper, bundled in Tamok Workspace)"],
+      "source": "https://deps.files.ghostty.org/wuffs-7411f488fe2e2c205c3d3b3d28638b7356522930.tar.gz (SHA-256 17877d346f7988651d6c62e45b2e3b05c86809a6442c5e34612374b2a9719a1c, LICENSE-MIT)",
+      "files": {
+        "wuffs-0.4.0-alpha.10/LICENSE-MIT": "bb811a4b485eac3caeb8bdc58bbafb355fbcb6116010a7ea9179e5c70b0bc878"
+      }
+    }
+  ]
+}

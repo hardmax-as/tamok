@@ -1,0 +1,4 @@
+.astro/
+.alchemy/
+dist/
+node_modules/

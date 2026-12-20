@@ -1,0 +1,25 @@
+#!/bin/sh
+# Lint everything: SwiftFormat (check only), SwiftLint (strict), project file format, AGENTS.md copy,
+# pinned action references in GitHub workflows, and the bundled THIRD-PARTY-NOTICES.txt copies (offline).
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+mise exec -- swiftformat apps packages scripts --lint
+mise exec -- swiftlint lint --quiet --strict
+p=apps/ios/Tamok.xcodeproj/project.xcproj
+tmp=$(mktemp)
+xcrun xcprojformatter --input "$p" --output "$tmp"
+if ! cmp -s "$p" "$tmp"; then
+  echo "lint: $p is not in canonical form. Fix: xcrun xcprojformatter --update apps/ios/Tamok.xcodeproj" >&2
+  rm -f "$tmp"; exit 1
+fi
+rm -f "$tmp"
+scripts/check-workflows --self-test >/dev/null
+scripts/check-workflows
+scripts/check-cbom
+/usr/bin/python3 -I scripts/tests/test_cbom.py
+/usr/bin/python3 -I scripts/tests/test_scope.py
+/usr/bin/python3 -I scripts/tests/test_package.py
+/usr/bin/python3 -I scripts/generate-third-party-notices --check
+/usr/bin/python3 -I scripts/tests/test_third_party_notices.py
+cmp -s docs/CLAUDE.md AGENTS.md || { echo "lint: AGENTS.md differs from docs/CLAUDE.md (cp docs/CLAUDE.md AGENTS.md)" >&2; exit 1; }
+echo "lint: ok"

@@ -1,0 +1,255 @@
+{
+  "default-configuration": "Release",
+  "configurations": [
+    "Debug",
+    "Release",
+  ],
+  "localizations": {
+    "development": "en",
+    "supported": [
+      "Base",
+      "en",
+    ],
+  },
+  "packages": [
+    {
+      "kind": "remote",
+      "repository": "https://github.com/getsentry/sentry-cocoa",
+      "version": {
+        "version": "9.36.1",
+      },
+    }, {
+      "kind": "remote",
+      "repository": "https://github.com/migueldeicaza/SwiftTerm",
+      "version": {
+        "version": "1.99.5",
+      },
+    }, {
+      "kind": "remote",
+      "repository": "https://github.com/pointfreeco/swift-snapshot-testing",
+      "version": {
+        "version": "1.19.7",
+      },
+    }, {
+      "kind": "local",
+      "path": "../../packages/client",
+    }, {
+      "kind": "local",
+      "path": "../../packages/protocol",
+    },
+  ],
+  "files": [
+    { "kind": "folder", "path": "Tamok", "target-membership": [ "Tamok" ] },
+    { "kind": "folder", "path": "InboxSurfaces", "target-membership": [ "Tamok", "TamokWidgets" ] },
+    { "kind": "folder", "path": "TamokWidgets", "target-membership": [ "TamokWidgets" ] },
+    { "kind": "folder", "path": "TamokNotifications", "target-membership": [ "TamokNotifications", "TamokTests" ] },
+    { "kind": "folder", "path": "TamokTests", "target-membership": [ "TamokTests" ] },
+    { "kind": "folder", "path": "TamokUITests", "target-membership": [ "TamokUITests" ] },
+    {
+      "kind": "group",
+      "name": "Products",
+      "children": [
+        { "path": "<PRODUCTS>/Tamok.app", "id": "tamok-app-product", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/TamokWidgets.appex", "id": "tamok-widgets-product", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "Tamok/copy/Embed Foundation Extensions", "code-sign-on-copy": true, "header-preservation": "remove-on-copy" } ] },
+        { "path": "<PRODUCTS>/TamokNotifications.appex", "id": "tamok-notifications-product", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "Tamok/copy/Embed Foundation Extensions", "code-sign-on-copy": true, "header-preservation": "remove-on-copy" } ] },
+        { "path": "<PRODUCTS>/TamokTests.xctest", "id": "tamok-tests-product", "type": "wrapper.cfbundle", "index": false },
+        { "path": "<PRODUCTS>/TamokUITests.xctest", "id": "tamok-uitests-product", "type": "wrapper.cfbundle", "index": false },
+      ],
+    },
+  ],
+  "targets": [
+    {
+      "name": "Tamok",
+      "id": "tamok-app",
+      "product": "Products/Tamok.app",
+      "product-type": "application",
+      "dependencies": [
+        "TamokNotifications",
+        "TamokWidgets",
+      ],
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+        {
+          "kind": "copy",
+          "name": "Embed Foundation Extensions",
+          "bundle-base-path": "plugins-directory",
+        },
+      ],
+      "package-product-members": [
+        {
+          "package": "SwiftTerm",
+          "product-name": "SwiftTerm",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "client",
+          "product-name": "TamokClient",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "protocol",
+          "product-name": "TamokProtocol",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "sentry-cocoa",
+          "product-name": "Sentry",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
+      "build-settings": {
+        "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
+        "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
+        "CODE_SIGN_ENTITLEMENTS[config=Debug]": "Config/Tamok-Debug.entitlements",
+        "CODE_SIGN_ENTITLEMENTS[config=Release]": "Config/Tamok-Release.entitlements",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "Config/Tamok-Info.plist",
+        "INFOPLIST_KEY_CFBundleDisplayName": "Tamok",
+        "INFOPLIST_KEY_ITSAppUsesNonExemptEncryption": "NO",
+        "INFOPLIST_KEY_NSCameraUsageDescription": "Tamok uses the camera to scan the pairing code that tamok-host shows on your Mac, and to take a photo when you choose to attach one to a message.",
+        "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
+        "INFOPLIST_KEY_UILaunchScreen_Generation": "YES",
+        "INFOPLIST_KEY_UISupportedInterfaceOrientations": "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight",
+        "INFOPLIST_PREPROCESS": "YES",
+        "INFOPLIST_PREPROCESSOR_DEFINITIONS[config=Debug]": "TAMOK_TERMINAL_PROMOTION=1",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.hardmax.tamok",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SENTRY_DSN_IOS": "",
+        "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
+        "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
+        "TARGETED_DEVICE_FAMILY": "1",
+      },
+    }, {
+      "name": "TamokWidgets",
+      "id": "tamok-widgets",
+      "product": "Products/TamokWidgets.appex",
+      "product-type": "app-extension",
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "package-product-members": [
+        {
+          "package": "protocol",
+          "product-name": "TamokProtocol",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
+      "build-settings": {
+        "APPLICATION_EXTENSION_API_ONLY": "YES",
+        "CODE_SIGN_ENTITLEMENTS": "Config/TamokWidgets.entitlements",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "Config/TamokWidgets-Info.plist",
+        "INFOPLIST_KEY_CFBundleDisplayName": "Tamok Inbox",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.hardmax.tamok.widgets",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SKIP_INSTALL": "YES",
+        "TARGETED_DEVICE_FAMILY": "1",
+      },
+    }, {
+      "name": "TamokNotifications",
+      "id": "tamok-notifications",
+      "product": "Products/TamokNotifications.appex",
+      "product-type": "app-extension",
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "package-product-members": [
+        {
+          "package": "client",
+          "product-name": "TamokClient",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "protocol",
+          "product-name": "TamokProtocol",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
+      "build-settings": {
+        "APPLICATION_EXTENSION_API_ONLY": "YES",
+        "CODE_SIGN_ENTITLEMENTS": "Config/TamokNotifications.entitlements",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "Config/TamokNotifications-Info.plist",
+        "INFOPLIST_KEY_CFBundleDisplayName": "Tamok Notifications",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.hardmax.tamok.notifications",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SKIP_INSTALL": "YES",
+        "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
+        "TARGETED_DEVICE_FAMILY": "1",
+      },
+    }, {
+      "name": "TamokTests",
+      "id": "tamok-tests",
+      "product": "Products/TamokTests.xctest",
+      "product-type": "bundle.unit-test",
+      "test-host-target": "Tamok",
+      "dependencies": [
+        "Tamok",
+      ],
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "package-product-members": [
+        {
+          "package": "swift-snapshot-testing",
+          "product-name": "SnapshotTesting",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
+      "build-settings": {
+        "BUNDLE_LOADER": "$(TEST_HOST)",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.hardmax.tamok.tests",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
+        "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
+        "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/Tamok.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Tamok",
+      },
+    }, {
+      "name": "TamokUITests",
+      "id": "tamok-uitests",
+      "product": "Products/TamokUITests.xctest",
+      "product-type": "bundle.ui-testing",
+      "dependencies": [
+        "Tamok",
+      ],
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "build-settings": {
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.hardmax.tamok.uitests",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
+        "TEST_TARGET_NAME": "Tamok",
+      },
+    },
+  ],
+  "build-settings": {
+    "ALWAYS_SEARCH_USER_PATHS": "NO",
+    "CLANG_ENABLE_MODULES": "YES",
+    "CODE_SIGN_STYLE": "Automatic",
+    "CURRENT_PROJECT_VERSION": "1",
+    "DEBUG_INFORMATION_FORMAT[config=Debug]": "dwarf",
+    "DEBUG_INFORMATION_FORMAT[config=Release]": "dwarf-with-dsym",
+    "DEVELOPMENT_TEAM": "QS22KUQ4QT",
+    "ENABLE_TESTABILITY[config=Debug]": "YES",
+    "ENABLE_USER_SCRIPT_SANDBOXING": "YES",
+    "IPHONEOS_DEPLOYMENT_TARGET": "26.0",
+    "MARKETING_VERSION": "1.0.7",
+    "ONLY_ACTIVE_ARCH[config=Debug]": "YES",
+    "SDKROOT": "iphoneos",
+    "SWIFT_ACTIVE_COMPILATION_CONDITIONS[config=Debug]": "DEBUG $(inherited)",
+    "SWIFT_COMPILATION_MODE[config=Release]": "wholemodule",
+    "SWIFT_EMIT_LOC_STRINGS": "YES",
+    "SWIFT_OPTIMIZATION_LEVEL[config=Debug]": "-Onone",
+    "SWIFT_STRICT_CONCURRENCY": "complete",
+    "SWIFT_VERSION": "6.0",
+  },
+}

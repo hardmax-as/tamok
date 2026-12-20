@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""Verify docs/CBOM.md path citations and scan repo sources for disallowed legacy crypto primitives."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+SCAN_ROOTS = ("apps", "packages", "scripts")
+SKIP_DIRS = {
+    ".build",
+    ".git",
+    ".swiftpm",
+    "Fixtures",
+    "Snapshots",
+    "node_modules",
+    "__pycache__",
+}
+SOURCE_SUFFIXES = {".swift", ".ts", ".tsx", ".js", ".mjs", ".cjs", ".py"}
+SELF_EXCLUDED = {"scripts/check-cbom", "scripts/tests/test_cbom.py"}
+
+# Explicit, narrow allowlist for S3/R2 Content-MD5 / ETag headers required by the S3 HTTP API.
+MD5_S3_ALLOWLIST = {
+    "scripts/workspace-upload",
+    "apps/macos/Distribution/test_upload.py",
+}
+
+DISALLOWED_RULES: list[tuple[str, re.Pattern[str], str]] = [
+    ("cc_md5", re.compile(r"\bCC_MD5\b"), "disallowed legacy primitive CC_MD5"),
+    ("insecure_md5", re.compile(r"\bInsecure\.MD5\b"), "disallowed legacy primitive Insecure.MD5"),
+    ("insecure_sha1", re.compile(r"\bInsecure\.SHA1\b"), "disallowed legacy primitive Insecure.SHA1"),
+    ("python_md5", re.compile(r"\bhashlib\.md5\b"), "disallowed legacy primitive hashlib.md5"),
+    (
+        "node_md5_sha1",
+        re.compile(r"""\bcreateHash\s*\(\s*["'](?:md5|sha1)["']\s*\)""", re.IGNORECASE),
+        "disallowed legacy hash in createHash(md5/sha1)",
+    ),
+    ("des", re.compile(r"\bkCCAlgorithm(?:3?DES)\b"), "disallowed legacy cipher kCCAlgorithmDES/3DES"),
+    ("rc4", re.compile(r"\bkCCAlgorithmRC[24]\b"), "disallowed legacy cipher kCCAlgorithmRC4/RC2"),
+    ("ecb", re.compile(r"\bkCCOptionECBMode\b"), "disallowed cipher mode kCCOptionECBMode"),
+    (
+        "weak_rsa",
+        re.compile(
+            r"""(?:\bmodulusLength\s*:\s*(?:512|768|1024)\b"""
+            r"""|\bkSecAttrKeySizeInBits\b[^\n]{0,60}\b(?:512|768|1024)\b"""
+            r"""|\bRSA(?:[-_\s]|[^A-Za-z0-9\n]{1,4})(?:512|768|1024)\b)""",
+            re.IGNORECASE,
+        ),
+        "disallowed RSA key size < 2048 bits",
+    ),
+    (
+        "non_os_crypto_import",
+        re.compile(r"\bimport\s+(?:CNIOBoringSSL|CCryptoBoringSSL|CryptoExtras|NIOSSL)\b"),
+        "disallowed non-OS crypto module import (see docs/EXPORT.md)",
+    ),
+]
+
+IOS_PACKAGE_RESOLVED = Path("apps/ios/Tamok.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved")
+DISALLOWED_IOS_CRYPTO_PACKAGES = (
+    "swift-nio-ssl",
+    "swift-crypto",
+    "boringssl",
+    "cryptoextras",
+    "wireguard",
+    "tailscale",
+    "openssl",
+)
+
+CITED_PATH_RE = re.compile(r"`((?:apps|packages|scripts|docs)/[A-Za-z0-9._/+-]+)`")
+
+
+def strip_line_comment(line: str, suffix: str) -> str:
+    stripped = line.lstrip()
+    if suffix in {".py", ""}:
+        if stripped.startswith("#"):
+            return ""
+    else:
+        if stripped.startswith("//") or stripped.startswith("/*") or stripped.startswith("*"):
+            return ""
+    return line
+
+
+def is_scannable_file(root: Path, path: Path) -> bool:
+    rel = path.relative_to(root).as_posix()
+    if rel in SELF_EXCLUDED:
+        return False
+    if path.suffix in SOURCE_SUFFIXES:
+        return True
+    # Extensionless scripts under scripts/ or apps/macos/Distribution/ (Python/Swift/shell)
+    if path.suffix == "" and (rel.startswith("scripts/") or rel.startswith("apps/macos/Distribution/")):
+        try:
+            first_line = path.read_bytes()[:128].splitlines()[0]
+        except (OSError, IndexError):
+            return False
+        return first_line.startswith(b"#!") and (
+            b"python" in first_line or b"swift" in first_line or b"node" in first_line
+        )
+    return False
+
+
+def iter_source_files(root: Path) -> list[Path]:
+    found: list[Path] = []
+    for top in SCAN_ROOTS:
+        base = root / top
+        if not base.exists():
+            continue
+        stack = [base]
+        while stack:
+            current = stack.pop()
+            try:
+                entries = sorted(current.iterdir())
+            except OSError:
+                continue
+            for entry in entries:
+                if entry.is_symlink():
+                    continue
+                if entry.is_dir():
+                    if entry.name not in SKIP_DIRS:
+                        stack.append(entry)
+                elif entry.is_file() and is_scannable_file(root, entry):
+                    found.append(entry)
+    found.sort()
+    return found
+
+
+def check_cbom_doc(root: Path) -> tuple[list[str], int]:
+    cbom = root / "docs" / "CBOM.md"
+    if not cbom.is_file():
+        return ["docs/CBOM.md: missing Cryptographic Bill of Materials"], 0
+    text = cbom.read_text(encoding="utf-8")
+    cited = sorted(set(CITED_PATH_RE.findall(text)))
+    if not cited:
+        return ["docs/CBOM.md: no repository file paths cited"], 0
+    errors: list[str] = []
+    for rel in cited:
+        target = root / rel
+        if not target.exists():
+            errors.append(f"docs/CBOM.md: cited path does not exist: {rel}")
+    return errors, len(cited)
+
+
+def check_sources(root: Path) -> tuple[list[str], int]:
+    files = iter_source_files(root)
+    errors: list[str] = []
+    for path in files:
+        rel = path.relative_to(root).as_posix()
+        try:
+            lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+        except OSError:
+            continue
+        for lineno, raw_line in enumerate(lines, start=1):
+            code = strip_line_comment(raw_line, path.suffix)
+            if not code:
+                continue
+            for rule_id, pattern, message in DISALLOWED_RULES:
+                if not pattern.search(code):
+                    continue
+                if rule_id == "python_md5" and rel in MD5_S3_ALLOWLIST:
+                    continue
+                errors.append(f"{rel}:{lineno}: {message}")
+    return errors, len(files)
+
+
+def check_ios_resolved_crypto(root: Path) -> list[str]:
+    resolved = root / IOS_PACKAGE_RESOLVED
+    if not resolved.is_file():
+        return []
+    try:
+        data = json.loads(resolved.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return [f"{IOS_PACKAGE_RESOLVED}: failed to parse Package.resolved: {exc}"]
+    errors: list[str] = []
+    for pin in data.get("pins", []):
+        identity = str(pin.get("identity", "")).lower()
+        location = str(pin.get("location", "")).lower()
+        for banned in DISALLOWED_IOS_CRYPTO_PACKAGES:
+            if banned in identity or banned in location:
+                errors.append(
+                    f"{IOS_PACKAGE_RESOLVED}: disallowed non-OS crypto dependency '{identity}' "
+                    f"(breaks OS-only ITSAppUsesNonExemptEncryption=NO; see docs/EXPORT.md)"
+                )
+                break
+    return errors
+
+
+def run_check(root: Path) -> tuple[list[str], int, int]:
+    doc_errors, cited_count = check_cbom_doc(root)
+    src_errors, file_count = check_sources(root)
+    ios_errors = check_ios_resolved_crypto(root)
+    return doc_errors + src_errors + ios_errors, cited_count, file_count
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Validate docs/CBOM.md and check for legacy crypto primitives.")
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
+    args = parser.parse_args(argv)
+    errors, cited_count, file_count = run_check(args.root.resolve())
+    if errors:
+        for err in errors:
+            print(err, file=sys.stderr)
+        return 1
+    print(f"check-cbom: ok ({cited_count} cited paths, {file_count} files scanned)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

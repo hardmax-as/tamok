@@ -1,0 +1,12 @@
+{
+  "appliedCommitCount" : 2,
+  "appliedPatch" : true,
+  "appliedUntrackedCount" : 1,
+  "branch" : "handoff/feat-session-handoff-20261127-160000",
+  "headCommit" : "0123456789abcdef0123456789abcdef01234567",
+  "importedAt" : "2026-11-27T16:00:00Z",
+  "readyPromptNote" : "Continued from cross-host session handoff.\nRepository: tamok",
+  "repoPath" : "/home/dev/repos/tamok",
+  "version" : 1,
+  "worktreePath" : "/home/dev/repos/tamok-worktrees/handoff-feat-session-handoff-20261127-160000"
+}

@@ -1,0 +1,32 @@
+{
+  "changes" : {
+    "_0" : {
+      "branch" : "fix/login",
+      "capturedAt" : "2026-11-27T16:00:00Z",
+      "conflicted" : false,
+      "files" : [
+        {
+          "additions" : 2,
+          "deletions" : 1,
+          "path" : "src/auth.ts",
+          "staged" : false,
+          "status" : "modified",
+          "version" : "120-1-1-881-33188"
+        },
+        {
+          "path" : "src/old.ts",
+          "staged" : false,
+          "status" : "deleted",
+          "version" : "absent"
+        }
+      ],
+      "head" : {
+        "hash" : "4f2a9c1",
+        "subject" : "Start the login fix"
+      },
+      "isDefaultBranch" : false,
+      "sessionId" : "zmx:supa-0001",
+      "totalFiles" : 2
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "id": "call-b",
+  "role": "tool",
+  "text": "example",
+  "timestamp": "2026-11-01T21:18:24Z",
+  "toolName": "exec_command",
+  "toolResult": {
+    "endedAt": "2026-11-01T21:18:25Z",
+    "failed": true,
+    "imageIDs": [],
+    "output": "Chunk ID: example\nWall time: 0.1 seconds\nProcess exited with code 1\nOutput:\nExample failure"
+  }
+}

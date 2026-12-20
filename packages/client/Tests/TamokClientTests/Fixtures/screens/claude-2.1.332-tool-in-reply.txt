@@ -1,0 +1,24 @@
+
+
+⏺ Here is a short plan for the parser. First, read the screen from the bottom up and find the last block that starts
+  with the agent's bullet, skipping tool calls and their indented results. Second, join the lines that the terminal
+  wrapped at its width back into one paragraph, but keep real paragraph breaks.
+
+  Third, stop at the prompt box so the input area never leaks into the reply. That is all it needs; the final transcript
+  message replaces the streamed text once the turn ends.
+
+✻ Baked for 10s · done 3:12 PM
+
+❯ Please use a tool now
+
+⏺ I will list the files first.
+
+  Probing a closed port
+  ⎿  $ curl -s http://127.0.0.1:9/
+
+
+  Waiting for permission…
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt

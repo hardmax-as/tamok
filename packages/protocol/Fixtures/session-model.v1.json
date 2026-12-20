@@ -1,0 +1,10 @@
+{
+  "effort" : "high",
+  "name" : "gpt-6-astra",
+  "observedAt" : "2026-11-27T16:00:00Z",
+  "pendingChange" : {
+    "field" : "model",
+    "interrupt" : false,
+    "value" : "gpt-6-sol"
+  }
+}

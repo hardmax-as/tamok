@@ -1,0 +1,44 @@
+{
+  "configurations": [
+    {
+      "id": "5DD418B1-F16B-496C-A37A-6E8F4535CF1C",
+      "name": "Test Scheme Action",
+      "options": {}
+    }
+  ],
+  "defaultOptions": {
+    "commandLineArgumentEntries": [
+      {
+        "argument": "-TamokDisablePushRegistration",
+        "enabled": true
+      }
+    ],
+    "defaultTestExecutionTimeAllowance": 300,
+    "maximumTestExecutionTimeAllowance": 480,
+    "targetForVariableExpansion": {
+      "containerPath": "container:Tamok.xcodeproj",
+      "identifier": "tamok-app",
+      "name": "Tamok"
+    },
+    "testTimeoutsEnabled": true
+  },
+  "testTargets": [
+    {
+      "parallelizable": false,
+      "target": {
+        "containerPath": "container:Tamok.xcodeproj",
+        "identifier": "tamok-tests",
+        "name": "TamokTests"
+      }
+    },
+    {
+      "parallelizable": false,
+      "target": {
+        "containerPath": "container:Tamok.xcodeproj",
+        "identifier": "tamok-uitests",
+        "name": "TamokUITests"
+      }
+    }
+  ],
+  "version": 1
+}

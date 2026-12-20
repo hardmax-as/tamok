@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest an adapter, workflow improvement, or new capability for Tamok.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or workflow
+      description: What are you trying to do today, and where does Tamok fall short?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: How should it work on Mac, iPhone, or tamok-host?
+  - type: textarea
+    id: safety
+    attributes:
+      label: Write / privacy considerations
+      description: Remember Tamok's core rule — reading is passive, writing to an existing session always requires an explicit user tap, and session data stays on the user's own network by default.

@@ -1,0 +1,10 @@
+{
+  "hook_event_name": "PermissionRequest",
+  "session_id": "codex-214",
+  "turn_id": "t",
+  "cwd": "/fixture",
+  "tool_name": "apply_patch",
+  "tool_input": {
+    "command": "*** Begin Patch\n*** Add File: note\n+ok\n*** End Patch"
+  }
+}

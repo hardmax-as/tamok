@@ -1,0 +1,21 @@
+[
+  {
+    "parkSession" : {
+      "requestId" : "park-1",
+      "sessionId" : "zmx:supa-0002"
+    }
+  },
+  {
+    "parkSession" : {
+      "requestId" : "snooze-1",
+      "sessionId" : "zmx:supa-0003",
+      "until" : "2026-11-27T19:00:00Z"
+    }
+  },
+  {
+    "unparkSession" : {
+      "requestId" : "unpark-1",
+      "sessionId" : "zmx:supa-0002"
+    }
+  }
+]

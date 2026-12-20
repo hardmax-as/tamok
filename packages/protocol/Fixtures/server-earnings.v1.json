@@ -1,0 +1,81 @@
+[
+  {
+    "earnings" : {
+      "_0" : {
+        "activeRepoCount" : 2,
+        "activeRepos" : [
+          {
+            "clientName" : "Studio",
+            "currency" : "NOK",
+            "hourlyRate" : 1500,
+            "name" : "app"
+          }
+        ],
+        "asOf" : "2026-11-27T16:00:00Z",
+        "currency" : "NOK",
+        "currentHourlyRate" : 1500,
+        "daemonReachable" : true,
+        "hoursToday" : 4,
+        "hoursWeek" : 15,
+        "monthAmount" : 61000,
+        "perClient" : [
+          {
+            "amount" : 4321.5,
+            "currency" : "NOK",
+            "currentHourlyRate" : 1500,
+            "hours" : 3,
+            "name" : "Studio"
+          }
+        ],
+        "perRepo" : {
+          "today" : [
+            {
+              "amounts" : {
+                "NOK" : 4321.5
+              },
+              "hours" : 3,
+              "name" : "app"
+            },
+            {
+              "amounts" : {
+
+              },
+              "hours" : 1,
+              "name" : "notes"
+            }
+          ],
+          "week" : [
+            {
+              "amounts" : {
+                "NOK" : 18250.25
+              },
+              "hours" : 14,
+              "name" : "app"
+            }
+          ]
+        },
+        "todayAmount" : 4321.5,
+        "weekAmount" : 18250.25
+      }
+    }
+  },
+  {
+    "earnings" : {
+      "_0" : {
+        "activeRepoCount" : 0,
+        "asOf" : "2026-11-27T16:00:00Z",
+        "currency" : "NOK",
+        "currentHourlyRate" : 0,
+        "daemonReachable" : false,
+        "monthAmount" : 0,
+        "todayAmount" : 0,
+        "weekAmount" : 0
+      }
+    }
+  },
+  {
+    "earningsUnsupported" : {
+      "apiVersion" : 2
+    }
+  }
+]

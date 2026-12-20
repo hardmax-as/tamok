@@ -1,0 +1,14 @@
+{
+  "generatedAt": 1795795200000,
+  "activeSessions": [
+    {"tool": "claude_code", "sessionId": "00000000-0000-4000-8000-000000000001", "repoPath": "/Users/example/dev/example-app", "repoName": "example-app", "gitBranch": "main", "ticket": "EX-1", "title": "Example task", "lastActivityTs": 1795795170000, "currentBlockMs": 600000, "subagentCount": 0, "resumeCommand": "claude --resume 00000000-0000-4000-8000-000000000001"},
+    {"tool": "codex", "sessionId": "00000000-0000-4000-8000-000000000002", "repoPath": "/Users/example/dev/example-app/.worktrees/feature", "repoName": "example-app", "gitBranch": "feature", "ticket": null, "title": null, "lastActivityTs": 1795795140000, "currentBlockMs": 300000, "subagentCount": 2, "resumeCommand": "codex resume 00000000-0000-4000-8000-000000000002"},
+    {"tool": "claude_code", "sessionId": "00000000-0000-4000-8000-000000000003", "repoPath": "/Users/example/dev/side-project", "repoName": "side-project", "gitBranch": "main", "ticket": null, "title": "Side work", "lastActivityTs": 1795794960000, "currentBlockMs": 120000, "subagentCount": 0, "resumeCommand": "claude --resume 00000000-0000-4000-8000-000000000003"},
+    {"tool": "claude_code", "sessionId": "00000000-0000-4000-8000-000000000004", "repoPath": "/Users/example/dev/example-api", "repoName": "example-api", "gitBranch": null, "ticket": null, "title": null, "lastActivityTs": 1795794800000, "currentBlockMs": 60000, "subagentCount": 0, "resumeCommand": "claude --resume 00000000-0000-4000-8000-000000000004"},
+    {"tool": "codex", "sessionId": "00000000-0000-4000-8000-000000000005", "repoPath": "/Users/example/notes", "repoName": "notes", "gitBranch": null, "ticket": null, "title": null, "lastActivityTs": 1795795190000, "currentBlockMs": 30000, "subagentCount": 0, "resumeCommand": "codex resume 00000000-0000-4000-8000-000000000005"}
+  ],
+  "capturePending": false,
+  "todayTotalMs": 9000000,
+  "todayByRepo": [{"repoPath": "/Users/example/dev/example-app", "repoName": "example-app", "unionMs": 5400000}],
+  "runningTimers": [{"id": 1, "mirrored": false, "repoPath": "/Users/example/dev/side-project", "repoName": "side-project", "ticket": null, "note": null, "startTs": 1795794000000, "elapsedMs": 1200000}]
+}

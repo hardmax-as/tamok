@@ -1,0 +1,11 @@
+{
+  "startResult" : {
+    "_0" : {
+      "error" : {
+        "code" : "notSupported",
+        "message" : "This terminal cannot start agents."
+      },
+      "requestId" : "start-2"
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "tamok-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "test": "bun test",
+    "typecheck": "tsc -p tsconfig.tools.json",
+    "lint": "oxlint --deny-warnings infra test src/lib/changelog.ts src/lib/docs-nav.ts alchemy.run.ts && oxfmt --check infra test src/lib/changelog.ts src/lib/docs-nav.ts alchemy.run.ts",
+    "format": "oxfmt infra test src/lib/changelog.ts src/lib/docs-nav.ts alchemy.run.ts",
+    "plan": "bun alchemy.run.ts",
+    "deploy:preview": "TAMOK_SITE_LIVE=1 bun alchemy.run.ts --stage preview",
+    "deploy:prod": "TAMOK_SITE_LIVE=1 bun alchemy.run.ts --stage prod",
+    "check": "bun run lint && bun run typecheck && bun run test && bun run build"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "alchemy": "0.94.0",
+    "astro": "7.2.0",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "typescript": "7.0.2"
+  }
+}

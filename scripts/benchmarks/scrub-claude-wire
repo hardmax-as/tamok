@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Make a bounded benchmark input locally. Retain JSON structure, string widths and escape costs."""
+import argparse
+import json
+import os
+import re
+import uuid
+from pathlib import Path
+
+KEYS = set("""type subtype role message content text uuid timestamp isMeta isSidechain isCompactSummary
+attachment origin kind sourceMessage delivery_id id name input command file_path path pattern url query
+description prompt skill tool_use_id is_error durationMs source""".split())
+TAGS = set("""user assistant system attachment turn_duration queued_command human peer text tool_use
+tool_result image thinking""".split())
+WIDTHS = [(r'[^\x00-\x7f\u0080-\u07ff\u0800-\uffff]', '🙂'), (r'[\u0800-\uffff]', '田'),
+          (r'[\u0080-\u07ff]', 'ø')]
+ASCII = {n: 'x' for n in range(32, 128) if chr(n) not in ' "\\'}
+
+
+def scrub(value, key, ids):
+    if isinstance(value, dict):
+        return {k if k in KEYS else f'field{i}': scrub(v, k, ids) for i, (k, v) in enumerate(value.items())}
+    if isinstance(value, list):
+        return [scrub(v, '', ids) for v in value]
+    if isinstance(value, bool) or value is None:
+        return value
+    if not isinstance(value, str):
+        return 0
+    if key in ('type', 'role', 'subtype', 'kind') and value in TAGS:
+        return value
+    if key == 'name' and value in ('Edit', 'Write', 'Read'):
+        return value
+    if key == 'timestamp':
+        return '2026-01-01T00:00:00.000Z'
+    if key in ('uuid', 'id', 'tool_use_id', 'delivery_id'):
+        index = ids.setdefault(value, len(ids) + 1)
+        return str(uuid.UUID(int=index))
+    masked = value.translate(ASCII)
+    for pattern, replacement in WIDTHS:
+        masked = re.sub(pattern, replacement, masked)
+    # The host skips wrapper text whose first visible character is '<'.
+    if value.lstrip().startswith('<'):
+        pos = len(value) - len(value.lstrip())
+        masked = masked[:pos] + '<' + masked[pos + 1:]
+    return masked
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('source', type=Path)
+    parser.add_argument('output', type=Path)
+    args = parser.parse_args()
+    ids = {}
+    with args.source.open('rb') as source, args.output.open('xb') as output:
+        os.fchmod(output.fileno(), 0o600)
+        output.write(b'{"tamokScrubbedWireBenchmark":1}\n')
+        size = os.fstat(source.fileno()).st_size
+        offset = max(0, size - 32 * 1024 * 1024)
+        source.seek(offset)
+        # Bound the read even if the live transcript grows while copying.
+        lines = source.read(size - offset).split(b'\n')
+        rows = 0
+        for line in lines[1 if offset else 0:]:
+            if not line or len(line) > 2 * 1024 * 1024:
+                continue
+            try:
+                item = json.loads(line)
+                if not isinstance(item, dict):
+                    continue
+                clean = json.dumps(scrub(item, '', ids), ensure_ascii=False, separators=(',', ':')).encode()
+            except (ValueError, RecursionError):
+                continue
+            output.write(clean + b'\n')
+            rows += 1
+        print(f'source_bytes={size} sampled_bytes={size-offset} scrubbed_bytes={output.tell()} rows={rows}')
+
+
+if __name__ == '__main__':
+    main()

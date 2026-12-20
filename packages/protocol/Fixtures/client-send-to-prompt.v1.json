@@ -1,0 +1,8 @@
+{
+  "sendToPrompt": {
+    "requestId": "send-1",
+    "revision": "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA",
+    "sessionId": "fixture:docs",
+    "text": "Continue"
+  }
+}

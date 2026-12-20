@@ -1,0 +1,30 @@
+[
+  {
+    "todayStats" : {
+      "_0" : {
+        "agentCount" : 4,
+        "agentHoursSeconds" : 25200,
+        "agentSeconds" : 15120,
+        "answerCount" : 7,
+        "asOf" : "2026-11-27T16:00:00Z",
+        "dayStart" : "2026-11-26T23:00:00Z",
+        "medianAnswerSeconds" : 100,
+        "neededYou" : 9,
+        "sessionsActive" : 6,
+        "workingNow" : 2
+      }
+    }
+  },
+  {
+    "todayStats" : {
+      "_0" : {
+        "agentSeconds" : 0,
+        "asOf" : "2026-11-27T16:00:00Z",
+        "dayStart" : "2026-11-26T23:00:00Z",
+        "neededYou" : 0,
+        "sessionsActive" : 0,
+        "workingNow" : 0
+      }
+    }
+  }
+]

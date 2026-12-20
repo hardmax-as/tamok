@@ -1,0 +1,20 @@
+{
+  "ok": true,
+  "result": {
+    "installationId": "11111111-1111-4111-8111-111111111111",
+    "truncated": false,
+    "worktrees": [
+      {
+        "worktreeId": "tree-example",
+        "repoId": "repo-example",
+        "hostId": "local",
+        "path": "/projects/example",
+        "branch": "main",
+        "displayName": "Example",
+        "isMainWorktree": true,
+        "workspaceKind": "git",
+        "agents": []
+      }
+    ]
+  }
+}

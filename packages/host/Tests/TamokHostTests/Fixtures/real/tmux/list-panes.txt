@@ -1,0 +1,4 @@
+%2	20003	scratch	0	0	0	80	12	0	/Users/example/plain	noteswith a tab
+%3		scratch	0	1	1	80	11	0		example.local
+%0	20001	work	0	0	0	200	50	0	/Users/example/claude-repo/.claude/worktrees/agent-1	✳ Fix the login bug
+%1	20002	work	1	0	0	200	50	0	/Users/example/codex-repo	example.local

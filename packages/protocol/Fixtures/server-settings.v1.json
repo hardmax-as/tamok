@@ -1,0 +1,74 @@
+{
+  "settings" : {
+    "_0" : {
+      "asOf" : "2026-11-27T16:00:00Z",
+      "canRestart" : true,
+      "devices" : [
+        {
+          "hasPush" : true,
+          "id" : "device-123",
+          "isThisDevice" : true,
+          "name" : "iPhone",
+          "pairedAt" : "2026-11-27T16:00:00Z"
+        },
+        {
+          "hasPush" : false,
+          "id" : "device-old",
+          "isThisDevice" : false,
+          "name" : "Old iPad",
+          "pairedAt" : "2026-10-28T16:00:00Z"
+        }
+      ],
+      "hostName" : "Studio Mac",
+      "njunisEnabled" : true,
+      "pushDone" : true,
+      "pushEnabled" : true,
+      "pushLimits" : false,
+      "pushPreview" : true,
+      "restartPending" : [
+        "njunis.enabled"
+      ],
+      "tools" : [
+        {
+          "id" : "claude-hooks",
+          "kind" : "agentHooks",
+          "name" : "Claude Code",
+          "state" : "connected"
+        },
+        {
+          "hint" : "Install Tamok's hooks from here.",
+          "id" : "codex-hooks",
+          "kind" : "agentHooks",
+          "name" : "Codex",
+          "state" : "notInstalled"
+        },
+        {
+          "id" : "zmx",
+          "kind" : "terminal",
+          "name" : "zmx",
+          "state" : "connected"
+        },
+        {
+          "hint" : "Start tmux and Tamok finds it.",
+          "id" : "tmux",
+          "kind" : "terminal",
+          "name" : "tmux",
+          "state" : "available"
+        },
+        {
+          "hint" : "Turn on allow_remote_control in kitty.conf.",
+          "id" : "kitty",
+          "kind" : "terminal",
+          "name" : "kitty",
+          "state" : "needsOptIn"
+        },
+        {
+          "id" : "njunis",
+          "kind" : "integration",
+          "name" : "Njunis",
+          "state" : "off"
+        }
+      ]
+    }
+  }
+}

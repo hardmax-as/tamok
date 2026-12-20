@@ -1,0 +1,11 @@
+#!/bin/sh
+# Set up a fresh clone: pinned tools, git hooks, package resolution. Safe to re-run.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+command -v mise >/dev/null || { echo "bootstrap: install mise first (brew install mise)" >&2; exit 1; }
+xcodebuild -version | head -1
+mise trust -q mise.toml
+mise install
+git config core.hooksPath .githooks
+for p in protocol client host; do (cd "packages/$p" && swift package resolve); done
+echo "bootstrap: done. Next: scripts/lint && scripts/test"

@@ -1,0 +1,22 @@
+#!/bin/sh
+# Assemble the development bundle inside SwiftPM's ignored build directory.
+set -eu
+umask 022
+cd "$(dirname "$0")"
+# A public binary artifact (Sparkle) needs no credentials; the Keychain lookup can wait on a dialog.
+swift build --disable-keychain --jobs 2 -Xswiftc -j2 --product TamokWorkspace
+bin=$(swift build --disable-keychain --show-bin-path)
+app=".build/Tamok Workspace.app"
+mkdir -p "$app/Contents/MacOS"
+cp "$bin/TamokWorkspace" "$app/Contents/MacOS/"
+# Sparkle (TAM-153) keeps its framework symlinks and nested helpers' signatures.
+rm -rf "$app/Contents/Frameworks/Sparkle.framework"
+mkdir -p "$app/Contents/Frameworks"
+ditto "$bin/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
+rm -rf "$app/Contents/Resources/TamokClient_TamokClient.bundle"
+mkdir -p "$app/Contents/Resources"
+ditto "$bin/TamokClient_TamokClient.bundle" "$app/Contents/Resources/TamokClient_TamokClient.bundle"
+cp Info.plist "$app/Contents/"
+./build-icon "$app/Contents/Resources"
+# Open-source licences (Tamok Workspace → Open-Source Licenses…), from scripts/generate-third-party-notices.
+cp Sources/TamokWorkspace/Resources/THIRD-PARTY-NOTICES.txt "$app/Contents/Resources/"

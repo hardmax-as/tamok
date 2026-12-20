@@ -1,0 +1,202 @@
+import SwiftUI
+import UIKit
+
+/// Read-only `UITextView` wrapper that gives chat messages true native iOS word-and-range text selection
+/// (draggable blue handles, Copy, Select All, Look Up, Translate, Share) without letting a parent
+/// `.contextMenu` swallow long-presses on the text itself.
+struct SelectableTextView: UIViewRepresentable {
+  let attributedText: NSAttributedString
+  var expandsWidth = true
+  var isHeader = false
+  var accessibilityIdentifierValue: String?
+  var accessibilityValueText: String?
+
+  init(
+    plain text: String,
+    style: UIFont.TextStyle = .body,
+    size: CGFloat = 17,
+    weight: UIFont.Weight = .regular,
+    color: UIColor = Palette.Token.ink.uiColor,
+    expandsWidth: Bool = true,
+    accessibilityIdentifier: String? = nil,
+    accessibilityValue: String? = nil
+  ) {
+    let font = Typography.uiFont(style, size: size, weight: weight)
+    attributedText = NSAttributedString(
+      string: text,
+      attributes: [.font: font, .foregroundColor: color]
+    )
+    self.expandsWidth = expandsWidth
+    accessibilityIdentifierValue = accessibilityIdentifier
+    accessibilityValueText = accessibilityValue
+  }
+
+  init(
+    markdown text: AttributedString,
+    style: UIFont.TextStyle = .body,
+    size: CGFloat = 17,
+    weight: UIFont.Weight = .regular,
+    color: UIColor = Palette.Token.ink.uiColor,
+    expandsWidth: Bool = true,
+    isHeader: Bool = false
+  ) {
+    attributedText = Self.buildMarkdown(text, style: style, size: size, weight: weight, color: color)
+    self.expandsWidth = expandsWidth
+    self.isHeader = isHeader
+  }
+
+  init(
+    code text: AttributedString,
+    style: UIFont.TextStyle = .footnote,
+    size: CGFloat = 13,
+    color: UIColor = Palette.Token.ink.uiColor
+  ) {
+    attributedText = Self.buildCode(text, style: style, size: size, color: color)
+    expandsWidth = false
+  }
+
+  func makeCoordinator() -> Coordinator {
+    Coordinator()
+  }
+
+  func makeUIView(context: Context) -> ReadOnlySelectableTextView {
+    let view = ReadOnlySelectableTextView()
+    view.delegate = context.coordinator
+    view.isEditable = false
+    view.isSelectable = true
+    view.isScrollEnabled = false
+    view.backgroundColor = .clear
+    view.textContainerInset = .zero
+    view.textContainer.lineFragmentPadding = 0
+    view.textContainer.lineBreakMode = .byWordWrapping
+    view.dataDetectorTypes = []
+    view.adjustsFontForContentSizeCategory = true
+    view.linkTextAttributes = [
+      .foregroundColor: Palette.Token.ink.uiColor,
+      .underlineStyle: NSUnderlineStyle.single.rawValue,
+    ]
+    view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    view.setContentHuggingPriority(.required, for: .vertical)
+    updateContent(view, coordinator: context.coordinator)
+    return view
+  }
+
+  func updateUIView(_ uiView: ReadOnlySelectableTextView, context: Context) {
+    updateContent(uiView, coordinator: context.coordinator)
+  }
+
+  func sizeThatFits(
+    _ proposal: ProposedViewSize,
+    uiView: ReadOnlySelectableTextView,
+    context _: Context
+  ) -> CGSize? {
+    let proposedWidth = proposal.width.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+    let maxWidth = proposedWidth ?? CGFloat.greatestFiniteMagnitude
+    let fitted = uiView.sizeThatFits(CGSize(width: maxWidth, height: .greatestFiniteMagnitude))
+    let width: CGFloat = if expandsWidth, let proposedWidth {
+      proposedWidth
+    } else {
+      ceil(min(fitted.width, maxWidth))
+    }
+    return CGSize(width: max(1, width), height: max(1, ceil(fitted.height)))
+  }
+
+  private func updateContent(_ view: ReadOnlySelectableTextView, coordinator: Coordinator) {
+    // Only replace attributedText when it changed so unrelated SwiftUI updates never clear an active selection.
+    if coordinator.lastAttributedText != attributedText {
+      view.attributedText = attributedText
+      coordinator.lastAttributedText = attributedText
+    }
+    view.accessibilityTraits = isHeader ? [.staticText, .header] : [.staticText]
+    view.accessibilityIdentifier = accessibilityIdentifierValue
+    view.accessibilityValue = accessibilityValueText
+  }
+
+  private static func buildMarkdown(
+    _ source: AttributedString,
+    style: UIFont.TextStyle,
+    size: CGFloat,
+    weight: UIFont.Weight,
+    color: UIColor
+  ) -> NSAttributedString {
+    let result = NSMutableAttributedString()
+    for run in source.runs {
+      let piece = String(source[run.range].characters)
+      let intent = run.inlinePresentationIntent ?? []
+      let isCode = intent.contains(.code)
+      let isBold = intent.contains(.stronglyEmphasized)
+      let isItalic = intent.contains(.emphasized)
+      let effectiveWeight: UIFont.Weight = isBold ? .bold : weight
+      let font: UIFont = if isCode {
+        Typography.monoUIFont(style, size: max(12, size - 1.5), weight: effectiveWeight)
+      } else {
+        Typography.uiFont(style, size: size, weight: effectiveWeight, italic: isItalic)
+      }
+      var attributes: [NSAttributedString.Key: Any] = [
+        .font: font,
+        .foregroundColor: color,
+      ]
+      if isCode {
+        attributes[.backgroundColor] = Palette.Token.inkTertiary.uiColor.withAlphaComponent(0.16)
+      }
+      if intent.contains(.strikethrough) {
+        attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
+      }
+      if let link = run.link, AssistantMarkdown.isSafeLink(link) {
+        attributes[.link] = link
+      }
+      result.append(NSAttributedString(string: piece, attributes: attributes))
+    }
+    return result
+  }
+
+  private static func buildCode(
+    _ source: AttributedString,
+    style: UIFont.TextStyle,
+    size: CGFloat,
+    color: UIColor
+  ) -> NSAttributedString {
+    let font = Typography.monoUIFont(style, size: size)
+    let result = NSMutableAttributedString()
+    for run in source.runs {
+      let piece = String(source[run.range].characters)
+      let foreground: UIColor = if let swiftColor = run.foregroundColor {
+        UIColor(swiftColor)
+      } else {
+        color
+      }
+      result.append(NSAttributedString(
+        string: piece,
+        attributes: [.font: font, .foregroundColor: foreground]
+      ))
+    }
+    return result
+  }
+
+  final class Coordinator: NSObject, UITextViewDelegate {
+    var lastAttributedText: NSAttributedString?
+
+    func textView(
+      _: UITextView,
+      primaryActionFor textItem: UITextItem,
+      defaultAction: UIAction
+    ) -> UIAction? {
+      if case let .link(url) = textItem.content, AssistantMarkdown.isSafeLink(url) {
+        return defaultAction
+      }
+      return nil
+    }
+  }
+}
+
+final class ReadOnlySelectableTextView: UITextView {
+  override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+    if action == #selector(UIResponderStandardEditActions.paste(_:))
+      || action == #selector(UIResponderStandardEditActions.cut(_:))
+      || action == #selector(UIResponderStandardEditActions.delete(_:))
+    {
+      return false
+    }
+    return super.canPerformAction(action, withSender: sender)
+  }
+}

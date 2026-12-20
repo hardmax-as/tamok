@@ -1,0 +1,44 @@
+{
+  "baseRefName": "main",
+  "isDraft": false,
+  "number": 30,
+  "state": "OPEN",
+  "statusCheckRollup": [
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-11-28T10:51:20Z",
+      "conclusion": "FAILURE",
+      "detailsUrl": "https://github.com/example/shop/actions/runs/1/job/1",
+      "name": "swift",
+      "startedAt": "2026-11-28T10:49:20Z",
+      "status": "COMPLETED",
+      "workflowName": "ci"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-11-28T10:49:16Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://checks.example.com/proof",
+      "name": "Proof",
+      "startedAt": "2026-11-28T10:49:17Z",
+      "status": "COMPLETED",
+      "workflowName": ""
+    }
+  ],
+  "title": "Refactor auth middleware",
+  "url": "https://github.com/example/shop/pull/30",
+  "body": "## Summary\n\nFix **checkout** and keep [the notes](https://example.com/notes) read-only.\n\n- Add regression coverage\n- Retry safely",
+  "labels": [
+    {
+      "name": "bug"
+    },
+    {
+      "name": "iOS"
+    }
+  ],
+  "author": {
+    "login": "octocat"
+  },
+  "headRefName": "fix/checkout",
+  "reviewDecision": "CHANGES_REQUESTED"
+}

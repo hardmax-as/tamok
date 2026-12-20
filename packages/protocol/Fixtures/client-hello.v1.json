@@ -1,0 +1,9 @@
+{
+  "hello" : {
+    "_0" : {
+      "deviceId" : "device-123",
+      "lastSeq" : 6,
+      "protocolVersion" : 1
+    }
+  }
+}

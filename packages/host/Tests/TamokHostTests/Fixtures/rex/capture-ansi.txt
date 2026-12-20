@@ -1,0 +1,4 @@
+[1mClaude Code[0m — /Users/example/src/demo-app
+Running swift test --no-parallel...
+All 42 tests passed.
+❯ 

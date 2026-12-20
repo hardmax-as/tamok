@@ -1,0 +1,24 @@
+{
+  "startOptions" : {
+    "_0" : {
+      "conversations" : [
+        {
+          "agent" : "claude",
+          "id" : "2ce610f7-458d-4a55-bf0a-de85d0029fa5",
+          "title" : "Cart review",
+          "updatedAt" : "2026-11-27T16:00:00Z"
+        }
+      ],
+      "path" : "/example/shop",
+      "repoId" : "/example/shop",
+      "requestId" : "options-1",
+      "targets" : [
+        {
+          "id" : "/tmp/tmux-501/default",
+          "sourceId" : "tmux",
+          "title" : "tmux · default"
+        }
+      ]
+    }
+  }
+}

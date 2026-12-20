@@ -1,0 +1,346 @@
+import XCTest
+
+/// TAM-58 regressions, using only the in-app demo host.
+@MainActor
+final class PolishUITests: TimedUITestCase {
+  override func setUp() {
+    continueAfterFailure = false
+  }
+
+  func testDraggingTheTranscriptDismissesTheKeyboard() {
+    let app = launch()
+    openChat(app)
+    focusComposer(app)
+    let transcript = app.scrollViews["transcript"]
+    let reply = transcript.descendants(matching: .any)["live-card-reply"].firstMatch
+    XCTAssertTrue(reply.waitForExistence(timeout: 5))
+    XCTAssertTrue(reply.isHittable)
+    let keyboard = app.keyboards.firstMatch
+    let composer = element(app, "composer-field")
+
+    // The scroll frame extends behind the chrome. Anchor the drag in visible reply text.
+    let message = reply.frame.intersection(transcript.frame)
+    XCTAssertFalse(message.isEmpty)
+    let top = max(message.minY, app.navigationBars.firstMatch.frame.maxY)
+    let bottom = min(message.maxY, composer.frame.minY, keyboard.frame.minY)
+    XCTAssertGreaterThan(bottom, top)
+    let start = app.coordinate(withNormalizedOffset: .zero)
+      .withOffset(CGVector(dx: message.midX, dy: (top + bottom) / 2))
+    start.press(forDuration: 0.1, thenDragTo: keyboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
+
+    assertKeyboardDismissed(app)
+    XCTAssertEqual(element(app, "session-view-menu").value as? String, "Chat")
+    XCTAssertTrue(transcript.exists)
+    shot(app, "polish-keyboard-drag-light")
+  }
+
+  func testOutsideTapPreservesTheDraftAndFollowBottom() {
+    let app = launch(appearance: "dark")
+    openChat(app)
+    focusComposer(app)
+    XCTAssertFalse(element(app, "chat-to-bottom").exists, "opening the keyboard is a layout change")
+    let field = element(app, "composer-field")
+    let draft = "Keep this draft on the phone"
+    field.typeText(draft)
+    let keyboard = app.keyboards.firstMatch
+    XCTAssertLessThanOrEqual(element(app, "composer-send").frame.maxY, keyboard.frame.minY)
+    XCTAssertLessThanOrEqual(element(app, "composer-stop").frame.maxY, keyboard.frame.minY)
+    shot(app, "polish-composer-editing-dark")
+    tapTranscriptMargin(app)
+    assertKeyboardDismissed(app)
+    XCTAssertEqual(field.value as? String, draft)
+    XCTAssertFalse(element(app, "delivery-sending").exists)
+    XCTAssertFalse(element(app, "delivery-delivered").exists)
+    XCTAssertFalse(element(app, "chat-to-bottom").exists, "closing the keyboard keeps following")
+    shot(app, "polish-composer-dismissed-dark")
+  }
+
+  func testChatComposerWrapsAndScrollsWhileEditing() {
+    checkMultilineComposer(terminal: false)
+  }
+
+  func testTerminalComposerWrapsAndScrollsWhileEditing() {
+    checkMultilineComposer(terminal: true)
+  }
+
+  func testLongSoftWrappedMessageWithoutNewlinesDoesNotCrashAndStacksCleanly() {
+    let app = launch()
+    openChat(app)
+    focusComposer(app)
+    let field = element(app, "composer-field")
+    let part1 = "Review this long message without any newline first so the composer crosses from one line "
+    let part2 = "to two wrapped lines cleanly and expands to full stacked width across the screen. "
+    let part3 = "Keep typing multiple English sentences with punctuation, numbers (12345), and steady wording so the "
+      + "text field grows past six visible lines and begins internal scrolling while keeping keyboard focus, "
+      + "avoiding layout oscillation, and never dropping a single character while editing on iPhone."
+    // Use `app.typeText` once focused so XCTest does not re-tap the center of the multiline text view.
+    app.typeText(part1)
+    app.typeText(part2)
+    app.typeText(part3)
+    let keyboard = app.keyboards.firstMatch
+    XCTAssertTrue(keyboard.exists, "keyboard stays focused while typing a long soft-wrapped message")
+    let send = element(app, "composer-send")
+    XCTAssertTrue(send.waitUntilSettled())
+    XCTAssertGreaterThanOrEqual(
+      field.frame.width,
+      app.frame.width * 0.7,
+      "soft-wrapped message expands to full stacked width (\(field.frame.width) vs \(app.frame.width))"
+    )
+    XCTAssertTrue(send.isEnabled)
+    XCTAssertGreaterThanOrEqual(send.frame.minY, field.frame.maxY - 1)
+    XCTAssertLessThanOrEqual(send.frame.maxY, keyboard.frame.minY)
+
+    app.typeText("\n\nSecond paragraph after explicit newlines: remove trailing")
+    app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 9))
+    XCTAssertTrue(keyboard.exists)
+    let draftBeforeSwitch = field.value as? String ?? ""
+    XCTAssertGreaterThanOrEqual(draftBeforeSwitch.count, 450, "long draft retained: \(draftBeforeSwitch.count) chars")
+    XCTAssertTrue(draftBeforeSwitch.contains("\n\n"))
+    XCTAssertTrue(draftBeforeSwitch.hasSuffix("remove"), "deleted trailing word: \(draftBeforeSwitch.suffix(30))")
+
+    let dismissButton = element(app, "composer-keyboard-done")
+    XCTAssertTrue(dismissButton.exists)
+    app.coordinate(withNormalizedOffset: .zero)
+      .withOffset(CGVector(dx: dismissButton.frame.midX, dy: dismissButton.frame.midY))
+      .tap()
+    assertKeyboardDismissed(app)
+
+    app.buttons["Terminal"].tap()
+    XCTAssertTrue(element(app, "terminal-caption").waitForExistence(timeout: 5))
+    app.buttons["Chat"].tap()
+    XCTAssertTrue(element(app, "transcript").waitForExistence(timeout: 5))
+    XCTAssertEqual(field.value as? String, draftBeforeSwitch)
+    XCTAssertFalse(element(app, "delivery-sending").exists)
+    XCTAssertFalse(element(app, "delivery-delivered").exists)
+  }
+
+  func testSwitchingToTerminalKeepsTheFocusedDraft() {
+    let app = launch()
+    openChat(app)
+    focusComposer(app)
+    let field = element(app, "composer-field")
+    field.typeText("Draft")
+    app.buttons["Terminal"].tap()
+    XCTAssertTrue(element(app, "terminal-caption").waitForExistence(timeout: 5))
+    XCTAssertTrue(app.keyboards.firstMatch.exists)
+    app.typeText(" in terminal")
+    XCTAssertEqual(field.value as? String, "Draft in terminal")
+    app.buttons["Changes"].tap()
+    assertKeyboardDismissed(app)
+    app.buttons["Chat"].tap()
+    XCTAssertEqual(field.value as? String, "Draft in terminal")
+    XCTAssertFalse(element(app, "delivery-sending").exists)
+  }
+
+  func testTappingTheTranscriptDismissesTheKeyboard() {
+    let app = launch()
+    openChat(app)
+    focusComposer(app)
+    element(app, "live-card-reply").tap()
+    assertKeyboardDismissed(app)
+  }
+
+  func testSettingsCanPreviewAndCloseOnboarding() {
+    let app = launch()
+    element(app, "settings-button").tap()
+    XCTAssertTrue(element(app, "settings-done").waitForExistence(timeout: 5))
+    let macBook = element(app, "settings-host-demo-mbp")
+    XCTAssertTrue(macBook.waitForExistence(timeout: 5))
+    let form = app.collectionViews.firstMatch
+    let show = element(app, "settings-show-onboarding")
+    reveal(show) { form.swipeUp(velocity: .slow) }
+    show.tap()
+    XCTAssertTrue(element(app, "onboarding-welcome").waitForExistence(timeout: 5))
+    shot(app, "polish-onboarding-welcome-light")
+    element(app, "onboarding-demo-close").tap()
+    XCTAssertTrue(element(app, "settings-done").waitForExistence(timeout: 5))
+    // Another downward swipe at the top would dismiss Settings.
+    reveal(macBook) { form.swipeDown(velocity: .slow) }
+    XCTAssertTrue(element(app, "settings-host-demo-mini").exists)
+    let demoMode = app.switches["settings-demo-toggle"]
+    XCTAssertTrue(demoMode.isHittable)
+    XCTAssertEqual(demoMode.value as? String, "1")
+    element(app, "settings-done").tap()
+    XCTAssertTrue(element(app, "session-demo-auth").waitForExistence(timeout: 5))
+  }
+
+  func testInboxPreviewAndActivityArePlainText() {
+    let app = launch()
+    let row = element(app, "session-demo-auth")
+    XCTAssertTrue(row.label.contains("Claude wants to run: npm test -- --watch=false"))
+    XCTAssertFalse(row.label.contains("**"))
+    XCTAssertFalse(row.label.contains("https://"))
+    XCTAssertFalse(row.label.contains("`"))
+    shot(app, "polish-inbox-light")
+    let parser = element(app, "session-demo-parser")
+    for _ in 0 ..< 6 where !parser.isHittable {
+      element(app, "inbox").swipeUp()
+    }
+    XCTAssertEqual(element(app, "activity-demo-parser").label, "$ swift test --filter ConfigParserTests")
+  }
+
+  private func launch(appearance: String = "light", extra: [String] = []) -> XCUIApplication {
+    let app = XCUIApplication()
+    app.launchArguments = ["-TamokDemo", "YES", "-TamokAppearance", appearance] + InboxLaunch.reset + extra
+    app.launch()
+    XCTAssertTrue(element(app, "session-demo-auth").waitForExistence(timeout: 15))
+    return app
+  }
+
+  private func openChat(_ app: XCUIApplication) {
+    let row = element(app, "session-demo-parser")
+    for _ in 0 ..< 6 where !row.isHittable {
+      element(app, "inbox").swipeUp()
+    }
+    row.tap()
+    XCTAssertTrue(element(app, "composer-field").waitForExistence(timeout: 10))
+  }
+
+  private func tapTranscriptMargin(_ app: XCUIApplication) {
+    // The left inset just above the floating composer (TAM-161) is outside every message, preview and live-card
+    // control; the transcript itself runs on under the composer.
+    let transcript = element(app, "transcript").frame
+    let bottom = min(transcript.maxY, element(app, "session-composer").frame.minY)
+    app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: transcript.minX + 8, dy: bottom - 12)).tap()
+  }
+
+  /// Taps the terminal caption, or the transcript margin, and waits for the keyboard to go. The caption must end
+  /// above the floating composer, or the tap lands on the composer.
+  private func dismissKeyboardOutsideTheComposer(_ app: XCUIApplication, terminal: Bool) {
+    if terminal {
+      let caption = element(app, "terminal-caption")
+      let composer = element(app, "session-composer")
+      XCTAssertLessThanOrEqual(caption.frame.maxY, composer.frame.minY + 1, "the caption ends above the composer")
+      caption.tap()
+    } else {
+      tapTranscriptMargin(app)
+    }
+    assertKeyboardDismissed(app)
+  }
+
+  private func focusComposer(_ app: XCUIApplication) {
+    element(app, "composer-field").tap()
+    XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+    let tip = app.buttons["Continue"]
+    if tip.exists {
+      tip.tap()
+    }
+  }
+
+  private func assertKeyboardDismissed(_ app: XCUIApplication) {
+    let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 0"), object: app.keyboards)
+    XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed)
+    XCTAssertEqual(app.keyboards.count, 0)
+  }
+
+  /// Swipes until `target` is hittable. Asks for hittability only once the row has settled on screen: a `hittable`
+  /// query on a row the form has not laid out records "Activation point invalid" and fails the test.
+  private func reveal(_ target: XCUIElement, swipe: () -> Void) {
+    for _ in 0 ..< 8 {
+      if target.waitUntilHittable(timeout: 2) {
+        return
+      }
+      swipe()
+    }
+    XCTFail("Expected to reach the Settings row")
+  }
+
+  private func element(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+    app.descendants(matching: .any)[id].firstMatch
+  }
+
+  private func shot(_ app: XCUIApplication, _ name: String) {
+    let attachment = XCTAttachment(screenshot: app.screenshot())
+    attachment.name = name
+    attachment.lifetime = .keepAlways
+    add(attachment)
+  }
+}
+
+extension PolishUITests {
+  /// While editing a working session, the model sits above the draft. Attach, Stop and Send stay on its row.
+  private func assertInputRow(_ app: XCUIApplication, around field: XCUIElement) {
+    let composer = element(app, "session-composer")
+    XCTAssertTrue(element(app, "composer-send").waitUntilSettled())
+    XCTAssertTrue(composer.frame.contains(field.frame), "composer \(composer.frame), draft \(field.frame)")
+    XCTAssertGreaterThanOrEqual(field.frame.width, app.frame.width / 3, "the field keeps most of the row")
+    XCTAssertFalse(app.buttons["composer-dictate"].exists)
+    let chip = element(app, "session-model-chip")
+    XCTAssertTrue(chip.isHittable)
+    XCTAssertTrue(composer.frame.contains(chip.frame))
+    XCTAssertGreaterThanOrEqual(chip.frame.width, 44 - 0.01)
+    XCTAssertGreaterThanOrEqual(chip.frame.height, 44 - 0.01)
+    XCTAssertLessThanOrEqual(chip.frame.maxY, field.frame.minY + 1)
+    let ids = ["composer-attach", "composer-field", "composer-stop", "composer-send"]
+    var previousEdge = app.frame.minX
+    for id in ids {
+      let control = element(app, id)
+      XCTAssertTrue(control.isHittable, id)
+      XCTAssertTrue(composer.frame.contains(control.frame), id)
+      XCTAssertGreaterThanOrEqual(control.frame.minX, previousEdge - 1, id)
+      if id != "composer-field" {
+        // Frames can come back a hair under 44 (43.99999999999994) when the row sits at a fractional offset.
+        XCTAssertGreaterThanOrEqual(control.frame.width, 44 - 0.01, id)
+        XCTAssertGreaterThanOrEqual(control.frame.height, 44 - 0.01, id)
+        XCTAssertLessThan(control.frame.minY, field.frame.maxY, "\(id) is on the field's row")
+        XCTAssertGreaterThan(control.frame.maxY, field.frame.minY, "\(id) is on the field's row")
+      }
+      previousEdge = control.frame.maxX
+    }
+  }
+
+  private func checkMultilineComposer(terminal: Bool) {
+    let app = launch(extra: terminal ? ["-TamokStaticDemoScreen"] : [])
+    openChat(app)
+    if terminal {
+      app.buttons["Terminal"].tap()
+    }
+    focusComposer(app)
+    let field = element(app, "composer-field")
+    field.typeText("A")
+    assertInputRow(app, around: field)
+    let single = field.frame.height
+    field.typeText("\n")
+    let step = field.frame.height - single
+    XCTAssertGreaterThan(step, 8, "an explicit return reserves room for the caret")
+    let wrapped = String(repeating: "width ", count: 16) + "end"
+    field.typeText(wrapped)
+    XCTAssertGreaterThan(field.frame.height, single + step + 5, "soft wraps grow the editor with the keyboard open")
+    field.typeText("\nC\nD\nE\nF")
+    let capped = field.frame.height
+    XCTAssertEqual(capped, single + 5 * step, accuracy: 5, "growth stops at six visible lines")
+    field.typeText("\nG\nH\nI\nJ")
+    XCTAssertEqual(field.frame.height, capped, accuracy: 2)
+    XCTAssertTrue(app.keyboards.firstMatch.exists)
+    // Tap the end of the last visible line to prove the caret's line has scrolled into view.
+    field.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.91)).tap()
+    field.typeText("!")
+    let draft = "A\n" + wrapped + "\nC\nD\nE\nF\nG\nH\nI\nJ!"
+    XCTAssertEqual(field.value as? String, draft)
+    // Drag and tap at fixed screen positions. Looking the focused text field up again between gestures
+    // can scroll its insertion point back into view before the tap reaches the earlier line.
+    let frame = field.frame
+    let origin = app.coordinate(withNormalizedOffset: .zero)
+    func point(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+      origin.withOffset(CGVector(dx: frame.minX + x * frame.width, dy: frame.minY + y * frame.height))
+    }
+    for _ in 0 ..< 3 {
+      point(0.6, 0.16).press(forDuration: 0.05, thenDragTo: point(0.6, 0.90))
+    }
+    point(0.3, 0.09).tap()
+    app.typeText("1")
+    let edited = field.value as? String ?? ""
+    XCTAssertTrue(edited.components(separatedBy: "\n").first?.contains("1") == true, "Edited draft: \(edited)")
+    XCTAssertEqual(edited.replacingOccurrences(of: "1", with: ""), draft)
+    dismissKeyboardOutsideTheComposer(app, terminal: terminal)
+    app.buttons[terminal ? "Chat" : "Terminal"].tap()
+    XCTAssertEqual(field.value as? String, edited)
+    XCTAssertTrue(element(app, "composer-send").isEnabled)
+    if !terminal {
+      app.buttons["Chat"].tap()
+    }
+    XCTAssertTrue(element(app, "transcript").waitForExistence(timeout: 5))
+    XCTAssertFalse(element(app, "delivery-sending").exists)
+    XCTAssertFalse(element(app, "delivery-delivered").exists)
+  }
+}

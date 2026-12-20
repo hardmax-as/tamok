@@ -1,0 +1,1 @@
+name=plain	pid=10003	clients=1	created=1795800000	cwd=file://example.local/tmp/fixture	cmd=/bin/cat	project=sample

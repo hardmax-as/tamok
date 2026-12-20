@@ -1,0 +1,14 @@
+{
+  "commitFiles" : {
+    "confirmDefaultBranch" : false,
+    "files" : [
+      {
+        "path" : "src/auth.ts",
+        "version" : "120-1795795200.5-1795795200.5-881-33188"
+      }
+    ],
+    "message" : "fix: one redirect",
+    "requestId" : "commit-2",
+    "sessionId" : "zmx:supa-0001"
+  }
+}

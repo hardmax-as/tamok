@@ -1,0 +1,49 @@
+#!/bin/sh
+# Deliver a Tamok push to a Simulator with `xcrun simctl push`, in the host's payload shape
+# (packages/host/Sources/TamokHost/Push/PushPayload.swift): a generic title, "on <host>", and the opaque
+# session reference (first 32 hex characters of SHA-256 over the session id). No APNs, no keys.
+#   scripts/sim-push <session-id> [needs-you|failed|done|test] [host-name]
+#   scripts/sim-push <session-id> preview [host-name] [title] [body]
+# `preview` (TAM-30) adds `mutable-content` and a `tamok.preview` sealed with the PUBLIC Simulator test key
+# (`tamok-host sim-preview`), and first relaunches the app with `-TamokInstallSimulatorPushKey YES` so a
+# Debug build stores that key; the Notification Service Extension then shows title and body instead of
+# the generic alert. Made-up text only: anyone can derive that key.
+# Env: TAMOK_SIM_DEVICE (default "booted"); TAMOK_SIM_SKIP_KEY_INSTALL=1 skips the relaunch (the app was
+# already launched with that argument). The app must have notification permission on that device.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+session="${1:?usage: scripts/sim-push <session-id> [needs-you|failed|done|test|preview] [host-name] [title] [body]}"
+kind="${2:-needs-you}"
+host="${3:-example-mac}"
+device="${TAMOK_SIM_DEVICE:-booted}"
+reference=$(printf '%s' "$session" | shasum -a 256 | cut -c1-32)
+body="on $host"
+preview=""
+case "$kind" in
+  needs-you) title="Claude needs you" ;;
+  failed) title="Claude failed" ;;
+  done) title="Claude is done" ;;
+  test) title="Tamok test"; body="from $host"; reference="" ;;
+  preview)
+    title="Claude needs you"
+    preview=$(swift run --quiet --package-path packages/host tamok-host sim-preview \
+      "${4:-Claude needs you · tamok}" "${5:-Bash: npm test -- --watch=false}")
+    if [ -z "${TAMOK_SIM_SKIP_KEY_INSTALL-}" ]; then
+      xcrun simctl launch --terminate-running-process "$device" com.hardmax.tamok \
+        -TamokInstallSimulatorPushKey YES >/dev/null
+      sleep 2
+    fi
+    ;;
+  *) echo "sim-push: kind must be needs-you, failed, done, test or preview" >&2; exit 2 ;;
+esac
+tamok="{\"host\":\"$host\""
+[ -n "$reference" ] && tamok="$tamok,\"session\":\"$reference\""
+[ -n "$preview" ] && tamok="$tamok,\"preview\":$preview"
+tamok="$tamok}"
+mutable=""
+[ -n "$preview" ] && mutable=',"mutable-content":1'
+payload=$(mktemp)
+trap 'rm -f "$payload"' EXIT
+printf '{"Simulator Target Bundle":"com.hardmax.tamok","aps":{"alert":{"body":"%s","title":"%s"}%s,"sound":"default","thread-id":"tamok"},"tamok":%s}\n' \
+  "$body" "$title" "$mutable" "$tamok" > "$payload"
+xcrun simctl push "$device" com.hardmax.tamok "$payload"

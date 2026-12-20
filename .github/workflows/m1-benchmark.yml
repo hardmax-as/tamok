@@ -1,0 +1,87 @@
+# One neutral run of the headless backend comparison on GitHub's standard Apple-silicon
+# runner: the per-session footprint, then four balanced echo rounds of 1,000 keys, for the Zig keeper,
+# both zmx releases, tmux, screen, dtach, abduco, shpool and Zellij. Because hosted runner hardware
+# can vary across runs, backends.sh records the exact machine details alongside the results.
+# Benchmarked multiplexer licences were checked on 2026-12-19 (all open-source with no benchmark
+# publication restrictions). Manual trigger only, from main (~30 minutes per run).
+# Actions are pinned by full commit SHA; scripts/check-workflows (run by scripts/lint) rejects tag
+# or branch references.
+name: m1-benchmark
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: m1-benchmark
+  cancel-in-progress: false
+
+jobs:
+  backends:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install the multiplexers
+        timeout-minutes: 5
+        env:
+          HOMEBREW_NO_ANALYTICS: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+          HOMEBREW_NO_ENV_HINTS: "1"
+        run: brew install tmux screen dtach abduco shpool zellij
+      - name: Fetch pinned zmx releases
+        timeout-minutes: 2
+        run: |
+          fetch_zmx() (
+            version=$1
+            mkdir "$RUNNER_TEMP/zmx-$version"
+            cd "$RUNNER_TEMP/zmx-$version"
+            curl -fLsS --retry 2 -o zmx.tar.gz \
+              "https://github.com/neurosnap/zmx/releases/download/v$version/zmx-$version-macos-aarch64.tar.gz"
+            echo "$2  zmx.tar.gz" | shasum -a 256 -c -
+            tar xzf zmx.tar.gz zmx
+            codesign --verify zmx 2>/dev/null || codesign --force --sign - zmx
+          )
+          fetch_zmx 0.8.1 1d86b1c9fba47fa707a6f0e976b20510b07c1c26d0ed010b9414b2a2c5e6beef
+          fetch_zmx 1.0.2 340732b4c4251162487e7865af05b29c45b5ebb667647452916f37253c5e6565
+      - name: Build the keeper and the headless viewer
+        timeout-minutes: 5
+        env:
+          EVIDENCE: ${{ runner.temp }}/evidence
+        run: |
+          prototypes/keeper-m0/fetch.sh
+          prototypes/keeper-m0/build.sh zig
+      # Footprint first, in its own step, so the echo rounds cannot starve it: two 300 s waits with
+      # every backend side by side, about 11 minutes.
+      - name: Measure the footprint per session
+        timeout-minutes: 15
+        env:
+          EVIDENCE: ${{ runner.temp }}/evidence
+          M0_ZMX: ${{ runner.temp }}/zmx-0.8.1/zmx
+          M0_ZMX_1: ${{ runner.temp }}/zmx-1.0.2/zmx
+        run: prototypes/keeper-m0/backends.sh footprint
+      # A virtual Mac can oversleep a 25 ms time.sleep; spin pacing keeps the interval at ~30 s per
+      # 1,000-key run, so 9 backends x 4 rounds take about 18 minutes.
+      - name: Run the echo rounds
+        timeout-minutes: 30
+        env:
+          EVIDENCE: ${{ runner.temp }}/evidence
+          M0_ZMX: ${{ runner.temp }}/zmx-0.8.1/zmx
+          M0_ZMX_1: ${{ runner.temp }}/zmx-1.0.2/zmx
+          M0_PACING: spin
+        run: prototypes/keeper-m0/backends.sh echo
+      - name: Upload the raw results
+        if: always()
+        timeout-minutes: 3
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: m1-backends-${{ github.run_id }}
+          path: ${{ runner.temp }}/evidence/backends
+          retention-days: 30
+          if-no-files-found: error

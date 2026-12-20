@@ -1,0 +1,8 @@
+{"type":"user","timestamp":"2026-11-29T10:00:00Z","message":{"content":"Start the fixture job."}}
+{"type":"assistant","timestamp":"2026-11-29T10:00:01Z","message":{"content":[{"type":"tool_use","id":"job","name":"Bash","input":{"command":"sleep 60","run_in_background":true}}]}}
+{"type":"user","timestamp":"2026-11-29T10:00:01Z","message":{"content":[{"type":"tool_result","tool_use_id":"job","content":"Started."}]},"toolUseResult":{"backgroundTaskId":"bfixture1"}}
+{"type":"assistant","timestamp":"2026-11-29T10:00:02Z","message":{"content":"Done."}}
+{"type":"system","subtype":"stop_hook_summary","timestamp":"2026-11-29T10:00:03Z"}
+{"type":"system","subtype":"turn_duration","timestamp":"2026-11-29T10:00:03Z"}
+{"type":"assistant","isSidechain":true,"timestamp":"2026-12-02T10:00:00Z","message":{"content":"Child note."}}
+{"type":"ai-title","aiTitle":"Fixture"}

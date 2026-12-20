@@ -1,0 +1,34 @@
+[
+  {
+    "readChanges" : {
+      "requestId" : "req-c1",
+      "sessionId" : "zmx:supa-0001"
+    }
+  },
+  {
+    "readDiff" : {
+      "path" : "Sources/Config/Parser.swift",
+      "requestId" : "req-c2",
+      "sessionId" : "zmx:supa-0001"
+    }
+  },
+  {
+    "commit" : {
+      "confirmDefaultBranch" : false,
+      "message" : "refactor(config): split the parser",
+      "paths" : [
+        "Sources/Config/Parser.swift",
+        "Sources/Config/Lexer.swift"
+      ],
+      "requestId" : "req-c3",
+      "sessionId" : "zmx:supa-0001"
+    }
+  },
+  {
+    "push" : {
+      "confirmDefaultBranch" : false,
+      "requestId" : "req-c4",
+      "sessionId" : "zmx:supa-0001"
+    }
+  }
+]

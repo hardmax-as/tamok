@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Xcode merges the generated app keys with the inbox reorder type, permission strings, fonts and Keychain group. -->
+<plist version="1.0">
+<dict>
+#ifdef TAMOK_TERMINAL_PROMOTION
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+#endif
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.hardmax.tamok.inbox-item</string>
+			<key>UTTypeConformsTo</key>
+			<array><string>public.data</string></array>
+			<key>UTTypeDescription</key>
+			<string>Inbox reorder item</string>
+		</dict>
+	</array>
+	<key>NSSupportsLiveActivities</key><true/>
+	<!-- Silent clear pushes: a host tells the phone to remove an alert whose session no longer needs the user. -->
+	<!-- audio: Read Aloud keeps reading replies on the Lock Screen and in other apps, with remote controls. -->
+	<key>UIBackgroundModes</key>
+	<array><string>audio</string><string>remote-notification</string></array>
+	<key>CFBundleURLTypes</key>
+	<array><dict><key>CFBundleURLName</key><string>com.hardmax.tamok.inbox</string>
+	<key>CFBundleURLSchemes</key><array><string>tamok</string></array></dict></array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Tamok uses the microphone when you tap Talk to dictate a draft on this iPhone.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Tamok turns your speech into a draft on this iPhone. You choose when to send it.</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>HankenGrotesk-Variable.ttf</string>
+		<string>JetBrainsMono-Variable.ttf</string>
+	</array>
+	<!-- The Keychain group shared with the Notification Service Extension (TAM-30); code cannot know the
+	     team prefix otherwise. -->
+	<key>TamokPushKeyAccessGroup</key>
+	<string>$(AppIdentifierPrefix)com.hardmax.tamok.push</string>
+	<!-- Build-time injected Sentry DSN (TAM-257); empty in local and open-source builds. -->
+	<key>TamokSentryDSN</key>
+	<string>$(SENTRY_DSN_IOS)</string>
+</dict>
+</plist>

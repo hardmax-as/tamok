@@ -1,0 +1,108 @@
+---
+interface Props {
+  activeSection: "docs" | "changelog" | "support" | "privacy";
+  showSearchButton?: boolean;
+}
+
+const { activeSection, showSearchButton = false } = Astro.props;
+---
+
+<header class="docs-topbar">
+  <div class="docs-topbar-inner">
+    <div class="docs-brand-group">
+      <a class="docs-wordmark" href="/">tamok<span>_</span></a>
+      <nav class="docs-topnav" aria-label="Main">
+        <a href="/docs" aria-current={activeSection === "docs" ? "page" : undefined}>Docs</a>
+        <a href="/changelog" aria-current={activeSection === "changelog" ? "page" : undefined}>
+          Changelog
+        </a>
+        <a href="/support" aria-current={activeSection === "support" ? "page" : undefined}>
+          Support
+        </a>
+        <a href="/privacy" aria-current={activeSection === "privacy" ? "page" : undefined}>
+          Privacy
+        </a>
+      </nav>
+    </div>
+
+    <div class="docs-topbar-actions">
+      {
+        showSearchButton && (
+          <button
+            type="button"
+            class="docs-icon-btn"
+            data-open-search
+            aria-label="Search documentation and changelog"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+            <span>Search</span>
+            <kbd>⌘K</kbd>
+          </button>
+        )
+      }
+      <button
+        type="button"
+        class="docs-icon-btn"
+        data-theme-toggle
+        aria-label="Toggle Polar Night or Dawn theme"
+        title="Switch theme (Polar Night / Dawn)"
+      >
+        <svg
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2"></path>
+          <path d="M12 20v2"></path>
+          <path d="m4.93 4.93 1.41 1.41"></path>
+          <path d="m17.66 17.66 1.41 1.41"></path>
+          <path d="M2 12h2"></path>
+          <path d="M20 12h2"></path>
+          <path d="m6.34 17.66-1.41 1.41"></path>
+          <path d="m19.07 4.93-1.41 1.41"></path>
+        </svg>
+      </button>
+      <a
+        class="docs-download-cta"
+        href="https://tamok-notify.hardmax.no/v1/download/macos/latest?source=docs"
+      >
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" x2="12" y1="15" y2="3"></line>
+        </svg>
+        <span>Download</span>
+      </a>
+    </div>
+  </div>
+</header>

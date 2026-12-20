@@ -1,0 +1,12 @@
+[
+  {
+    "readNjunisInstallStatus" : {
+      "requestId" : "req-n1"
+    }
+  },
+  {
+    "installNjunis" : {
+      "requestId" : "req-n2"
+    }
+  }
+]
