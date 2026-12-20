@@ -1,7 +1,6 @@
-# Tamok CI on the public repository (free GitHub standard runners):
-# - pull requests (not drafts) and manual runs: site lint/typecheck/build (`ubuntu-latest`),
-#   plus Swift lint, package tests, iOS app tests (unit + UI) and fixture E2E (`xcode-27`);
-# - pushes to main: site check + Swift lint + package tests.
+# Tamok CI on the public repository (free GitHub standard runners, sharded in parallel):
+# - pushes to main: site + swift-core (lint, protocol, client) + swift-host in parallel;
+# - pull requests (not drafts) and manual runs: also ios-app (unit, snapshot, UI) and ios-e2e in parallel.
 # Actions are pinned by full commit SHA with the release tag in a comment; scripts/check-workflows
 # (run by scripts/lint) rejects tag or branch references.
 name: ci
@@ -42,38 +41,108 @@ jobs:
         working-directory: apps/site
         run: bun run check
 
-  swift:
+  swift-core:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            packages/protocol/.build
+            packages/client/.build
+          key: spm-core-${{ runner.os }}-${{ hashFiles('packages/protocol/Package.*', 'packages/client/Package.*') }}
+          restore-keys: spm-core-${{ runner.os }}-
       - name: Toolchain
         run: xcodebuild -version && swift --version
       - name: Lint
         run: scripts/lint
-      - name: Package tests
-        run: scripts/test packages
-      - name: iOS app tests (unit + UI)
-        if: github.event_name != 'push'
+      - name: Protocol tests
+        run: (cd packages/protocol && ../../scripts/test-package --quiet)
+      - name: Client tests
+        run: (cd packages/client && ../../scripts/test-package --quiet --no-parallel)
+
+  swift-host:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            packages/host/.build
+          key: spm-host-${{ runner.os }}-${{ hashFiles('packages/host/Package.*', 'packages/protocol/Package.*') }}
+          restore-keys: spm-host-${{ runner.os }}-
+      - name: Host tests
+        run: (cd packages/host && ../../scripts/test-package --quiet --no-parallel)
+
+  ios-app:
+    if: github.event_name != 'push' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    runs-on: xcode-27
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            ${{ runner.temp }}/tamok-dd/SourcePackages
+          key: spm-ios-${{ runner.os }}-${{ hashFiles('apps/ios/Tamok.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved', 'packages/*/Package.swift') }}
+          restore-keys: spm-ios-${{ runner.os }}-
+      - name: iOS app tests (unit, snapshot, UI)
         env:
           TAMOK_DERIVED: ${{ runner.temp }}/tamok-dd
-        run: scripts/test
+          TAMOK_UI_WORKERS: 2
+        run: scripts/test ios
+      - name: Upload iOS test results and screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-app-test-results
+          path: |
+            ${{ runner.temp }}/tamok-dd/results
+            ${{ runner.temp }}/tamok-dd/screenshots
+          if-no-files-found: ignore
+          retention-days: 14
+
+  ios-e2e:
+    if: github.event_name != 'push' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    runs-on: xcode-27
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            ${{ runner.temp }}/tamok-dd/SourcePackages
+            ${{ runner.temp }}/host-build
+          key: spm-e2e-${{ runner.os }}-${{ hashFiles('packages/host/Package.*', 'apps/ios/Tamok.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: spm-e2e-${{ runner.os }}-
       - name: E2E against tamok-host serve --fixtures
-        if: github.event_name != 'push'
-        timeout-minutes: 15
+        timeout-minutes: 25
         env:
           TAMOK_DERIVED: ${{ runner.temp }}/tamok-dd
           TAMOK_E2E_BUILD: ${{ runner.temp }}/host-build
         run: scripts/e2e
-      - name: Upload test results and screenshots
-        if: always() && github.event_name != 'push'
+      - name: Upload E2E results and screenshots
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ios-test-results
+          name: ios-e2e-test-results
           path: |
             ${{ runner.temp }}/tamok-dd/results
             ${{ runner.temp }}/tamok-dd/screenshots

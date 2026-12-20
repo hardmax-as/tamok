@@ -2,6 +2,7 @@
 # Run all tests: Swift packages, then the iOS app (unit, snapshot and UI) in the Simulator.
 #   scripts/test            everything
 #   scripts/test packages   only the Swift packages (fast)
+#   scripts/test ios        only the iOS app (unit, snapshot and UI) in the Simulator
 #   scripts/test keeper     only the keeper's own suites (scripts/test-keeper)
 # The keeper suites also run after the packages when the change touches prototypes/keeper-m0/ or the host's keeper
 # adapter (compared with origin/main), or when TAMOK_KEEPER_TESTS=1; TAMOK_KEEPER_TESTS=0 skips them.
@@ -22,27 +23,29 @@ touches_keeper() {
   { git diff --name-only "$base"; git ls-files --others --exclude-standard; } | grep -qE \
     '^prototypes/keeper-m0/|^packages/host/Sources/TamokHost/Adapters/Keeper/|^packages/host/Sources/TamokHost/Rosta/|^packages/host/Tests/TamokHostTests/Keeper'
 }
-for p in protocol client host; do
-  echo "== swift test packages/$p"
-  (
-    cd "packages/$p"
-    if [ "$p" = protocol ]; then
-      ../../scripts/test-package --quiet
-    else
-      # Client and host fixtures exercise connections, hooks and deadlines on this machine.
-      ../../scripts/test-package --quiet --no-parallel
-    fi
-  )
-done
-case "${TAMOK_KEEPER_TESTS-}" in
-  1) scripts/test-keeper ;;
-  0) ;;
-  *) if touches_keeper; then
-       echo "== the change touches the keeper; running its suites"
-       scripts/test-keeper
-     fi ;;
-esac
-[ "${1-}" = "packages" ] && exit 0
+if [ "${1-}" != "ios" ]; then
+  for p in protocol client host; do
+    echo "== swift test packages/$p"
+    (
+      cd "packages/$p"
+      if [ "$p" = protocol ]; then
+        ../../scripts/test-package --quiet
+      else
+        # Client and host fixtures exercise connections, hooks and deadlines on this machine.
+        ../../scripts/test-package --quiet --no-parallel
+      fi
+    )
+  done
+  case "${TAMOK_KEEPER_TESTS-}" in
+    1) scripts/test-keeper ;;
+    0) ;;
+    *) if touches_keeper; then
+         echo "== the change touches the keeper; running its suites"
+         scripts/test-keeper
+       fi ;;
+  esac
+  [ "${1-}" = "packages" ] && exit 0
+fi
 set --
 case "${TAMOK_UI_SCOPE:-full}" in
   full) ;;
