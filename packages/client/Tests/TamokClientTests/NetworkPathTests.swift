@@ -156,9 +156,9 @@ struct NetworkPathTests {
     await connection.reconnectNow(forceSnapshot: true)
     try #require(await eventually { await factory.all.last?.sent.contains(full) == true && factory.all.count == 2 })
     monitor.continuation.yield(HostNetworkPath(route: cell, quality: .moderate))
-    // The handoff waits out a 350 ms debounce; a loaded CI VM needed more than the default 3 s (as the other route
-    // changes in this file already allow).
-    try #require(await eventually(timeout: .seconds(8)) { factory.all.count == 3 })
+    // The second socket's first frame (its pong) may arrive before or after this route change. Either way it was
+    // opened on Wi-Fi, so the change hands off.
+    try #require(await eventually { factory.all.count == 3 })
     let replacement = factory.all[2]
     #expect(await eventually { await replacement.sent.contains(full) })
     await replacement.deliver(.snapshot(seq: 8, sessions: []))
@@ -253,6 +253,41 @@ struct NetworkPathTests {
     try await Task.sleep(for: .milliseconds(500))
     #expect(f.store.connection == .idle && f.store.linkQuality == .unknown)
     #expect(f.factory.all.count == 2)
+  }
+}
+
+extension NetworkPathTests {
+  @Test func aReplyOnTheOldRouteDuringTheDebounceStillHandsOff() async throws {
+    let monitor = AsyncStream<HostNetworkPath>.makeStream()
+    // The first socket answers nothing on its own, not even the handshake ping.
+    let factory = FakeHostFactory { index in
+      (nil, { frame in
+        guard index > 0 else { return [] }
+        switch frame {
+        case .hello: return [.snapshot(seq: 8, sessions: [])]
+        case let .ping(nonce): return [.pong(nonce: nonce)]
+        default: return []
+        }
+      })
+    }
+    let store = HostStore()
+    let connection = HostConnection(
+      store: store, deviceId: "phone", pathUpdates: { monitor.stream }, makeTransport: factory.make
+    )
+    monitor.continuation.yield(HostNetworkPath(route: wifi, quality: .good))
+    await connection.start()
+    let hello = ClientFrame.hello(expectedPhoneHello(lastSeq: nil))
+    try #require(await eventually {
+      await factory.all.first?.sent.contains(hello) == true && store.linkQuality == .good
+    })
+    let first = factory.all[0]
+    monitor.continuation.yield(HostNetworkPath(route: cell, quality: .moderate))
+    try #require(await eventually { store.linkQuality == .moderate })
+    // The route change now waits out its 350 ms debounce, and the socket opened on Wi-Fi answers meanwhile.
+    await first.deliver(.snapshot(seq: 7, sessions: []))
+    #expect(await eventually { factory.all.count == 2 && store.lastSeq == 8 })
+    #expect(await first.closed)
+    await connection.stop()
   }
 }
 
