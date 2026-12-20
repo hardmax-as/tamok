@@ -24,7 +24,7 @@ Start Claude Code, Codex, Antigravity (Gemini), OpenCode or Pi in a Workspace ta
 
 | Platform | Install |
 |---|---|
-| **Mac** (macOS 26+, Universal2) | [Download the notarized DMG](https://tamok-notify.hardmax.no/v1/download/macos/latest?source=readme) ([GitHub Releases](https://github.com/hardmax-as/tamok/releases/latest)), drag Tamok Workspace to Applications and open **Local Host Setup…**. rosta and `tamok-host` are bundled, and updates arrive through signed Sparkle releases. Tested on Apple silicon; Intel hardware is untested. |
+| **Mac** (macOS 26+, Universal2) | [Download the notarized DMG](https://tamok-notify.hardmax.no/v1/download/macos/latest?source=readme) ([GitHub Releases](https://github.com/hardmax-as/tamok/releases/latest)), drag Tamok Workspace to Applications and open **Local Host Setup…**. rosta and `tamok-host` are bundled, and updates arrive through signed Sparkle releases. Or with Homebrew: `brew trust --cask hardmax-as/tap/tamok && brew install --cask hardmax-as/tap/tamok`. Tested on Apple silicon; Intel hardware is untested. |
 | **iPhone** (iOS 26+) | [Tamok on the App Store](https://apps.apple.com/app/id6840112966). Scan the pairing QR code from **Local Host Setup**, or tap **Try the demo** to explore with sample sessions. |
 | **Linux host** (preview, `x86_64` / `aarch64`) | Build `tamok-host` from source. [Linux notes](docs/LINUX.md) |
 | **Network** | Your own free [Tailscale](https://tailscale.com) account on both devices, with MagicDNS and HTTPS certificates turned on. |
