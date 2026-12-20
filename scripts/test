@@ -89,6 +89,12 @@ if [ -n "${TAMOK_SIM_ID-}" ]; then
 else
   destination="platform=iOS Simulator,name=${TAMOK_SIM:-iPhone 18 Pro},OS=${TAMOK_SIM_OS:-27.2}"
 fi
+if [ "${CI-}" = "true" ]; then
+  # Hosted runners are slow to cold-boot a Simulator; boot it fully before xcodebuild starts its launch timer.
+  sim_udid="${TAMOK_SIM_ID:-$(scripts/sim-boot --resolve "${TAMOK_SIM:-iPhone 18 Pro}" "${TAMOK_SIM_OS:-27.2}")}"
+  scripts/sim-boot "$sim_udid"
+  destination="platform=iOS Simulator,id=$sim_udid"
+fi
 if [ "${TAMOK_RECORD_SNAPSHOTS-}" = "1" ]; then
   # TEST_RUNNER_ variables reach the test process; swift-snapshot-testing reads SNAPSHOT_TESTING_RECORD.
   export TEST_RUNNER_SNAPSHOT_TESTING_RECORD=all

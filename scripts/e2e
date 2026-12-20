@@ -205,6 +205,8 @@ echo "== tamok-host serve --fixtures: Fixture A on 127.0.0.1:$port ($data), Fixt
 # Arm cleanup only after simctl create has succeeded.
 created_udid="$(create_test_simulator)"
 test_simulator="$created_udid"
+# Boot the new device fully before xcodebuild starts its 120-second launch timer (slow hosted CI VMs missed it).
+scripts/sim-boot "$test_simulator"
 destination="platform=iOS Simulator,id=$test_simulator"
 dd="${TAMOK_DERIVED:-/tmp/tamok-dd}"
 result="$dd/results/e2e-$(date +%Y%m%d-%H%M%S).xcresult"

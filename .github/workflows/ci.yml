@@ -1,6 +1,10 @@
 # Tamok CI on the public repository (free GitHub standard runners, sharded in parallel):
 # - pushes to main: site + swift-core (lint, protocol, client) + swift-host in parallel;
 # - pull requests (not drafts) and manual runs: also ios-unit, ios-ui (3 shards), and ios-e2e (3 shards).
+# - `changes` skips swift-host and the iOS jobs when only documentation or the website changed
+#   (scripts/ci-changes); site and swift-core always run. A skipped job counts as passed for branch protection.
+# - ios-unit compares snapshots in advisory mode (TAMOK_PIXEL_SNAPSHOTS=advisory): the hosted VM's virtual GPU
+#   renders differently from the pinned reference Mac, so `scripts/test` on that Mac stays the pixel gate.
 # Actions are pinned by full commit SHA with the release tag in a comment; scripts/check-workflows
 # (run by scripts/lint) rejects tag or branch references.
 name: ci
@@ -23,6 +27,23 @@ env:
   DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
 
 jobs:
+  changes:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      apple: ${{ steps.filter.outputs.apple }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: filter
+        name: Decide whether the Apple jobs must run
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: scripts/ci-changes "$BASE" | tee -a "$GITHUB_OUTPUT"
+
   site:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
@@ -68,7 +89,8 @@ jobs:
         run: (cd packages/client && ../../scripts/test-package --quiet --no-parallel)
 
   swift-host:
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: changes
+    if: needs.changes.outputs.apple == 'true'
     runs-on: xcode-27
     timeout-minutes: 25
     steps:
@@ -86,7 +108,8 @@ jobs:
         run: (cd packages/host && ../../scripts/test-package --quiet --no-parallel)
 
   ios-unit:
-    if: github.event_name != 'push' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    needs: changes
+    if: github.event_name != 'push' && needs.changes.outputs.apple == 'true'
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -103,6 +126,8 @@ jobs:
       - name: iOS unit and snapshot tests
         env:
           TAMOK_DERIVED: ${{ runner.temp }}/tamok-dd
+          # xcodebuild passes TEST_RUNNER_-prefixed variables to the test process without the prefix.
+          TEST_RUNNER_TAMOK_PIXEL_SNAPSHOTS: advisory
         run: scripts/test ios-unit
       - name: Upload iOS unit test results
         if: always()
@@ -116,7 +141,8 @@ jobs:
           retention-days: 14
 
   ios-ui:
-    if: github.event_name != 'push' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    needs: changes
+    if: github.event_name != 'push' && needs.changes.outputs.apple == 'true'
     runs-on: xcode-27
     timeout-minutes: 35
     strategy:
@@ -150,7 +176,8 @@ jobs:
           retention-days: 14
 
   ios-e2e:
-    if: github.event_name != 'push' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    needs: changes
+    if: github.event_name != 'push' && needs.changes.outputs.apple == 'true'
     runs-on: xcode-27
     timeout-minutes: 35
     strategy:

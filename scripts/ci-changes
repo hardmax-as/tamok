@@ -1,0 +1,45 @@
+#!/bin/sh
+# Decides whether the heavy Apple CI jobs (host tests, iOS unit/UI/E2E) must run, and prints `apple=true|false`
+# for $GITHUB_OUTPUT. They are skipped only when every changed file is documentation or the website; site and
+# swift-core (lint, which also checks docs/CBOM.md and the workflows) always run.
+#   scripts/ci-changes <base-sha>      compare <base-sha>...HEAD
+#   scripts/ci-changes                 no base (manual run, first push): always apple=true
+#   scripts/ci-changes --self-test     check the path rules
+set -eu
+
+docs_only_path() {
+  case "$1" in
+    docs/* | apps/site/* | .github/ISSUE_TEMPLATE/* | *.md | LICENSE | NOTICE) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+if [ "${1-}" = "--self-test" ]; then
+  for p in README.md docs/STACK.md docs/assets/x.webp apps/site/src/pages/index.astro .github/ISSUE_TEMPLATE/bug.yml \
+    LICENSE apps/macos/README.md; do
+    docs_only_path "$p" || { echo "ci-changes: expected docs-only: $p" >&2; exit 1; }
+  done
+  for p in scripts/test apps/ios/Tamok/App.swift packages/host/Package.swift .github/workflows/ci.yml \
+    prototypes/keeper-m0/keeper.zig mise.toml; do
+    if docs_only_path "$p"; then echo "ci-changes: expected code: $p" >&2; exit 1; fi
+  done
+  echo "ci-changes: self-test ok"
+  exit 0
+fi
+
+base="${1-}"
+case "$base" in
+  '' | 0000000000000000000000000000000000000000) echo "apple=true"; exit 0 ;;
+esac
+if ! changed="$(git diff --name-only "$base"...HEAD 2>/dev/null)"; then
+  echo "apple=true"
+  exit 0
+fi
+[ -n "$changed" ] || { echo "apple=true"; exit 0; }
+apple=false
+while IFS= read -r path; do
+  docs_only_path "$path" || { apple=true; break; }
+done <<EOF
+$changed
+EOF
+echo "apple=$apple"
