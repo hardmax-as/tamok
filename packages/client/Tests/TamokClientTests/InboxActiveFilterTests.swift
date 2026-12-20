@@ -131,4 +131,24 @@ struct InboxActiveFilterTests {
     #expect(ids(filtered(.status, InboxLayoutTests.sessions, query: "middleware")) == ["work"])
     #expect(filtered(.status, InboxLayoutTests.sessions, query: "Billing").isEmpty, "an idle match stays hidden")
   }
+
+  @Test func aDragKeepsTheActivityRowsHadWhenItBegan() {
+    let inbox = InboxMerge.merge([
+      HostInboxSource(host: InboxHost(id: "h", name: "Host"), sessions: [Self.session("w", .working)], catalog: nil),
+    ])
+    let preferences = InboxPreferences(mode: .status)
+    let start = InboxLayout.make(sessions: inbox.sessions, catalog: nil, preferences: preferences, now: Self.now)
+    let order = InboxScrollOrder(groups: start, inbox: inbox, preferences: preferences, now: Self.now)
+    var stopped = inbox.sessions[0]
+    stopped.state = .idle
+    #expect(order.wasActive(stopped), "a row that stops mid-drag stays until the drag ends")
+    #expect(!order.wasActive(Self.session("new", .idle)), "an arrival counts by its live state")
+    let later = InboxMerge.merge([HostInboxSource(host: InboxHost(id: "h", name: "Host"), sessions: [
+      Self.session("w", .idle),
+    ], catalog: nil)])
+    let groups = order.layout(inbox: later, preferences: preferences, now: Self.now)
+    #expect(later.matchingGroups(groups, query: "", activeOnly: true, isActive: order.wasActive)
+      .flatMap(\.sessions).map(\.id) == ["h/w"])
+    #expect(later.matchingGroups(groups, query: "", activeOnly: true).isEmpty, "live activity drops it")
+  }
 }

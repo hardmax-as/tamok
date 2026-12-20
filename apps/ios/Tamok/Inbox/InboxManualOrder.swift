@@ -1,5 +1,6 @@
 import Foundation
 import TamokClient
+import TamokProtocol
 
 /// Only siblings on the same machine share an order. IDs here are the machine's own paths or session IDs.
 nonisolated struct InboxOrderItem: Codable, Hashable, Sendable {
@@ -87,7 +88,8 @@ struct InboxReorderLayout {
 
   /// `query` and `activeOnly` narrow the shown groups after the order is applied; moves still save every sibling.
   init(
-    groups: [InboxGroup], merged: MergedInbox, order: InboxManualOrder, query: String = "", activeOnly: Bool = false
+    groups: [InboxGroup], merged: MergedInbox, order: InboxManualOrder, query: String = "", activeOnly: Bool = false,
+    isActive: (SessionSummary) -> Bool = InboxActivity.isActive
   ) {
     self.groups = groups
     for (index, group) in groups.enumerated() {
@@ -119,7 +121,7 @@ struct InboxReorderLayout {
     if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !activeOnly {
       visibleSiblings = siblings
     } else {
-      self.groups = merged.matchingGroups(self.groups, query: query, activeOnly: activeOnly)
+      self.groups = merged.matchingGroups(self.groups, query: query, activeOnly: activeOnly, isActive: isActive)
       visibleSiblings = members(in: self.groups)
     }
   }

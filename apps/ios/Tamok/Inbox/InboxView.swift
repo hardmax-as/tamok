@@ -227,14 +227,20 @@ extension InboxView {
     }
   }
 
-  func folderSnapshot(_ merged: MergedInbox, now: Date) -> (InboxReorderLayout, [HostedFolderSection]) {
+  /// `activeOnly` false ignores the Active filter (Collapse all and Expand all reach the groups it hides).
+  func folderSnapshot(
+    _ merged: MergedInbox, now: Date, activeOnly: Bool? = nil
+  ) -> (InboxReorderLayout, [HostedFolderSection]) {
+    let activeOnly = activeOnly ?? filtersToActive
     let layout = scrollOrder?.layout(inbox: merged, preferences: preferences, now: now) ?? groupLayout(merged, now: now)
     let order = InboxManualOrder(data: manualOrder)
+    // While a drag scrolls, rows keep the activity they had when it began, like their positions.
     let reordered = InboxReorderLayout(
-      groups: layout, merged: merged, order: order, query: query, activeOnly: filtersToActive
+      groups: layout, merged: merged, order: order, query: query, activeOnly: activeOnly,
+      isActive: scrollOrder?.wasActive ?? InboxActivity.isActive
     )
     let sections = mode == .folder && HostedFolderSection.hasGroups(in: hosts) ? HostedFolderSection.make(
-      hosts: hosts, preferences: preferences, now: now, query: query, activeOnly: filtersToActive, order: order
+      hosts: hosts, preferences: preferences, now: now, query: query, activeOnly: activeOnly, order: order
     ) : []
     return (reordered, sections)
   }

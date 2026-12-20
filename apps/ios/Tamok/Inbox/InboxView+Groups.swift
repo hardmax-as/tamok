@@ -88,7 +88,7 @@ extension InboxView {
   }
 
   func setGroupsCollapsed(_ collapsed: Bool, merged: MergedInbox) {
-    let (reordered, sections) = folderSnapshot(merged, now: Date())
+    let (reordered, sections) = folderSnapshot(merged, now: Date(), activeOnly: false)
     toggledGroups = HostedFolderSection.toggledGroups(
       toggledGroups, collapsed: collapsed, in: reordered.groups, sections: sections
     )
