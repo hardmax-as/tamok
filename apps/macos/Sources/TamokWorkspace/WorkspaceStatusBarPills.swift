@@ -7,6 +7,9 @@ extension WorkspaceStatusBar {
   func usagePill(_ currentUsage: WorkspaceUsage) -> some View {
     let shown = currentUsage.statusBarProviders
     let worstLevel = worstStatusLevel(in: shown)
+    let refreshing = refreshingUsage || localUsage.refreshing
+    // Only the local store probes; without it nothing is pending.
+    let probing = localUsage.firstProbePending && workspace.local != nil
     return Button {
       referenceDate = Date()
       showsUsage.toggle()
@@ -19,8 +22,8 @@ extension WorkspaceStatusBar {
             .foregroundStyle(.secondary)
         } else {
           ViewThatFits(in: .horizontal) {
-            providerCapsules(shown).fixedSize()
-            ScrollView(.horizontal) { providerCapsules(shown) }
+            providerCapsules(shown, refreshing: refreshing, probing: probing).fixedSize()
+            ScrollView(.horizontal) { providerCapsules(shown, refreshing: refreshing, probing: probing) }
               .scrollIndicators(.hidden)
           }
         }
@@ -40,7 +43,8 @@ extension WorkspaceStatusBar {
     .accessibilityValue(
       shown.isEmpty
         ? "No usage data yet"
-        : shown.map { "\($0.provider.name) \($0.value(locale: locale))" }.joined(separator: ", ")
+        : shown.map { "\($0.provider.name) \($0.statusValue(locale: locale, firstProbePending: probing))" }
+        .joined(separator: ", ") + (refreshing ? ", refreshing" : "")
     )
     .accessibilityIdentifier("statusBar.usage")
     .popover(isPresented: $showsUsage, arrowEdge: .bottom) {
@@ -62,7 +66,9 @@ extension WorkspaceStatusBar {
     .environment(\.locale, WorkspaceLocale.english)
   }
 
-  private func providerCapsules(_ providers: [WorkspaceUsage.Reading]) -> some View {
+  private func providerCapsules(
+    _ providers: [WorkspaceUsage.Reading], refreshing: Bool, probing: Bool
+  ) -> some View {
     let isFlat = settings.barStyle == .hairlineFlat
     return HStack(spacing: isFlat ? 2 : 5) {
       ForEach(Array(providers.enumerated()), id: \.element.id) { index, reading in
@@ -85,7 +91,7 @@ extension WorkspaceStatusBar {
           }
           Text(verbatim: reading.provider.name)
             .foregroundStyle(isFlat ? .secondary : .primary)
-          Text(verbatim: reading.value(locale: locale))
+          Text(verbatim: reading.statusValue(locale: locale, firstProbePending: probing))
             .monospacedDigit()
             .fontWeight(reading.statusBarLevel == .normal ? (isFlat ? .medium : .regular) : .semibold)
             .foregroundStyle(
@@ -99,7 +105,9 @@ extension WorkspaceStatusBar {
         .padding(.vertical, 2)
         .background { pillSurface(tint: tint, hovered: hoveredPill == "usage" || hoveredPill == reading.id) }
         .onHover { setHovered(reading.id, $0) }
-        .help("\(reading.title) · \(reading.popoverSubtitle(from: referenceDate))")
+        .help(
+          "\(reading.title) · \(reading.popoverSubtitle(from: referenceDate))" + (refreshing ? " · Refreshing…" : "")
+        )
       }
     }
   }

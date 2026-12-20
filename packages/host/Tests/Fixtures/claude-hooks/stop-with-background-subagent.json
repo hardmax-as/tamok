@@ -1,0 +1,25 @@
+{
+  "session_id": "5f0c2a1e-8d3b-4c7a-9e21-6b4d0f8a2c19",
+  "transcript_path": "/Users/example/.claude/projects/-Users-example-dev-project/5f0c2a1e-8d3b-4c7a-9e21-6b4d0f8a2c19.jsonl",
+  "cwd": "/Users/example/dev/project",
+  "prompt_id": "0e9a3c55-7f1b-4d62-a8e0-2c4b9d7f6a13",
+  "permission_mode": "bypassPermissions",
+  "effort": { "level": "medium" },
+  "model": "claude-haiku-5-5",
+  "context_window": { "context_window_size": 1000000 },
+  "hook_event_name": "Stop",
+  "stop_hook_active": false,
+  "last_assistant_message": "Started the review in the background.",
+  "background_tasks": [
+    {
+      "id": "a7b734a742a25bd32",
+      "type": "subagent",
+      "status": "running",
+      "description": "Review the parser",
+      "agent_type": "general-purpose"
+    },
+    { "id": "b3f1", "type": "bash", "status": "running", "description": "Watch the build" },
+    { "id": "a1c2d3e4f5a6b7c8d", "type": "subagent", "status": "completed", "description": "Old run" }
+  ],
+  "session_crons": []
+}

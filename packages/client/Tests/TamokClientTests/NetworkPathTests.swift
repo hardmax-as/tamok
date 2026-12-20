@@ -156,7 +156,9 @@ struct NetworkPathTests {
     await connection.reconnectNow(forceSnapshot: true)
     try #require(await eventually { await factory.all.last?.sent.contains(full) == true && factory.all.count == 2 })
     monitor.continuation.yield(HostNetworkPath(route: cell, quality: .moderate))
-    try #require(await eventually { factory.all.count == 3 })
+    // The handoff waits out a 350 ms debounce; a loaded CI VM needed more than the default 3 s (as the other route
+    // changes in this file already allow).
+    try #require(await eventually(timeout: .seconds(8)) { factory.all.count == 3 })
     let replacement = factory.all[2]
     #expect(await eventually { await replacement.sent.contains(full) })
     await replacement.deliver(.snapshot(seq: 8, sessions: []))

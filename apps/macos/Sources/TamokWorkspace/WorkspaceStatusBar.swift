@@ -36,7 +36,7 @@ struct WorkspaceStatusBar: View {
     glassStyle: WorkspaceGlassStyle = .subtleStep,
     reduceTransparency: Bool,
     settings: WorkspaceStatusBarSettings? = nil,
-    localUsage: LocalUsageMetricsStore = LocalUsageMetricsStore(),
+    localUsage: LocalUsageMetricsStore? = nil,
     keepAwake: HostKeepAwakeSettings? = nil,
     cliStore: CLIUpdateStore = CLIUpdateStore(),
     externalKeepAwakeReader: @escaping @Sendable () -> [ExternalKeepAwakeBlocker] = ExternalKeepAwakeReader.readActive
@@ -47,7 +47,9 @@ struct WorkspaceStatusBar: View {
     self.reduceTransparency = reduceTransparency
     self.settings = settings ?? WorkspaceStatusBarSettings.shared(for: workspace.defaults ?? .standard)
     self.externalKeepAwakeReader = externalKeepAwakeReader
-    _localUsage = State(initialValue: localUsage)
+    _localUsage = State(initialValue: localUsage ?? LocalUsageMetricsStore(
+      lastKnownDefaults: workspace.defaults ?? workspace.local?.defaults ?? .standard
+    ))
     _keepAwake = State(initialValue: keepAwake ?? WorkspaceKeepAwake.makeSettings(for: workspace))
     _cliStore = State(initialValue: cliStore)
   }

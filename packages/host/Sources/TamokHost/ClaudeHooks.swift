@@ -128,6 +128,9 @@ public struct ClaudeHookEvent: Equatable, Sendable {
     /// A batch of the assistant's reply while it streams (TAM-44). Display-only in Claude Code: the host
     /// never answers with `displayContent`, so the text on the Mac stays as it is.
     case messageDisplay(MessageDisplayBatch)
+    /// A subagent (Claude Code's Agent tool) began or ended inside this session. `agentID` names it.
+    case subagentStart
+    case subagentStop
     case other(String)
   }
 
@@ -141,6 +144,12 @@ public struct ClaudeHookEvent: Equatable, Sendable {
   public let sessionID: String
   public let cwd: String?
   private(set) var root = true
+  /// The subagent this event comes from or is about (`agent_id`); nil for the main agent, and when the id is empty
+  /// or longer than `WireLimits.maxSubagentIDCharacters`.
+  public private(set) var agentID: String?
+  /// The ids of the subagents a main-agent `Stop` lists as still running in the background (`background_tasks`),
+  /// at most `ActiveSubagents.maxPerSession`; nil when the payload has no such list (older Claude Code, Codex).
+  public private(set) var runningBackgroundSubagents: [String]?
   public let kind: Kind
   public private(set) var sessionStartModel: String?
   public let toolName: String?
@@ -180,10 +189,31 @@ public struct ClaudeHookEvent: Equatable, Sendable {
       toolSummary: kind == .preToolUse ? raw.toolInput.map(Self.summary) : nil
     )
     event.root = raw.agentID == nil && raw.parentSessionID == nil && raw.parentThreadID == nil
+    event.agentID = raw.agentID.flatMap(Self.subagentID)
+    if kind == .stop, event.root {
+      event.runningBackgroundSubagents = raw.backgroundTasks.map(Self.runningSubagents)
+    }
     if kind == .sessionStart, case let .string(name) = raw.model, ModelChange.validName(name) {
       event.sessionStartModel = name
     }
     return event
+  }
+
+  static func subagentID(_ value: String) -> String? {
+    value.isEmpty || value.count > WireLimits.maxSubagentIDCharacters ? nil : value
+  }
+
+  /// Running subagents among `background_tasks` entries (`{"id", "type": "subagent", "status": "running"}`);
+  /// background shells and finished runs are skipped.
+  static func runningSubagents(_ tasks: JSONValue) -> [String] {
+    guard case let .array(entries) = tasks else { return [] }
+    var ids: [String] = []
+    for entry in entries where ids.count < ActiveSubagents.maxPerSession {
+      guard entry["type"]?.stringValue == "subagent", entry["status"]?.stringValue == "running",
+            let id = entry["id"]?.stringValue.flatMap(subagentID), !ids.contains(id) else { continue }
+      ids.append(id)
+    }
+    return ids
   }
 
   /// The command, path, pattern or URL of a tool input: its first line, capped. Never the whole payload.
@@ -223,7 +253,7 @@ public struct ClaudeHookEvent: Equatable, Sendable {
     case .stopFailure: .failed
     case .postToolUse, .preToolUse, .permissionDenied, .userPromptSubmit, .messageDisplay: .working
     case .sessionEnd: .done
-    case .other: nil
+    case .subagentStart, .subagentStop, .other: nil
     }
   }
 
@@ -231,7 +261,7 @@ public struct ClaudeHookEvent: Equatable, Sendable {
     switch kind {
     case .postToolUse, .permissionDenied: toolName.map(Clears.tool) ?? .none
     case .stop, .stopFailure, .sessionEnd, .userPromptSubmit: .all
-    case .notification, .sessionStart, .preToolUse, .messageDisplay, .other: .none
+    case .notification, .sessionStart, .preToolUse, .messageDisplay, .subagentStart, .subagentStop, .other: .none
     }
   }
 
@@ -241,7 +271,7 @@ public struct ClaudeHookEvent: Equatable, Sendable {
     switch kind {
     case .preToolUse: .set(ActivityLine.tool(name: toolName ?? "tool", summary: toolSummary ?? ""))
     case .stop, .stopFailure, .sessionEnd, .userPromptSubmit, .sessionStart: .clear
-    case .notification, .postToolUse, .permissionDenied, .messageDisplay, .other: .keep
+    case .notification, .postToolUse, .permissionDenied, .messageDisplay, .subagentStart, .subagentStop, .other: .keep
     }
   }
 }
@@ -255,6 +285,8 @@ private let eventKinds: [String: ClaudeHookEvent.Kind] = [
   "SessionStart": .sessionStart,
   "SessionEnd": .sessionEnd,
   "UserPromptSubmit": .userPromptSubmit,
+  "SubagentStart": .subagentStart,
+  "SubagentStop": .subagentStop,
 ]
 
 private struct RawPermissionHook: Decodable {
@@ -297,6 +329,8 @@ private struct RawHookEvent: Decodable {
   let toolName: String?
   let notificationType: String?
   let toolInput: JSONValue?
+  /// `Stop` and `SubagentStop`: the session's background tasks (Claude Code 2.1.353 and later).
+  let backgroundTasks: JSONValue?
   // MessageDisplay (TAM-44).
   let messageID: String?
   let index: Int?
@@ -314,6 +348,7 @@ private struct RawHookEvent: Decodable {
     case toolName = "tool_name"
     case notificationType = "notification_type"
     case toolInput = "tool_input"
+    case backgroundTasks = "background_tasks"
     case messageID = "message_id"
     case index
     case final
