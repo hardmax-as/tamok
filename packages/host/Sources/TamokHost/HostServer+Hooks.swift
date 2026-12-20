@@ -134,6 +134,7 @@ extension HostServer {
           let event = try? ClaudeHookEvent.parse(Data(buffer.readableBytesView))
     else { return Response(status: .ok) }
     await broker.clear(claudeSessionID: event.sessionID, scope: event.clears, agent: agent)
+    let subagentsChanged = await registry.noteSubagents(event, at: Date())
     // MessageDisplay holds Claude Code's screen until this answers: store the batch and answer at once, with no
     // `displayContent`, so the text on the Mac is never changed (TAM-44).
     switch event.kind {
@@ -159,6 +160,8 @@ extension HostServer {
         atInputPrompt: event.atInputPrompt,
         activity: event.activity
       ))
+    } else if subagentsChanged {
+      await registry.recompute()
     }
     return Response(status: .ok)
   }
