@@ -126,6 +126,7 @@ jobs:
       - name: iOS unit and snapshot tests
         env:
           TAMOK_DERIVED: ${{ runner.temp }}/tamok-dd
+          TAMOK_SIM_PREBOOT: "1"
           # xcodebuild passes TEST_RUNNER_-prefixed variables to the test process without the prefix.
           TEST_RUNNER_TAMOK_PIXEL_SNAPSHOTS: advisory
         run: scripts/test ios-unit
@@ -163,6 +164,7 @@ jobs:
       - name: iOS UI tests (shard ${{ matrix.shard }}/3)
         env:
           TAMOK_DERIVED: ${{ runner.temp }}/tamok-dd
+          TAMOK_SIM_PREBOOT: "1"
         run: scripts/test ios-ui ${{ matrix.shard }}/3
       - name: Upload iOS UI test results
         if: always()

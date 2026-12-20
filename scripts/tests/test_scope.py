@@ -119,6 +119,7 @@ class ScopeTests(unittest.TestCase):
                    SCOPE_GUARD=str(self.repo / "guard-ran"))
         env.pop("TAMOK_UI_SCOPE", None)
         env.pop("TAMOK_UI_WORKERS", None)
+        env.pop("TAMOK_SIM_PREBOOT", None)
 
         def run(**options):
             subprocess.run(["scripts/test"], cwd=self.repo, env={**env, **options}, capture_output=True, check=True)
