@@ -1100,6 +1100,10 @@ The framework adds about 3 MB and four nested helpers. Releases require Develope
   - **Mac App Store:** the sandbox rules out the terminal and process work Workspace does and the bundled LaunchAgent
     host, and review delays every fix.
   - **Homebrew cask only:** no notice inside the app; users have to know to run `brew upgrade`.
+- **Homebrew tap (adopted 2026-12-20, in addition to the DMG):** `hardmax-as/homebrew-tap` carries a `tamok` cask that
+  installs the release DMG from GitHub Releases with `auto_updates true`, so Sparkle stays the updater. It buys a
+  one-line install for people who manage apps with Homebrew; it costs a version and SHA-256 bump in the tap after each
+  Workspace release. The official `homebrew/homebrew-cask` is for later, once the project meets its notability bar.
   - **Squirrel.Mac:** built for Electron apps, and little maintained.
   - **Manual DMG downloads (today):** no notice, and the host upgrade needs Disable and Enable by hand.
 - **Release signing.** Hardmax AS provisions the update domain and bucket, manages the Ed25519 signing key, and notarizes official releases.
