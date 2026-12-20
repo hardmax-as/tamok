@@ -1086,7 +1086,7 @@ with `thread/resume` (writes to the user's session state).
 
 ## Workspace updates with Sparkle 2 (TAM-153)
 
-Sparkle 2 and Hardmax-hosted distribution on Cloudflare R2 were adopted on 5 December 2026. The Mac package pins 2.10.1 exactly. Workspace uses the standard updater to verify, replace and relaunch the app. Scheduled checks show a quiet version notice. **View Update…** and **Check for Updates…** open Sparkle’s release notes and installation controls. Settings enables automatic checks by default and leaves automatic downloads off. [Updater and settings](../apps/macos/Sources/TamokWorkspace/WorkspaceUpdates.swift) · [Settings defaults test](../apps/macos/Tests/TamokWorkspaceTests/BundledHostUpdateTests.swift)
+Sparkle 2 and Hardmax-hosted distribution on Cloudflare R2 were adopted on 5 December 2026. The Mac package pins 2.10.1 exactly. Workspace uses the standard updater to verify, replace and relaunch the app. Scheduled checks show a quiet version notice. **View Update…** and **Check for Updates…** open Sparkle’s release notes and installation controls. Settings enables automatic checks by default, every four hours (`SUScheduledCheckInterval`), and leaves automatic downloads off. [Updater and settings](../apps/macos/Sources/TamokWorkspace/WorkspaceUpdates.swift) · [Settings defaults test](../apps/macos/Tests/TamokWorkspaceTests/BundledHostUpdateTests.swift)
 
 The framework adds about 3 MB and four nested helpers. Releases require Developer ID signing, notarization, an Ed25519 key in the release owner’s Keychain, and a public HTTPS feed. The packaging step signs the nested code before the app. The release owner staples the DMG before generating the signed feed with the notes for that version. Checks use the feed URL and disable system profiling. [Packaging](../apps/macos/Distribution/build-dmg) · 
 
@@ -1109,6 +1109,10 @@ The framework adds about 3 MB and four nested helpers. Releases require Develope
   - **Mac App Store:** the sandbox rules out the terminal and process work Workspace does and the bundled LaunchAgent
     host, and review delays every fix.
   - **Homebrew cask only:** no notice inside the app; users have to know to run `brew upgrade`.
+- **Homebrew tap (adopted 2026-12-20, in addition to the DMG):** `hardmax-as/homebrew-tap` carries a `tamok` cask that
+  installs the release DMG from GitHub Releases with `auto_updates true`, so Sparkle stays the updater. It buys a
+  one-line install for people who manage apps with Homebrew; it costs a version and SHA-256 bump in the tap after each
+  Workspace release. The official `homebrew/homebrew-cask` is for later, once the project meets its notability bar.
   - **Squirrel.Mac:** built for Electron apps, and little maintained.
   - **Manual DMG downloads (today):** no notice, and the host upgrade needs Disable and Enable by hand.
 - **Release signing.** Hardmax AS provisions the update domain and bucket, manages the Ed25519 signing key, and notarizes official releases.

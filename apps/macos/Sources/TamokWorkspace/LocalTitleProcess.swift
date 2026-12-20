@@ -45,6 +45,24 @@ nonisolated struct LocalTitleProcess: Equatable, Sendable {
     return String(bytes: path[..<end].map(UInt8.init(bitPattern:)), encoding: .utf8)
   }
 
+  /// The path the classifier names `pid` by: its executable's current path, else the exec path the kernel recorded
+  /// when it started. Self-updating CLIs such as `agy` replace their binary in place, and `proc_pidpath` then fails
+  /// with ENOENT for every process still running the old, unlinked file.
+  static func executableIdentity(of pid: Int32) -> String? {
+    executableIdentity(of: pid, recorded: nil)
+  }
+
+  /// `recorded` is the process's already-read `processArguments`, so its exec path costs no second read.
+  private static func executableIdentity(
+    of pid: Int32, recorded: (execPath: String?, arguments: [String])?
+  ) -> String? {
+    if let path = executablePath(of: pid) {
+      return path
+    }
+    let execPath = (recorded ?? processArguments(of: pid))?.execPath
+    return execPath?.hasPrefix("/") == true ? execPath : nil
+  }
+
   /// Resolves `pid` when owned by the current user, or descends one step through `/usr/bin/login` to its
   /// user-owned controlling-TTY shell child (common in login-wrapped zmx sessions).
   static func resolveOwnedRootInfo(_ pid: Int32) -> proc_bsdinfo? {
@@ -66,11 +84,11 @@ nonisolated struct LocalTitleProcess: Equatable, Sendable {
   private init?(_ info: proc_bsdinfo) {
     pid = Int32(info.pbi_pid)
     started = Self.startTime(info)
-    guard let executablePath = Self.executablePath(of: pid) else {
+    let recorded = Self.processArguments(of: pid)
+    guard let executablePath = Self.executableIdentity(of: pid, recorded: recorded) else {
       return nil
     }
-    let argv = Self.arguments(of: pid)
-    let classified = Self.classify(executablePath: executablePath, arguments: argv)
+    let classified = Self.classify(executablePath: executablePath, arguments: recorded?.arguments)
     executable = classified.executable
     agent = classified.agent
     resumedGeminiID = classified.resumedGeminiID
@@ -82,15 +100,24 @@ nonisolated struct LocalTitleProcess: Equatable, Sendable {
     let resumedGeminiID: String?
   }
 
+  /// The kernel's own limit on argv plus environment (`kern.argmax`): a long interactive prompt still fits.
+  static let maxProcessArgumentBytes = 1024 * 1024
+
   /// Inspect only argv of a process owned by the current user, with bounded buffer and argument counts.
   static func arguments(of pid: Int32) -> [String]? {
+    processArguments(of: pid)?.arguments
+  }
+
+  /// `KERN_PROCARGS2`: argc, the exec path, then argv. Bounded by `maxProcessArgumentBytes` and 512 arguments.
+  private static func processArguments(of pid: Int32) -> (execPath: String?, arguments: [String])? {
     var query = [CTL_KERN, KERN_PROCARGS2, pid]
     var size = 0
-    guard sysctl(&query, 3, nil, &size, nil, 0) == 0, (5 ... 256 * 1024).contains(size) else { return nil }
+    guard sysctl(&query, 3, nil, &size, nil, 0) == 0, (5 ... maxProcessArgumentBytes).contains(size) else { return nil }
     var bytes = [UInt8](repeating: 0, count: size)
     guard sysctl(&query, 3, &bytes, &size, nil, 0) == 0, size > 4 else { return nil }
     let count = bytes.withUnsafeBytes { $0.loadUnaligned(as: Int32.self) }
     guard (1 ... 512).contains(count), let end = bytes[4 ..< size].firstIndex(of: 0) else { return nil }
+    let execPath = String(bytes: bytes[4 ..< end], encoding: .utf8)
     var args = bytes[(end + 1) ..< size].drop(while: { $0 == 0 })
     var result: [String] = []
     result.reserveCapacity(Int(count))
@@ -100,7 +127,7 @@ nonisolated struct LocalTitleProcess: Equatable, Sendable {
       result.append(argument)
       args = args[(end + 1)...]
     }
-    return result
+    return (execPath, result)
   }
 
   var directoryPath: String? {
