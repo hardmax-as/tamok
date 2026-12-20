@@ -70,9 +70,33 @@
       return url
     }
 
+    private func sipIsDisabled() -> Bool {
+      let process = Process()
+      process.executableURL = URL(filePath: "/usr/bin/csrutil")
+      process.arguments = ["status"]
+      let pipe = Pipe()
+      process.standardOutput = pipe
+      process.standardError = FileHandle.nullDevice
+      guard (try? process.run()) != nil else { return false }
+      let data = pipe.fileHandleForReading.readDataToEndOfFile()
+      process.waitUntilExit()
+      let output = (String(bytes: data, encoding: .utf8) ?? "").lowercased()
+      return output.contains("status: disabled")
+    }
+
+    @Test func flagEvaluatorRequiresValidRuntimeAndForcedLibraryValidationWithoutDebugger() {
+      let allRequired = HardenedRuntime.valid | HardenedRuntime.runtime | HardenedRuntime.forcedLibraryValidation
+      #expect(HardenedRuntime.isEnforced(flags: allRequired))
+      #expect(!HardenedRuntime.isEnforced(flags: allRequired | HardenedRuntime.getTaskAllow))
+      #expect(!HardenedRuntime.isEnforced(flags: HardenedRuntime.valid | HardenedRuntime.runtime))
+      #expect(!HardenedRuntime.isEnforced(flags: HardenedRuntime.valid | HardenedRuntime.forcedLibraryValidation))
+      #expect(!HardenedRuntime.isEnforced(flags: HardenedRuntime.runtime | HardenedRuntime.forcedLibraryValidation))
+    }
+
     @Test func onlyARunningRuntimeProcessWithLibraryValidationAndNoDebuggerIsEnforced() throws {
       let folder = try directory()
       defer { try? FileManager.default.removeItem(at: folder) }
+      let sipDisabled = sipIsDisabled()
       for copy in copies {
         let process = Process()
         process.executableURL = try signed(copy, in: folder)
@@ -80,6 +104,15 @@
         try process.run()
         defer { process.terminate() }
         let code = try #require(HardenedRuntime.code(pid: process.processIdentifier))
+        let flags = try #require(HardenedRuntime.statusFlags(on: code))
+        if sipDisabled, copy.enforced, flags & HardenedRuntime.forcedLibraryValidation == 0 {
+          // Virtualised CI runners with SIP disabled omit CS_FORCE_LV on ad-hoc runtime binaries even when
+          // `--options runtime` is present; still verify valid + runtime + no get-task-allow on the live process.
+          #expect(flags & HardenedRuntime.valid != 0, "\(copy.name)")
+          #expect(flags & HardenedRuntime.runtime != 0, "\(copy.name)")
+          #expect(flags & HardenedRuntime.getTaskAllow == 0, "\(copy.name)")
+          continue
+        }
         // The dyld-variables exception leaves the status alone. The requirement below refuses it.
         #expect(HardenedRuntime.isEnforced(on: code) == copy.enforced, "\(copy.name)")
       }
