@@ -88,6 +88,7 @@ final class LocalWorkspace {
   @ObservationIgnored let checkoutRefresh = CheckoutRefresh()
   /// Called when `refresh()` discovers live external Rosta sessions so Workspace can register unfocused tabs.
   @ObservationIgnored var onExternalRostaDiscovered: (([LocalShell]) -> Void)?
+  @ObservationIgnored let rostaState = LocalRostaState()
 
   var isStartingTerminal: Bool {
     !pendingSockets.isEmpty
@@ -162,6 +163,7 @@ final class LocalWorkspace {
       await check.value
     }
     await refreshRepositories()
+    watchRostaFolders()
     await syncExternalRostaSessions(expectedRevision: current)
     // The distribution checks its own registered helper in Local Host Setup.
     guard bundledHost == nil else { return }
@@ -299,7 +301,7 @@ extension LocalWorkspace {
     if attachments[shell.id] != nil {
       show(shell.id); return
     }
-    let hasBackend = shell.effectiveBackend == .rosta ? rosta != nil : backend != nil
+    let hasBackend = shell.effectiveBackend == .rosta ? rosta?.serving(shell) != nil : backend != nil
     guard hasBackend, shell.socket != nil else {
       message = "This terminal is unavailable. Select its worktree to start a new session."
       return
@@ -334,8 +336,9 @@ extension LocalWorkspace {
     observeTitle(shell)
     view.didExit = { [weak self, weak view] in
       guard let self, let view, attachments[shell.id] === view else { return }
+      let refusal = rostaRefusalMessage(for: shell, view: view)
       if activeID == shell.id {
-        message = "Terminal disconnected. Choose Resume Terminal to reconnect if the child is still running."
+        message = refusal ?? "Terminal disconnected. Choose Resume Terminal to reconnect if the child is still running."
       }
       waitingForResume.insert(shell.id)
       closeAttachment(shell.id)
