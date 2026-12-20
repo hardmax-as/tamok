@@ -108,6 +108,8 @@ public struct SessionSummary: Codable, Equatable, Hashable, Identifiable, Sendab
   public var parking: SessionParking?
   /// Live parent session id when started as a nested worker (`tamok start --parent`, TAM-246). Nil from older hosts.
   public var parentSessionId: String?
+  /// Hook-tracked subagents at work (Subagents.swift); `state` stays the main agent's. Nil when none or older host.
+  public var activeSubagentCount: Int?
 
   public init(
     id: String,

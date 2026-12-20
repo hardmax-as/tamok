@@ -1,0 +1,15 @@
+{
+  "session_id": "5f0c2a1e-8d3b-4c7a-9e21-6b4d0f8a2c19",
+  "transcript_path": "/Users/example/.claude/projects/-Users-example-dev-project/5f0c2a1e-8d3b-4c7a-9e21-6b4d0f8a2c19.jsonl",
+  "cwd": "/Users/example/dev/project",
+  "prompt_id": "7c2e9b14-3a5d-4f80-b6c1-9d0e2f4a8b37",
+  "permission_mode": "bypassPermissions",
+  "effort": { "level": "medium" },
+  "model": "claude-haiku-5-5",
+  "context_window": { "context_window_size": 1000000 },
+  "hook_event_name": "Stop",
+  "stop_hook_active": false,
+  "last_assistant_message": "The review found nothing to change.",
+  "background_tasks": [],
+  "session_crons": []
+}

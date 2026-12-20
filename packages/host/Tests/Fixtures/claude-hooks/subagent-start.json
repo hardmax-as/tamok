@@ -1,0 +1,9 @@
+{
+  "session_id": "5f0c2a1e-8d3b-4c7a-9e21-6b4d0f8a2c19",
+  "transcript_path": "/Users/example/.claude/projects/-Users-example-dev-project/5f0c2a1e-8d3b-4c7a-9e21-6b4d0f8a2c19.jsonl",
+  "cwd": "/Users/example/dev/project",
+  "prompt_id": "0e9a3c55-7f1b-4d62-a8e0-2c4b9d7f6a13",
+  "agent_id": "a7b734a742a25bd32",
+  "agent_type": "general-purpose",
+  "hook_event_name": "SubagentStart"
+}

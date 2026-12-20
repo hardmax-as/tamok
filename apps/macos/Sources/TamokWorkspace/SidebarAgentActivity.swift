@@ -37,7 +37,7 @@ extension Workspace {
     let sessions = localHosts.flatMap { host in
       CheckoutActivity.sessions(host.store.sessions.values, for: path, among: knownCheckouts)
     }
-    if sessions.contains(where: { $0.state == .working }) {
+    if sessions.contains(where: { $0.sidebarState == .working }) {
       return true
     }
     guard let local else { return false }
@@ -46,17 +46,36 @@ extension Workspace {
       guard !local.hasEnded(shell), !local.agentUnavailable(shell) else { return false }
       let matches = LocalWorkspace.normalizedSidebarPath(shell.folder) == target
         || LocalWorkspace.normalizedSidebarPath(local.workingDirectory(for: shell)) == target
-      return matches && resolvedLocalState(for: shell) == .working
+      return matches && sidebarState(for: shell) == .working
     }
+  }
+
+  /// What the sidebar shows for a local tab: its live state, except that a finished main turn still counts as
+  /// working while the loopback host reports subagents at work in the same session.
+  func sidebarState(for shell: LocalShell) -> SessionState? {
+    sidebarState(for: shell, loopback: loopbackSession(for: shell))
+  }
+
+  /// `loopback` is `loopbackSession(for: shell)`, looked up once by the caller.
+  private func sidebarState(for shell: LocalShell, loopback: SessionSummary?) -> SessionState? {
+    let state = resolvedLocalState(for: shell, loopback: loopback)
+    return SessionSummary.subagentsKeepWorking(state) && loopback?.hasActiveSubagents == true ? .working : state
   }
 
   /// A local tab's live state: its own OSC signals first (Claude emits them), else the loopback host's adapter state
   /// for the same Rosta/zmx session (Gemini `agy`, whose host `cwd` may differ from the tab's folder).
   func resolvedLocalState(for shell: LocalShell) -> SessionState? {
+    resolvedLocalState(for: shell, loopback: loopbackSession(for: shell))
+  }
+
+  private func resolvedLocalState(
+    for shell: LocalShell,
+    loopback: @autoclosure () -> SessionSummary?
+  ) -> SessionState? {
     if let signalState = local?.attachment(for: shell.id)?.signals.state, signalState != .unknown {
       return signalState
     }
-    return loopbackSessionState(for: shell)
+    return loopback()?.state
   }
 
   /// Best-available live state for a tab pane, combining local OSC signals with loopback host state.
@@ -116,10 +135,11 @@ extension Workspace {
       for shell in local.sessions where !local.hasEnded(shell) && !local.agentUnavailable(shell) {
         let matchesFolder = pathSet.contains(LocalWorkspace.normalizedSidebarPath(shell.folder))
         let matchesWorking = pathSet.contains(LocalWorkspace.normalizedSidebarPath(local.workingDirectory(for: shell)))
-        guard matchesFolder || matchesWorking, let state = resolvedLocalState(for: shell), predicate(state)
-        else { continue }
+        guard matchesFolder || matchesWorking else { continue }
+        let loopback = loopbackSession(for: shell)
+        guard let state = sidebarState(for: shell, loopback: loopback), predicate(state) else { continue }
         let detected = LocalLiveAgents.shared.mark(for: shell.id)
-        let hosted = loopbackSession(for: shell).map { AgentIdentity(session: $0).mark }
+        let hosted = loopback.map { AgentIdentity(session: $0).mark }
         if let mark = detected ?? (local.canStart ? shell.mark : nil) ?? hosted,
            [.claude, .codex, .opencode, .gemini, .pi].contains(mark)
         {
@@ -131,7 +151,7 @@ extension Workspace {
     for path in paths {
       for host in localHosts {
         for session in CheckoutActivity.sessions(host.store.sessions.values, for: path, among: checkouts)
-          where predicate(session.state)
+          where predicate(session.sidebarState)
         {
           let mark = AgentIdentity(session: session).mark
           if [.claude, .codex, .opencode, .gemini, .pi].contains(mark) {
@@ -141,6 +161,22 @@ extension Workspace {
       }
     }
     return marks
+  }
+}
+
+extension SessionSummary {
+  /// The session's state for the sidebar ring: working while the host reports subagents at work after the main
+  /// agent ended its turn. A prompt that needs the user or a failure still shows as such.
+  var sidebarState: SessionState {
+    Self.subagentsKeepWorking(state) && hasActiveSubagents ? .working : state
+  }
+
+  /// Whether running subagents turn `state` into working: only when the main agent has merely stopped.
+  static func subagentsKeepWorking(_ state: SessionState?) -> Bool {
+    switch state {
+    case .idle, .done, .unknown, nil: true
+    case .working, .needsYou, .failed: false
+    }
   }
 }
 
