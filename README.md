@@ -4,15 +4,13 @@
 
 **A native cockpit for the coding agents running on your own machines.** Tamok Workspace on the Mac runs your terminals, worktrees and agents. Tamok for iPhone shows which agent needs you and lets you read, review and answer from anywhere. Everything travels directly over your own Tailscale network.
 
-[tamok.dev](https://tamok.dev) · [Download for Mac](https://tamok-notify.hardmax.no/v1/download/macos/latest?source=readme) · [iPhone app](https://apps.apple.com/app/id6840112966) · [Docs](https://tamok.dev/docs) · [Demos on YouTube](https://www.youtube.com/@tamokapp) · [Issues](https://github.com/hardmax-as/tamok/issues)
+[tamok.dev](https://tamok.dev) · [Download for Mac](https://tamok-notify.hardmax.no/v1/download/macos/latest?source=readme) · [Releases](https://github.com/hardmax-as/tamok/releases/latest) · [iPhone app](https://apps.apple.com/app/id6840112966) · [Docs](https://tamok.dev/docs) · [Demos on YouTube](https://www.youtube.com/@tamokapp) · [Issues](https://github.com/hardmax-as/tamok/issues)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/workspace-dark.webp">
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/workspace-light.webp">
-  <img src="docs/assets/workspace-dark.webp" alt="Tamok Workspace on macOS: a worktree sidebar for the northwind-api repository, a terminal listing three rosta sessions (Claude waiting for approval, Codex running tests, Gemini ready) and a passing Swift test run, with usage limits and CLI tools in the status bar.">
-</picture>
+<img src="docs/assets/workspace-dark.webp" alt="Tamok Workspace on macOS in Polarnatt dark mode: a worktree sidebar with repositories, branches, live Claude and Codex badges, SSH Worktrees and Remote Macs; a live Claude Code session fixing a login redirect loop; the syntax-highlighted Changes diff inspector with Unified and Split views plus Commit, Push and Open PR; and live Claude, Codex and Gemini usage limits in the status bar.">
 
 Start Claude Code, Codex, Antigravity (Gemini), OpenCode or Pi in a Workspace tab, in tmux, in zmx or in a plain terminal. Tamok finds the session, tracks whether it is working, waiting or done, and alerts your Mac and iPhone when it needs you. You read the conversation, the live terminal, the diff and the CI checks, then answer with one explicit tap. Tamok watches freely, but it never types into a session on its own.
+
+**Watch:** [Full walkthrough (1:15)](https://youtu.be/8zY42ft-25E) · [50-round footprint benchmarks (0:39)](https://youtu.be/52nHYtfE4cg) · [rosta terminal backend in Zig (0:47)](https://youtu.be/BgbbyZfSVnQ)
 
 ## Why Tamok
 
@@ -26,7 +24,7 @@ Start Claude Code, Codex, Antigravity (Gemini), OpenCode or Pi in a Workspace ta
 
 | Platform | Install |
 |---|---|
-| **Mac** (macOS 26+, Universal2) | [Download the notarized DMG](https://tamok-notify.hardmax.no/v1/download/macos/latest?source=readme), drag Tamok Workspace to Applications and open **Local Host Setup…**. rosta and `tamok-host` are bundled, and updates arrive through signed Sparkle releases. Tested on Apple silicon; Intel hardware is untested. |
+| **Mac** (macOS 26+, Universal2) | [Download the notarized DMG](https://tamok-notify.hardmax.no/v1/download/macos/latest?source=readme) ([GitHub Releases](https://github.com/hardmax-as/tamok/releases/latest)), drag Tamok Workspace to Applications and open **Local Host Setup…**. rosta and `tamok-host` are bundled, and updates arrive through signed Sparkle releases. Tested on Apple silicon; Intel hardware is untested. |
 | **iPhone** (iOS 26+) | [Tamok on the App Store](https://apps.apple.com/app/id6840112966). Scan the pairing QR code from **Local Host Setup**, or tap **Try the demo** to explore with sample sessions. |
 | **Linux host** (preview, `x86_64` / `aarch64`) | Build `tamok-host` from source. [Linux notes](docs/LINUX.md) |
 | **Network** | Your own free [Tailscale](https://tailscale.com) account on both devices, with MagicDNS and HTTPS certificates turned on. |
@@ -48,8 +46,9 @@ Full walkthrough: [Installation](https://tamok.dev/docs/installation) · [Quicks
 - **Review without leaving the app.** A syntax-highlighted Unified or Split diff with inline line comments that go to the focused agent, a Files inspector with Git status, and Commit, Push & Open PR that respects your hooks and never force-pushes. [Diff review tests](apps/macos/Tests/TamokWorkspaceTests/DiffInspectorTests+Review.swift) · [Comment tests](apps/macos/Tests/TamokWorkspaceTests/InspectorDiffCommentTests.swift) · [Git action tests](apps/macos/Tests/TamokWorkspaceTests/WorktreeGitActionsTests.swift)
 - **A live PR and CI inspector.** Merge, Mark Ready for Review, Close, Re-run Failed Jobs and Copy Failed CI Logs into the terminal. Merge and Close ask for confirmation first. [Pull request action tests](apps/macos/Tests/TamokWorkspaceTests/PullRequestActionsTests.swift)
 - **Repository scripts behind a trust gate.** A repository's `tamok.json` can define setup and run scripts (`⌘R` to run, `⌘.` to stop). Tamok asks before running a new or changed file. [Trust gate tests](apps/macos/Tests/TamokWorkspaceTests/P03ErgonomicsTests.swift)
-- **Stay on top of many agents.** macOS notifications and a Dock badge for sessions that need you, the Command Palette (`⌘P`) for PRs, files and lines, Broadcast (`⇧⌘B`) to send one reviewed message to several agents whose input line is empty, and Keep Awake while agents work. [Notification tests](apps/macos/Tests/TamokWorkspaceTests/WorkspaceNotificationsTests.swift) · [Broadcast tests](apps/macos/Tests/TamokWorkspaceTests/WorkspaceBroadcastTests.swift) · [Keep Awake tests](apps/macos/Tests/TamokWorkspaceTests/HostKeepAwakeTests.swift)
+- **Stay on top of many agents.** macOS notifications and a Dock badge with hierarchical rules (global, repository, worktree or tab) plus one-shot **Ping Once When Done**, the Command Palette (`⌘P`) for PRs, files and lines, Broadcast (`⇧⌘B`) to send one reviewed message to several agents whose input line is empty, and Keep Awake while agents work. [Notification tests](apps/macos/Tests/TamokWorkspaceTests/WorkspaceNotificationsTests.swift) · [Scoped notification policy tests](packages/host/Tests/TamokHostTests/ScopedNotificationPolicyTests.swift) · [Broadcast tests](apps/macos/Tests/TamokWorkspaceTests/WorkspaceBroadcastTests.swift) · [Keep Awake tests](apps/macos/Tests/TamokWorkspaceTests/HostKeepAwakeTests.swift)
 - **Usage limits and local models.** Live Claude, Codex and Gemini limits in the status bar, per named account. A Local Models launcher finds Ollama, LM Studio, MLX LM and `llama.cpp`. [Usage tests](apps/macos/Tests/TamokWorkspaceTests/WorkspaceUsageTests.swift) · [Local model launcher tests](apps/macos/Tests/TamokWorkspaceTests/AgentBreadthAndLocalModelLauncherTests.swift)
+- **Opt-in voice controls.** On-device dictation, opt-in Auto-Send with a cancelable countdown, per-session Hands-Free mode (with built-in mic pinning to keep AirPods audio in stereo), and Read Aloud under **Settings → Voice** (off by default). [Workspace voice tests](apps/macos/Tests/TamokWorkspaceTests/WorkspaceVoiceTests.swift)
 - **Optional time tracking with [Njunis](https://njunis.app) (also by Hardmax AS).** If you bill agent work to clients, install the local-first Njunis tracker from onboarding or Settings with one verified click, or skip it. [Njunis tests](apps/macos/Tests/TamokWorkspaceTests/NjunisIntegrationTests.swift)
 
 [Mac setup and controls](apps/macos/README.md) · [Keyboard shortcuts](https://tamok.dev/docs/shortcuts)
@@ -64,31 +63,22 @@ Full walkthrough: [Installation](https://tamok.dev/docs/installation) · [Quicks
   </tr>
   <tr>
     <td>
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/assets/iphone-inbox-dark.webp">
-        <img src="docs/assets/iphone-inbox-light.webp" width="230" alt="Tamok for iPhone Compact Cockpit inbox: two paired Macs, unified Claude and Codex usage limits and Today pulse bar, and sessions grouped under Needs you, Failed, and Working.">
-      </picture>
+      <img src="docs/assets/iphone-inbox-dark.webp" width="230" alt="Tamok for iPhone Compact Cockpit inbox in Polarnatt dark mode: two paired Macs, unified Claude and Codex usage limits and Today pulse bar, and sessions grouped under Needs you, Failed, and Working.">
     </td>
     <td>
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/assets/iphone-chat-dark.webp">
-        <img src="docs/assets/iphone-chat-light.webp" width="230" alt="A Claude conversation with collapsed tool calls and a permission card showing the exact command, npm test, with Deny and Allow once buttons.">
-      </picture>
+      <img src="docs/assets/iphone-chat-dark.webp" width="230" alt="A Claude conversation in Polarnatt dark mode with collapsed tool calls and a permission card showing the exact command, npm test, with Deny and Allow once buttons.">
     </td>
     <td>
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/assets/iphone-changes-dark.webp">
-        <img src="docs/assets/iphone-changes-light.webp" width="230" alt="Branch, checks and changed files in the session's worktree.">
-      </picture>
+      <img src="docs/assets/iphone-changes-dark.webp" width="230" alt="Branch, checks and changed files in the session's worktree in Polarnatt dark mode.">
     </td>
   </tr>
 </table>
 
-- **An inbox of who needs you.** Sessions grouped by status, pinning, park and snooze, inbox groups that sync across devices, and usage limits at the top. Alerts clear themselves once the session is resolved. [Delivered alert cleanup tests](apps/ios/TamokTests/DeliveredPushCleanupTests.swift) · [Parking tests](apps/ios/TamokUITests/InboxParkingUITests.swift)
-- **Read before you act.** Chat with Markdown and syntax-highlighted code blocks, the live terminal and the diff. Comment on diff lines and the comments land in the composer. [Markdown tests](apps/ios/TamokTests/AssistantMarkdownTests.swift) · [Diff comment tests](apps/ios/TamokTests/DiffReviewCommentTests.swift)
-- **Answer with one tap.** Hook-backed approval cards show the complete requested command or tool invocation bound to that call. Complete terminal-screen permission prompts can also be approved once in Chat or verified on the live Terminal screen; standing "don't ask again" choices and one-tap push approvals remain blocked. [Approval tests](apps/ios/TamokTests/SessionDetailModelTests.swift) · [Screen dialog tests](packages/host/Tests/TamokHostTests/ScreenDialogTests.swift)
+- **An inbox of who needs you.** Compact Cockpit inbox with an expandable usage and activity summary, sessions grouped by status, pinning, park and snooze, inbox groups that sync across devices, and per-scope notification rules. Alerts clear themselves once the session is resolved. [Delivered alert cleanup tests](apps/ios/TamokTests/DeliveredPushCleanupTests.swift) · [Notification rules tests](apps/ios/TamokTests/KeepAwakeAndNotificationRulesTests.swift) · [Parking tests](apps/ios/TamokUITests/InboxParkingUITests.swift)
+- **Read before you act.** Chat with Markdown, syntax-highlighted code blocks and native text selection, a live sync indicator (`Syncing…` / `Up to date` / `Live`) with an offline/reconnecting banner, the live terminal, and the diff with inline line comments that land in the composer. [Markdown tests](apps/ios/TamokTests/AssistantMarkdownTests.swift) · [Chat sync tests](apps/ios/TamokTests/ChatSyncStatusTests.swift) · [Diff comment tests](apps/ios/TamokTests/DiffReviewCommentTests.swift)
+- **Answer with one tap.** Hook-backed approval cards show the complete requested command or tool invocation bound to that call. Complete terminal-screen permission prompts can also be approved once in Chat, or — when a prompt requires direct terminal interaction — Tamok opens a guided path straight to the live Terminal with the exact keystroke to press. Standing "don't ask again" choices and one-tap push approvals remain blocked. [Approval tests](apps/ios/TamokTests/SessionDetailModelTests.swift) · [Guided live-terminal approval tests](apps/ios/TamokTests/LiveTerminalApprovalGuidanceTests.swift) · [Screen dialog tests](packages/host/Tests/TamokHostTests/ScreenDialogTests.swift)
 - **Switch models live.** Change model and reasoning effort for Claude Code, Codex and Antigravity when a writable session is ready, or start a new agent from the launcher. [Model picker tests](apps/ios/TamokTests/ModelPickerPolicyTests.swift)
-- **Voice, on device.** Dictate a reply with on-device speech recognition and have answers read aloud with Apple voices. Sending still takes a tap. [Voice tests](apps/ios/TamokTests/VoiceModelTests.swift)
+- **Voice, on device.** Dictate a reply with on-device speech recognition and one-tap **Stop & Send**, or have answers read aloud with Apple voices (voice picker plus Lock Screen and Control Center controls). Sending takes a tap by default; opt-in **Auto-Send** (cancelable countdown with safety guardrails) and per-session **Hands-Free** mode for AirPods can be turned on in Settings and never approve permission prompts. [Voice tests](apps/ios/TamokTests/VoiceModelTests.swift) · [Auto-Send & Hands-Free tests](apps/ios/TamokTests/VoiceAutoSendAndHandsFreeTests.swift)
 - **Sends survive the background.** A message finishes sending after you leave the app, and Retry asks the host first so nothing is delivered twice. [Background send tests](apps/ios/TamokTests/BackgroundSendTests.swift)
 
 <img src="docs/media/iphone-walkthrough.gif" width="270" alt="Tamok for iPhone opens a waiting Claude session from the Compact Cockpit inbox, reviews the requested command, taps Allow once, and receives a syntax-highlighted Markdown reply.">
@@ -168,6 +158,7 @@ See [`docs/COMPARISON.md`](docs/COMPARISON.md) for the full mobile, backend, and
 > **Your agents, your machines, your network:** Tamok may watch freely, but it only types into a session when you tap, and session data never leaves your own network unless you turn that on.
 
 - Reading lists, transcripts, terminals, diffs and PR status is passive. Every write needs an explicit action in a client, every time. There is no auto-approve and no background typing.
+- Opt-in voice Auto-Send and Hands-Free modes are off by default, use an uninterrupted cancelable countdown, hold short or destructive phrases in draft for review, and never answer permission, question or plan prompts.
 - The host listens on loopback, is published with `tailscale serve`, checks the Tailscale identity against an allow-list and requires a per-device pairing token.
 - Session files and terminal output are treated as untrusted input: size-capped, never executed and never logged.
 - Hooks Tamok installs are additive and removable. Tamok never redirects `~/.claude` or `~/.codex` and never kills your agent processes.
