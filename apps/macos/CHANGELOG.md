@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Sessions started with the standalone `rosta new` CLI now appear as tabs under their worktree without a manual **Refresh**: Workspace scans both its own and the standalone rosta session folder (never the live folders when `TAMOK_DATA_DIR` or a keeper folder is set) and watches them with kqueue instead of polling. A keeper that refuses Workspace's attach now says so and names the `rosta attach` command instead of showing "Terminal disconnected".
+
 ## 0.3.4
 
 - Added **opt-in built-in Voice Dictation, Auto-Send, per-tab Hands-Free mode, and Read Aloud** under **Settings → Voice** (off by default with unassigned shortcut so macOS Dictation, Wispr Flow, Superwhisper, and Claude Code `/voice` stay untouched), featuring built-in Mac microphone pinning to keep AirPods in stereo A2DP, output-only `AVAudioRoutingArbiter` Read Aloud, sanitized bracketed paste, a cancelable countdown where any key cancels, and a hard safety firewall that never approves permission prompts or auto-submits into plain shells.

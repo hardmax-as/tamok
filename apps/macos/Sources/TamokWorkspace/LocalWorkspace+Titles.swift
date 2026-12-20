@@ -57,7 +57,7 @@ final class LocalLiveAgents {
 
 extension LocalWorkspace {
   func rostaInstallation(for shell: LocalShell) -> RostaInstallation? {
-    guard shell.effectiveBackend == .rosta, let rosta, let identity = shell.socket,
+    guard shell.effectiveBackend == .rosta, let rosta = rosta?.serving(shell), let identity = shell.socket,
           SocketIdentity(rosta.socketPath(for: shell.name)) == identity
     else { return nil }
     return rosta
@@ -102,15 +102,15 @@ extension LocalWorkspace {
     LocalLiveAgents.shared.pruneBackground(keeping: liveIDs, owner: Self.backgroundAgentProbeOwner)
     guard !candidates.isEmpty else { return }
 
-    var rostaTargets: [LocalTitleProcess.SocketProbeTarget] = []
+    var rostaGroups: [URL: (rosta: RostaInstallation, targets: [LocalTitleProcess.SocketProbeTarget])] = [:]
     var zmxGroups: [URL: (backend: ZmxInstallation, targets: [LocalTitleProcess.SocketProbeTarget])] = [:]
     var probedIDs: [UUID] = []
 
     for shell in candidates {
       guard let socket = shell.socket else { continue }
       let target = LocalTitleProcess.SocketProbeTarget(id: shell.id, name: shell.name, socket: socket)
-      if rostaInstallation(for: shell) != nil {
-        rostaTargets.append(target)
+      if let rosta = rostaInstallation(for: shell) {
+        rostaGroups[rosta.sessionsDirectory, default: (rosta, [])].targets.append(target)
         probedIDs.append(shell.id)
       } else if let backend = installation(for: shell) {
         var group = zmxGroups[backend.directory] ?? (backend, [])
@@ -123,9 +123,9 @@ extension LocalWorkspace {
     let currentHome = home
     let env = environment
     var detected: [UUID: LocalTitleProcess.BackgroundProbe] = [:]
-    if let rosta, !rostaTargets.isEmpty {
+    for group in rostaGroups.values {
       let rostaProbes = await LocalTitleProcess.batchRostaBackground(
-        targets: rostaTargets, rosta: rosta, home: currentHome, environment: env
+        targets: group.targets, rosta: group.rosta, home: currentHome, environment: env
       )
       detected.merge(rostaProbes) { _, new in new }
     }
