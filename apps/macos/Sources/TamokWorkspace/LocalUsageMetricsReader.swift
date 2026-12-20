@@ -243,26 +243,35 @@ nonisolated struct LocalUsageMetricsReader: Sendable {
 }
 
 /// Observable store owning cached local usage limits with throttled periodic updates and explicit manual refresh.
+///
+/// The last known reading of each window outlives the app (`LocalUsageLastKnown`), so a launch shows it (as
+/// "Last 42%") while the first probe runs instead of nothing or "Unknown".
 @Observable
 final class LocalUsageMetricsStore {
   private let reader: LocalUsageMetricsReader
   private let minimumAutomaticInterval: TimeInterval
   private let geminiInterval: TimeInterval
+  @ObservationIgnored private let lastKnown: LocalUsageLastKnown?
   private var cachedGeminiWindows: [UsageWindow] = []
   private var lastGeminiFetchAt: Date?
 
   private(set) var limits: UsageLimits?
   private(set) var lastUpdatedAt: Date?
   private(set) var refreshing = false
+  /// True until this launch's first refresh, Gemini probe included, has answered. Until then a window without any
+  /// value is still loading rather than unknown.
+  private(set) var firstProbePending = true
 
   init(
     reader: LocalUsageMetricsReader = LocalUsageMetricsReader(),
     minimumAutomaticInterval: TimeInterval = 60,
-    geminiInterval: TimeInterval = 300
+    geminiInterval: TimeInterval = 300,
+    lastKnownDefaults: UserDefaults? = nil
   ) {
     self.reader = reader
     self.minimumAutomaticInterval = minimumAutomaticInterval
     self.geminiInterval = geminiInterval
+    lastKnown = lastKnownDefaults.map(LocalUsageLastKnown.init(defaults:))
   }
 
   func refreshIfDue(now: Date = Date()) async {
@@ -279,7 +288,14 @@ final class LocalUsageMetricsStore {
   private func performRefresh(now: Date, forceGemini: Bool) async {
     guard !refreshing else { return }
     refreshing = true
-    defer { refreshing = false }
+    defer {
+      refreshing = false
+      firstProbePending = false
+    }
+    // Until this launch's first probe answers, show what an earlier launch read.
+    if lastUpdatedAt == nil, limits == nil, let restored = lastKnown?.restore(now: now) {
+      limits = restored
+    }
     let previousWindows = limits?.windows ?? []
     // Emit fast file-based and loopback readings (Claude, Codex, and live loopback Gemini) immediately.
     let fastResult = await reader.readDetailed(now: now, includeGemini: false, triggerLoopbackRefresh: forceGemini)
@@ -292,11 +308,11 @@ final class LocalUsageMetricsStore {
     )
     let fastHasGemini = fastWindows.contains { $0.agent == "gemini" && $0.observation(at: now).percent != nil }
     let cachedGemini = activeCachedGeminiWindows(at: now)
-    let initialCombined = cachedGemini.isEmpty
-      ? fastWindows
-      : LocalPlanUsageReader.merge(live: cachedGemini, into: fastWindows, at: now)
-    limits = initialCombined.isEmpty ? nil : UsageLimits(windows: initialCombined, asOf: now)
-    lastUpdatedAt = now
+    publish(
+      LocalPlanUsageReader.merge(live: cachedGemini, into: fastWindows, at: now),
+      previous: previousWindows,
+      now: now
+    )
 
     let fetchGemini = forceGemini
       || (!fastHasGemini && cachedGeminiWindows.isEmpty && lastGeminiFetchAt == nil)
@@ -309,11 +325,19 @@ final class LocalUsageMetricsStore {
       cachedGeminiWindows = geminiWindows
     }
     let liveGemini = activeCachedGeminiWindows(at: now)
-    let combined = liveGemini.isEmpty
-      ? fastWindows
-      : LocalPlanUsageReader.merge(live: liveGemini, into: fastWindows, at: now)
-    limits = combined.isEmpty ? nil : UsageLimits(windows: combined, asOf: now)
+    publish(
+      LocalPlanUsageReader.merge(live: liveGemini, into: fastWindows, at: now),
+      previous: previousWindows,
+      now: now
+    )
+  }
+
+  /// Shows a read with its gaps filled from `previous` and saves what is worth showing after a restart.
+  private func publish(_ fresh: [UsageWindow], previous: [UsageWindow], now: Date) {
+    let windows = LocalUsageLastKnown.filling(fresh, from: previous, at: now)
+    limits = windows.isEmpty ? nil : UsageLimits(windows: windows, asOf: now)
     lastUpdatedAt = now
+    lastKnown?.save(windows, now: now)
   }
 
   /// Keeps previously known non-expired provider windows when a loopback `/plan-usage` fetch fails transiently
@@ -327,13 +351,16 @@ final class LocalUsageMetricsStore {
     guard !loopbackSucceeded, !previous.isEmpty else { return fresh }
     let freshByAgent = Dictionary(grouping: fresh, by: \.agent)
     let previousByAgent = Dictionary(grouping: previous, by: \.agent)
+    // A window the fresh read already has is left to `LocalUsageLastKnown.filling`, so it never comes back as a
+    // second copy (`<id>#2`) next to the fresh one.
+    let freshIDs = Set(fresh.map(\.id))
     var kept: [UsageWindow] = []
     for (agent, priorWindows) in previousByAgent {
       let currentWindows = freshByAgent[agent] ?? []
       let freshHasPercent = currentWindows.contains { $0.observation(at: now).percent != nil }
       let priorHasPercent = priorWindows.contains { $0.observation(at: now).percent != nil }
       if currentWindows.isEmpty || (!freshHasPercent && priorHasPercent) {
-        kept.append(contentsOf: priorWindows)
+        kept.append(contentsOf: priorWindows.filter { !freshIDs.contains($0.id) })
       }
     }
     guard !kept.isEmpty else { return fresh }

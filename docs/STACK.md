@@ -844,6 +844,15 @@ turn boundaries and read limits.
   different accounts and both stay (the second gets id `<id>#2`); a reading whose reset has passed is dropped
   when a later one exists. No host says which account it uses, so two accounts on the same plan that reset
   within 5 minutes of each other would show as one (`UsageLimitsMergeTests`).
+- **Workspace status bar between probes (0.3.5):** Workspace keeps the last reading of each window that has a
+  value and an open period in its own UserDefaults (`workspace.usage.lastKnown.v1`, at most 32 windows and
+  64 KB, written after a refresh only when the saved readings changed, no extra polling). Codex and Gemini
+  readings older than a day are not kept, as for daemon readings. At launch Workspace shows the saved readings
+  as "Last 42%" while the first probe runs. Later, a fresh window without a value takes the earlier value of the
+  same window id and period, and an agent with nothing fresh keeps its earlier windows, always marked "Last"; a
+  fresh value or reset wins, so an account switch or an early reset never brings an old value back. Until the
+  launch's first probe has answered, a window without any value reads "…"; afterwards it reads "Unknown"
+  (`LocalUsageLastKnownTests`). No account identifies itself, so the readings are kept per window id.
 
 ## Several machines in one app (TAM-55, 2026-11-28)
 

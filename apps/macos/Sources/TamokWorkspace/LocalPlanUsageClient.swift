@@ -226,8 +226,14 @@ nonisolated enum LocalPlanUsageReader {
     for reading in live {
       mergeOne(reading, into: &result, at: now)
     }
+    return ordered(result)
+  }
+
+  /// Drops Claude's placeholder once a real Claude window exists, and orders windows Claude, Codex, Gemini, others.
+  static func ordered(_ windows: [UsageWindow]) -> [UsageWindow] {
+    var result = windows
     if result.contains(where: { $0.agent == "claude" && $0.windowMinutes != nil }) {
-      result.removeAll { $0.id == "claude:unknown" }
+      result.removeAll { $0.id == LocalUsageMetricsParsers.claudeUnknown.id }
     }
     let claude = result.filter { $0.agent == "claude" }
     let codex = result.filter { $0.agent == "codex" }
