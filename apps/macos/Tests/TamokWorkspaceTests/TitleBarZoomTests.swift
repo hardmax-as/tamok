@@ -80,7 +80,8 @@ struct TitleBarZoomTests {
     let bar = try frame(of: "reader.tabBar.\(split)", in: window) ?? #require(frame(of: "reader.tabBar", in: window))
     let plus = try #require(frame(of: "reader.newTab", in: window), "the new tab button")
     let empty = NSPoint(x: plus.minX - 24, y: bar.midY)
-    // A tab's title is its own button, so clicks on a tab go to that button and never reach the strip.
+    // A tab's title is its own button, so clicks on a tab go to that button and never reach the strip. The button
+    // also starts the tab's drag itself (TabTitleDragTests).
     let frameView = try #require(window.contentView?.superview)
     let tab = frameView.hitTest(frameView.convert(NSPoint(x: bar.minX + 30, y: bar.midY), from: nil))
     #expect(tab is TabTitle.TitleButton, "\(tab.map { String(describing: type(of: $0)) } ?? "nothing") under the tab")
