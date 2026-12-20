@@ -13,6 +13,7 @@ struct InboxView: View {
   @AppStorage(InboxStorageKey.favourites) var favourites = ""
   @AppStorage(InboxStorageKey.toggledGroups) var toggledGroups = ""
   @AppStorage(InboxStorageKey.showRowResources) var showRowResources = false
+  @AppStorage(InboxStorageKey.activeOnly) var activeOnly = false
   @Environment(\.accessibilityReduceMotion) var reduceMotion
   @Environment(\.scenePhase) private var scenePhase
   @State private var position = ScrollPosition(edge: .top)
@@ -269,7 +270,9 @@ extension InboxView {
       collapseAll: { setGroupsCollapsed(true, merged: merged) },
       expandAll: { setGroupsCollapsed(false, merged: merged) },
       manageGroups: effectiveMode == .folder && HostedFolderSection
-        .supportsGroups(in: hosts) ? { managesGroups = true } : nil
+        .supportsGroups(in: hosts) ? { managesGroups = true } : nil,
+      activeOnly: $activeOnly,
+      activeCount: InboxActivity.count(in: merged.sessions)
     )
     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("inbox-content")).maxY } action: {
       headerScroll.measuredControls(bottom: $0)
@@ -284,6 +287,8 @@ extension InboxView {
         HostedFolderEditingBanner { groupEditor = nil }
       }
       ForEach(sections) { section in hostedSection(section, now: now) }
+    } else if reordered.groups.isEmpty, activeOnly {
+      InboxActiveEmptyState(searching: !query.isEmpty) { activeOnly = false }
     } else if reordered.groups.isEmpty {
       ContentUnavailableView("No matching sessions", systemImage: "magnifyingglass")
         .accessibilityIdentifier("inbox-search-empty")

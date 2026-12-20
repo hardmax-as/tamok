@@ -1,7 +1,7 @@
 import SwiftUI
 import TamokClient
 
-/// The inbox views and sort menu, with bulk controls for the current view's groups.
+/// The inbox views and sort menu, with bulk controls for the current view's groups, and the Active filter below.
 struct InboxControls: View {
   @Environment(\.dynamicTypeSize) private var typeSize
   @Binding var mode: InboxMode
@@ -11,12 +11,23 @@ struct InboxControls: View {
   let collapseAll: () -> Void
   let expandAll: () -> Void
   var manageGroups: (() -> Void)?
+  var activeOnly: Binding<Bool>?
+  var activeCount = 0
 
   private var visibleModes: [InboxMode] {
     showsHostsMode ? InboxMode.allCases : InboxMode.allCases.filter { $0 != .machine }
   }
 
   var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      groupingAndSort
+      if let activeOnly {
+        InboxActiveFilterBar(isOn: activeOnly, activeCount: activeCount)
+      }
+    }
+  }
+
+  private var groupingAndSort: some View {
     HStack(spacing: 4) {
       if typeSize > .large {
         groupingMenu

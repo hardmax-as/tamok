@@ -37,6 +37,27 @@ struct HostedFolderLayoutTests {
     #expect(Set(sections.map(\.id)).count == 4)
   }
 
+  @Test func activeFilterHidesHostGroupsWithoutActiveSessionsLikeASearch() {
+    let projects = InboxGroupDefinition(id: UUID(), name: "Projects")
+    let quiet = InboxGroupDefinition(id: UUID(), name: "Quiet")
+    let now = Date(timeIntervalSince1970: 20)
+    func row(_ id: String, _ cwd: String, _ state: SessionState) -> SessionSummary {
+      SessionSummary(
+        id: id, title: id, agent: "codex", source: "terminal", cwd: cwd, state: state, statusSource: .hook,
+        updatedAt: now
+      )
+    }
+    let host = makeHost("a", rows: [row("busy", "/p", .working), row("rest", "/q", .idle), row("loose", "/r", .done)])
+    host.store.apply(.groups(InboxGroups(groups: [projects, quiet], folders: ["/p": projects.id, "/q": quiet.id])))
+    func names(activeOnly: Bool) -> [String?] {
+      HostedFolderSection.make(
+        hosts: [host], preferences: InboxPreferences(mode: .folder, activeOnly: activeOnly), now: now, query: ""
+      ).map(\.definition?.name)
+    }
+    #expect(names(activeOnly: false) == ["Projects", "Quiet", nil])
+    #expect(names(activeOnly: true) == ["Projects"], "empty groups and the empty ungrouped section drop out")
+  }
+
   @Test func anotherHostsFirstGroupPreservesTheLocalFolderAndPinOrder() throws {
     let fixture = InboxReorderFixture()
     let rows = fixture.inbox.sessions.compactMap { fixture.inbox.origin(of: $0.id)?.session }

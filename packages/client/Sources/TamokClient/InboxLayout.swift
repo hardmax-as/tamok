@@ -56,17 +56,21 @@ public nonisolated struct InboxPreferences: Equatable, Sendable {
   public var pinned: Set<String>
   /// Favourite repo ids (`RepoEntry.id`): on top in the folder view.
   public var favourites: Set<String>
+  /// Only sessions that are active right now (`InboxActivity`), in every mode; groups left empty drop out.
+  public var activeOnly: Bool
 
   public init(
     mode: InboxMode = .status,
     sort: InboxSort = .defaultOrder,
     pinned: Set<String> = [],
-    favourites: Set<String> = []
+    favourites: Set<String> = [],
+    activeOnly: Bool = false
   ) {
     self.mode = mode
     self.sort = sort
     self.pinned = pinned
     self.favourites = favourites
+    self.activeOnly = activeOnly
   }
 }
 
@@ -184,6 +188,7 @@ public nonisolated enum InboxLayout {
     calendar: Calendar = .current
   ) -> [InboxGroup] {
     let order = RowOrder(sort: preferences.sort, now: now, resources: resources)
+    let sessions = preferences.activeOnly ? sessions.filter(InboxActivity.isActive) : sessions
     // A parked or snoozed session leaves every other group, pinned included, until the agent needs the user.
     let parked = sessions.filter { $0.parking?.hides($0.state, at: now) == true }
     let shown = sessions.filter { $0.parking?.hides($0.state, at: now) != true }
@@ -215,7 +220,8 @@ public nonisolated enum InboxLayout {
       group.collapsedByDefault = true
       groups.append(group)
     }
-    return groups
+    // The filter leaves no idle entry points, and no favourite repo or machine without a matching session.
+    return preferences.activeOnly ? groups.filter { !$0.sessions.isEmpty } : groups
   }
 
   /// A group is collapsed when its default says so, unless the user toggled it (one stored set for both ways).

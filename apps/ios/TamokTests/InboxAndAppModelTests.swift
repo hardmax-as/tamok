@@ -64,6 +64,28 @@ struct InboxViewsTests {
     #expect(InboxStorageKey.mode == "inboxMode" && InboxStorageKey.sort == "inboxSort")
     #expect(InboxStorageKey.pinned == "pinnedSessions" && InboxStorageKey.favourites == "favouriteRepos")
     #expect(InboxMode(rawValue: "folder") == .folder && InboxSort(rawValue: "nameAZ") == .nameAZ)
+    #expect(InboxStorageKey.activeOnly == "inboxActiveOnly")
+  }
+
+  @Test func theActiveFilterIsRememberedPerDeviceAndResetForUITests() throws {
+    let suite = "tamok-inbox-active-filter-test"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    #expect(defaults.bool(forKey: InboxStorageKey.activeOnly) == false, "off until the user turns it on")
+    defaults.set(true, forKey: InboxStorageKey.activeOnly)
+    #expect(UserDefaults(suiteName: suite)?.bool(forKey: InboxStorageKey.activeOnly) == true)
+    #expect(InboxStorageKey.all.contains(InboxStorageKey.activeOnly))
+    defaults.set(true, forKey: "TamokResetInboxViews")
+    InboxStorageKey.resetForUITestsIfAsked(defaults)
+    #expect(defaults.object(forKey: InboxStorageKey.activeOnly) == nil)
+  }
+
+  @Test func theActiveFilterReadsItsCountAndStateToVoiceOver() {
+    #expect(InboxActiveFilterBar.accessibilityLabel(count: 12) == "Active, 12 sessions")
+    #expect(InboxActiveFilterBar.accessibilityLabel(count: 1) == "Active, 1 session")
+    #expect(InboxActiveFilterBar.accessibilityLabel(count: 0) == "Active, no sessions")
+    #expect(InboxActiveFilterBar.accessibilityValue(isOn: true) == "Filter on")
+    #expect(InboxActiveFilterBar.accessibilityValue(isOn: false) == "Filter off")
   }
 }
 

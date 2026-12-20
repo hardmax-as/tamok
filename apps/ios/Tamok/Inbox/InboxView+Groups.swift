@@ -65,11 +65,13 @@ extension InboxView {
       }
     }
     .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: mode)
+    .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: activeOnly)
   }
 
   var preferences: InboxPreferences {
     InboxPreferences(
-      mode: effectiveMode, sort: sort, pinned: StoredSet.decode(pinned), favourites: StoredSet.decode(favourites)
+      mode: effectiveMode, sort: sort, pinned: StoredSet.decode(pinned), favourites: StoredSet.decode(favourites),
+      activeOnly: activeOnly
     )
   }
 
