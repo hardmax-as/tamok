@@ -23,12 +23,14 @@ enum Typography {
   ]
 
   /// Hanken Grotesk at a weight, for UIKit (navigation bar titles, segmented controls, selectable text), scaled with
-  /// Dynamic Type for `style`. The weight is set on the font's `wght` axis.
+  /// Dynamic Type for `style`. The weight is set on the font's `wght` axis. `traits` picks the content size category
+  /// to scale for (a SwiftUI environment's, for example); `nil` scales for the app's current one.
   static func uiFont(
     _ style: UIFont.TextStyle,
     size: CGFloat,
     weight: UIFont.Weight,
-    italic: Bool = false
+    italic: Bool = false,
+    compatibleWith traits: UITraitCollection? = nil
   ) -> UIFont {
     var descriptor = UIFontDescriptor(fontAttributes: [
       .family: family,
@@ -45,18 +47,23 @@ enum Typography {
     {
       base = UIFont(descriptor: slanted, size: size)
     }
-    return UIFontMetrics(forTextStyle: style).scaledFont(for: base)
+    return UIFontMetrics(forTextStyle: style).scaledFont(for: base, compatibleWith: traits)
   }
 
-  /// JetBrains Mono at a weight, for UIKit selectable code spans and blocks, scaled with Dynamic Type.
-  static func monoUIFont(_ style: UIFont.TextStyle, size: CGFloat, weight: UIFont.Weight = .regular) -> UIFont {
+  /// JetBrains Mono at a weight, for UIKit selectable code spans and blocks, scaled with Dynamic Type like `uiFont`.
+  static func monoUIFont(
+    _ style: UIFont.TextStyle,
+    size: CGFloat,
+    weight: UIFont.Weight = .regular,
+    compatibleWith traits: UITraitCollection? = nil
+  ) -> UIFont {
     let descriptor = UIFontDescriptor(fontAttributes: [
       .family: monoFamily,
       UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [wghtAxis: wght(weight)],
     ])
     let font = UIFont(descriptor: descriptor, size: size)
     let base = font.familyName == monoFamily ? font : UIFont.monospacedSystemFont(ofSize: size, weight: weight)
-    return UIFontMetrics(forTextStyle: style).scaledFont(for: base)
+    return UIFontMetrics(forTextStyle: style).scaledFont(for: base, compatibleWith: traits)
   }
 
   /// Navigation titles and segmented controls in Hanken Grotesk, in ink. Called once at launch.
