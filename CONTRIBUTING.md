@@ -43,5 +43,6 @@ Sign off every commit (`git commit -s`). By signing off you certify the [Develop
 - You must have read and understood every line you submit. Do not submit output you have reason to believe copies third-party code under a licence that is incompatible with Apache-2.0.
 - Maintainers keep your authorship when merging (author field, or `Co-authored-by:` on squash merges).
 - You agree that your contribution may be changed, combined with other code and shipped in Tamok's apps without your name in the app. You are credited in the project history.
+- Changelog entries for work by outside contributors end with the pull request and your GitHub username, for example `([#123](https://github.com/hardmax-as/tamok/pull/123) by @octocat)`. They show as links in the update window, the release notes and on tamok.dev. Tell us in the pull request if you would rather not be named.
 
 Your name and e-mail in commits and sign-offs become part of the public, permanent project history (DCO clause (d)). Hardmax AS keeps them to record where code came from (legitimate interest, GDPR Art. 6(1)(f)). See [tamok.dev/privacy](https://tamok.dev/privacy).

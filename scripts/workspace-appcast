@@ -25,6 +25,22 @@ def link_contributors(escaped_html):
     return GITHUB_MENTION.sub(r'<a href="https://github.com/\1">@\1</a>', escaped_html)
 
 
+def inline_html(markdown):
+    """The inline Markdown the changelog uses (code, bold, emphasis, web links, @username) as HTML for Sparkle's window."""
+    code = []
+
+    def keep(match):
+        code.append(f"<code>{html.escape(match[1])}</code>")
+        return f"\0{len(code) - 1}\0"
+
+    # Code is set aside first, so nothing inside it is changed and bold text can contain it.
+    text = link_contributors(html.escape(re.sub(r"`([^`]+)`", keep, markdown.replace("\0", ""))))
+    text = re.sub(r"\[([^\]]+)\]\((https://[^\s)]+)\)", r'<a href="\2">\1</a>', text)
+    text = re.sub(r"\*\*(\S(?:[^*]*\S)?)\*\*", r"<strong>\1</strong>", text)
+    text = re.sub(r"(?<!\*)\*(\S(?:[^*]*\S)?)\*(?!\*)", r"<em>\1</em>", text)
+    return re.sub(r"\0([0-9]+)\0", lambda match: code[int(match[1])], text)
+
+
 def release_notes(changelog, version):
     sections = re.split(r"^## (.+)$", changelog, flags=re.MULTILINE)
     matches = [body.strip() for heading, body in zip(sections[1::2], sections[2::2]) if heading.strip() == version]
@@ -33,7 +49,7 @@ def release_notes(changelog, version):
     lines = [line.strip() for line in matches[0].splitlines() if line.strip()]
     if any(not line.startswith("- ") or not line[2:].strip() for line in lines):
         raise ValueError("Write each release note as one Markdown bullet")
-    return "<ul>\n" + "".join(f"<li>{link_contributors(html.escape(line[2:]))}</li>\n" for line in lines) + "</ul>\n"
+    return "<ul>\n" + "".join(f"<li>{inline_html(line[2:])}</li>\n" for line in lines) + "</ul>\n"
 
 
 def sparkle_tools(home=None):
