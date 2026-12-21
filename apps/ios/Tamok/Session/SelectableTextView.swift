@@ -117,6 +117,9 @@ struct SelectableTextView: UIViewRepresentable {
       coordinator.lastAttributedText = attributedText
     }
     view.accessibilityTraits = isHeader ? [.staticText, .header] : [.staticText]
+    // A text view speaks its text as its value. The message rows replace that value with the time, so without a label
+    // VoiceOver would read only when a message was sent, never what it says (`SelectableTextAccessibilityTests`).
+    view.accessibilityLabel = attributedText.string
     view.accessibilityIdentifier = accessibilityIdentifierValue
     view.accessibilityValue = accessibilityValueText
   }
