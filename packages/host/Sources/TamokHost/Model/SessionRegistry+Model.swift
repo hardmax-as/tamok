@@ -32,6 +32,12 @@ extension SessionRegistry {
     return snapshot
   }
 
+  /// The styled screen a switch checks before typing. Never a frame from before this call.
+  func modelScreen(sessionID: String) async throws -> ScreenSnapshot? {
+    let route = try route(for: sessionID, needs: .readScreen)
+    return try await route.source.freshScreen(sessionID: route.rawID)
+  }
+
   /// One switch at a time across every connection, including reconnects and other paired phones.
   func beginModelSwitch(_ id: String) throws {
     guard !modelBusy.contains(id), modelPending[id] == nil else {

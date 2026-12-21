@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Model and effort switches from the phone are refused when the terminal's input line already has text in it, instead of sending the command as a message. This covers Claude Code and Codex. Codex sessions in cmux can no longer switch from the phone, because cmux does not show whether the line is empty; switch in the terminal there.
+
 ## 0.3.5
 
 - Sessions started with the standalone `rosta new` CLI now appear as tabs under their worktree without a manual **Refresh**: Workspace scans both its own and the standalone rosta session folder (never the live folders when `TAMOK_DATA_DIR` or a keeper folder is set) and watches them with kqueue instead of polling. A keeper that refuses Workspace's attach now says so and names the `rosta attach` command instead of showing "Terminal disconnected".

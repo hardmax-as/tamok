@@ -1,0 +1,7 @@
+
+[0m[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[0m
+❯ word word word word word word word word word word word word word word word word word word word word word word word
+  word word word word word word[1Cword[1Cword[1Cword[1Cword[1Cword[1Cword[1Cword[1Cword[1Cword[1Cword[1Cword
+[0m[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[0m
+
+[2C[0m[38;5;220m⏵⏵ auto mode on[0m[38;5;248m (shift+tab to cycle)[0m[37;88H

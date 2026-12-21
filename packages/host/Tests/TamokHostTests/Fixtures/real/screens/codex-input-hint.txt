@@ -1,0 +1,5 @@
+ 
+[0m[1m›[1C[0m[2mAsk Codex to do anything[0m
+ 
+ [1C[0m[38;5;223mGPT-6.2-Sol medium[0m · [0m[38;5;151m~/dev/app[0m
+ [1C[0m[1m←[1C[0mfor[1Cagents · [0m[1m?[1C[0mfor[1Cshortcuts[62C⚠ [0m[38;5;179m2 warnings[1C[0m·[1C[0m[1mf2[1C[0mto[1Cview[37;3H
