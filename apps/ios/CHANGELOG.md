@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Added an **Active** filter to the inbox, like Tamok Workspace's sidebar: a green dot and the live number of sessions that are working or need you (or whose subagents are still at work). One tap shows only those sessions in every grouping, with pinning, parking and search; **Clear** shows every session again. The choice is remembered on the device.
+- The chat composer opens once, when you tap the field, and then stays still: the text has the full width on top, with `+`, the model and the buttons in fixed places below. Neither a longer text nor the agent starting or stopping moves them any more, and the placeholder is no longer cut off by the model name.
+- Tap a file in the composer to preview it before you send it: photos with zoom, PDFs and text. Swipe between the files; closing the preview brings back the draft and the keyboard. The remove button is now a full-size target.
 
 ## 1.0.7
 

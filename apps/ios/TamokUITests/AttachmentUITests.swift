@@ -62,7 +62,7 @@ final class AttachmentUITests: TimedUITestCase {
     toggle.tap()
     XCTAssertEqual(toggle.value as? String, "On, attachments/sample-photo.jpg")
     XCTAssertEqual(
-      element(app, "attachment-name-0").label,
+      element(app, "attachment-preview-0").value as? String,
       "attachments/sample-photo.jpg",
       "the path shows before Send"
     )
@@ -246,5 +246,49 @@ final class AttachmentUITests: TimedUITestCase {
 
   private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
     app.descendants(matching: .any)[identifier].firstMatch
+  }
+}
+
+extension AttachmentUITests {
+  /// Tapping a chip previews the file and tapping its ✕ removes it. Closing the preview gives back the composer as it
+  /// was: the draft, the files and the keyboard.
+  func testPreviewingAnAttachmentKeepsTheDraftTheFilesAndTheKeyboard() {
+    let app = launch()
+    openSession(app, "demo-notes")
+    for _ in 0 ..< 2 {
+      element(app, "composer-attach").tap()
+      let sample = app.buttons["Sample Image"].firstMatch
+      XCTAssertTrue(sample.waitForExistence(timeout: 5))
+      sample.tap()
+      XCTAssertTrue(sample.waitForNonExistence(timeout: 5))
+    }
+    let field = element(app, "composer-field")
+    field.tap()
+    field.typeText("What is this?")
+    if app.buttons["Continue"].exists {
+      app.buttons["Continue"].tap()
+    }
+    let first = element(app, "attachment-preview-0")
+    XCTAssertEqual(first.label, "Preview sample-photo.jpg")
+    first.tap()
+    XCTAssertTrue(element(app, "file-preview-image").waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["1 of 2"].exists)
+    shot(app, "66-attachment-preview")
+    app.swipeLeft()
+    XCTAssertTrue(app.staticTexts["2 of 2"].waitForExistence(timeout: 5), "a swipe shows the next file")
+    element(app, "attachment-preview-done").tap()
+    XCTAssertTrue(element(app, "attachment-preview-done").waitForNonExistence(timeout: 5))
+    XCTAssertEqual(field.value as? String, "What is this?")
+    XCTAssertTrue(element(app, "attachment-chip-1").exists, "both files are still attached")
+    XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the keyboard is back")
+
+    let remove = element(app, "attachment-remove-0")
+    XCTAssertEqual(remove.label, "Remove sample-photo.jpg")
+    XCTAssertGreaterThanOrEqual(remove.frame.width, 44 - 0.01)
+    XCTAssertGreaterThanOrEqual(remove.frame.height, 44 - 0.01)
+    XCTAssertLessThanOrEqual(first.frame.maxX, remove.frame.minX + 0.01, "the two do not overlap")
+    remove.tap()
+    XCTAssertTrue(element(app, "attachment-chip-1").waitForNonExistence(timeout: 5))
+    XCTAssertFalse(element(app, "attachment-preview-done").exists, "removing a file does not open it")
   }
 }

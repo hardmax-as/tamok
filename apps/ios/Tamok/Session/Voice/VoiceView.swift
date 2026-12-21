@@ -59,6 +59,7 @@ struct VoiceView: View {
       }
     }
     .onDisappear { voice.leave() }
+    .attachmentPreviews(voice.detail)
   }
 }
 
@@ -102,7 +103,7 @@ struct VoiceControls: View {
           Text(verbatim: message).accessibilityIdentifier("voice-error")
         }
         if !voice.detail.attachments.isEmpty {
-          AttachmentChips(model: voice.detail)
+          AttachmentChips(model: voice.detail, voice: voice)
         }
         if let upload = voice.detail.uploadStatus {
           Text(verbatim: upload)

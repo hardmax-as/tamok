@@ -6,6 +6,8 @@ struct ModelPickerChip: View {
   @Environment(HostStore.self) private var host: HostStore?
   @Environment(\.dynamicTypeSize) private var typeSize
   let session: SessionSummary
+  /// Beside the field: the name shows in full or not at all, never cut short.
+  var compact = false
   var open: () -> Void
 
   var body: some View {
@@ -25,11 +27,11 @@ struct ModelPickerChip: View {
             }
           }
           .fixedSize()
-          VStack(alignment: .leading, spacing: 0) {
-            modelName(label)
-            if let effort = label.effort {
-              effortText(effort)
-            }
+          if compact {
+            stacked(label).fixedSize()
+            Color.clear.frame(width: 0, height: 0)
+          } else {
+            stacked(label)
           }
         }
         if session.model?.pendingChange != nil {
@@ -51,6 +53,15 @@ struct ModelPickerChip: View {
     }
     .accessibilityHint("Show model and effort")
     .accessibilityIdentifier("session-model-chip")
+  }
+
+  private func stacked(_ label: ComposerModelLabel) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      modelName(label)
+      if let effort = label.effort {
+        effortText(effort)
+      }
+    }
   }
 
   private func modelName(_ label: ComposerModelLabel) -> some View {

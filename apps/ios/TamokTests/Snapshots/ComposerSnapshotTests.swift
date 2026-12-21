@@ -54,6 +54,35 @@ struct ComposerSnapshotTests {
     }
   }
 
+  /// The expanded layout with a short and a six-line draft, the agent idle and working: only the height differs.
+  @Test(arguments: TamokSnapshot.Appearance.allCases)
+  func writing(appearance: TamokSnapshot.Appearance) {
+    let long = "The parser drops the last key when the file has no newline at the end. Please add a failing test "
+      + "first, then fix it in the tokenizer rather than in the reader. Keep the old error text, because "
+      + "two scripts match on it. When everything passes, show me the diff before you commit."
+    for state in ["idle", "working"] {
+      for (length, draft) in [("short", "Run the tests"), ("six-lines", long)] {
+        let model = Self.model(.live)
+        if state == "working" {
+          model.store.apply(.sessionUpdated(seq: 2, session: Self.working(model)))
+        }
+        model.draft = draft
+        TamokSnapshot.assert(
+          Self.scene(model), named: "\(state)-\(length)-\(appearance.rawValue)", appearance: appearance, height: 260
+        )
+      }
+    }
+  }
+
+  private static func working(_ model: SessionDetailModel) -> SessionSummary {
+    var session = model.session ?? SessionSummary(
+      id: "s1", title: "", agent: "claude", source: "zmx", cwd: nil, state: .working, statusSource: .hook,
+      updatedAt: Date(timeIntervalSince1970: 0), capabilities: []
+    )
+    session.state = .working
+    return session
+  }
+
   @Test func darkPlaceholderAtTheLargestSize() throws {
     TamokSnapshot.assert(
       Self.scene(Self.model(.empty)), named: "empty-dark-ax5",

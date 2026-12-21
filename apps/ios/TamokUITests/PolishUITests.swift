@@ -258,35 +258,67 @@ final class PolishUITests: TimedUITestCase {
 }
 
 extension PolishUITests {
-  /// While editing a working session, the model sits above the draft. Attach, Stop and Send stay on its row.
+  /// While writing, the field has the full width and attach, model, Stop and Send share the row below it.
   private func assertInputRow(_ app: XCUIApplication, around field: XCUIElement) {
     let composer = element(app, "session-composer")
     XCTAssertTrue(element(app, "composer-send").waitUntilSettled())
     XCTAssertTrue(composer.frame.contains(field.frame), "composer \(composer.frame), draft \(field.frame)")
-    XCTAssertGreaterThanOrEqual(field.frame.width, app.frame.width / 3, "the field keeps most of the row")
+    XCTAssertGreaterThanOrEqual(field.frame.width, app.frame.width * 0.8, "the field has the full width")
     XCTAssertFalse(app.buttons["composer-dictate"].exists)
-    let chip = element(app, "session-model-chip")
-    XCTAssertTrue(chip.isHittable)
-    XCTAssertTrue(composer.frame.contains(chip.frame))
-    XCTAssertGreaterThanOrEqual(chip.frame.width, 44 - 0.01)
-    XCTAssertGreaterThanOrEqual(chip.frame.height, 44 - 0.01)
-    XCTAssertLessThanOrEqual(chip.frame.maxY, field.frame.minY + 1)
-    let ids = ["composer-attach", "composer-field", "composer-stop", "composer-send"]
     var previousEdge = app.frame.minX
-    for id in ids {
+    for id in ["composer-attach", "session-model-chip", "composer-stop", "composer-keyboard-done", "composer-send"] {
       let control = element(app, id)
       XCTAssertTrue(control.isHittable, id)
       XCTAssertTrue(composer.frame.contains(control.frame), id)
       XCTAssertGreaterThanOrEqual(control.frame.minX, previousEdge - 1, id)
-      if id != "composer-field" {
-        // Frames can come back a hair under 44 (43.99999999999994) when the row sits at a fractional offset.
-        XCTAssertGreaterThanOrEqual(control.frame.width, 44 - 0.01, id)
-        XCTAssertGreaterThanOrEqual(control.frame.height, 44 - 0.01, id)
-        XCTAssertLessThan(control.frame.minY, field.frame.maxY, "\(id) is on the field's row")
-        XCTAssertGreaterThan(control.frame.maxY, field.frame.minY, "\(id) is on the field's row")
-      }
+      // Frames can come back a hair under 44 (43.99999999999994) when the row sits at a fractional offset.
+      XCTAssertGreaterThanOrEqual(control.frame.width, 44 - 0.01, id)
+      XCTAssertGreaterThanOrEqual(control.frame.height, 44 - 0.01, id)
+      XCTAssertGreaterThanOrEqual(control.frame.minY, field.frame.maxY - 1, "\(id) is below the field")
       previousEdge = control.frame.maxX
     }
+  }
+
+  /// Tapping the field opens the composer once. After that nothing but the field's height changes: not on the first
+  /// letter, not when the text wraps, and not when the draft is as tall as it gets.
+  func testNothingMovesWhileTyping() {
+    let app = launch()
+    openChat(app)
+    let field = element(app, "composer-field")
+    let compact = element(app, "session-composer").frame.height
+    focusComposer(app)
+    let last = element(app, "composer-keyboard-done")
+    XCTAssertTrue(last.waitUntilSettled())
+    XCTAssertGreaterThan(element(app, "session-composer").frame.height, compact, "focus opens the composer")
+    let ids = ["composer-attach", "session-model-chip", "composer-stop", "composer-keyboard-done"]
+    func frames() -> [CGRect] {
+      ids.map { element(app, $0).frame }
+    }
+    let row = frames()
+    let column = field.frame
+    shot(app, "composer-focused-empty")
+    var primary: CGRect?
+    for text in ["R", "un the tests ", "and tell me which of them fail on a clean checkout ", "\n2\n3\n4\n5\n6\n7"] {
+      field.typeText(text)
+      let send = element(app, "composer-send")
+      XCTAssertTrue(send.waitUntilSettled())
+      for (id, pair) in zip(ids, zip(row, frames())) {
+        assertSame(pair.0, pair.1, "\(id) after “\(text)”")
+      }
+      assertSame(primary ?? send.frame, send.frame, "Send after “\(text)”")
+      primary = send.frame
+      XCTAssertEqual(field.frame.minX, column.minX, accuracy: 0.5)
+      XCTAssertEqual(field.frame.width, column.width, accuracy: 0.5)
+      XCTAssertEqual(field.frame.maxY, column.maxY, accuracy: 0.5, "the text grows upwards")
+    }
+    shot(app, "composer-long-draft")
+  }
+
+  private func assertSame(_ old: CGRect, _ new: CGRect, _ message: String) {
+    let moved = max(
+      abs(old.minX - new.minX), abs(old.minY - new.minY), abs(old.width - new.width), abs(old.height - new.height)
+    )
+    XCTAssertLessThanOrEqual(moved, 0.5, "\(message): \(old) → \(new)")
   }
 
   private func checkMultilineComposer(terminal: Bool) {

@@ -125,6 +125,7 @@ struct SessionDetailView: View {
     .sheet(item: $model.openFile) { reference in
       FilePreviewSheet(reference: reference, previews: model.previews, localPayload: model.localPreview)
     }
+    .attachmentPreviews(model)
     .onChange(of: model.currentKeyTarget) { _, current in
       if model.keySheet != current {
         model.keySheet = nil
