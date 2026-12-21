@@ -29,7 +29,7 @@ static int token(char *out, int cols, int rows, bool wide) {
         "\x1b[2@", "\x1b[S", "\x1b[T", "\x1b[0m", "\x1b[1;31m", "\x1b[44m", "\x1b[7m", "\x1b(0qxq", "\x1b(B", "\x1b[r", "\x1b[?6h", "\x1b[?6l",
         "\x1b[?7l", "\x1b[?7h", "\x1b[4h", "\x1b[4l", "\x1b[?69h", "\x1b[?69l", "\x1b]8;id=a;http://a.b\x1b\\link\x1b]8;;\x1b\\",
         "\x1b]8;id=c;http://c.d\x1b\\", "\x1b]8;;\x1b\\", "e\xcc\x81", "   ", "\x1bM",
-        "\x1b[?2027h", "\x1b[?2027l"};
+        "\x1b[?2027h", "\x1b[?2027l", "\x1b[?2026h", "\x1b[?2026l"};
     static const char *const characters[] = {"\xe7\x95\x8c", "\xf0\x9f\x91\x8d\xf0\x9f\x8f\xbd", "\xe2\x9d\xa4\xef\xb8\x8f"};
     if (wide && !pick(12)) return sprintf(out, "%s", characters[pick(3)]);
     unsigned kind = pick(10);

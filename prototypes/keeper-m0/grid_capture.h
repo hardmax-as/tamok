@@ -162,6 +162,8 @@ static void repaint_line(Repaint *out, GhosttyTerminal grid, GhosttyFormatter fm
 // Every line starts at its own position, so nothing scrolls into the terminal's history. With `wraps`, when the terminal
 // is as wide as the grid, a line that wrapped is drawn in one piece, so the terminal still knows it is one line.
 // Mode 2027, which decides the width of joined characters, is saved and restored: a terminal can start with it on.
+// The repaint is one synchronized update (mode 2026), so a terminal that reads it in pieces shows no half-drawn screen.
+// Inside the program's own update it is part of that one, which only the program may end.
 // Character protection (DECSCA) is not drawn. Inside an escape sequence or a character the bytes would break it in two, so the caller tries again later.
 static inline int repaint_grid(GhosttyTerminal grid, GhosttyFormatter fmt, uint8_t *buf, int cap, bool wraps) {
     static const char clear[] = "\x1b[?6l\x1b[?69l\x1b[4l\x1b[?7h\x1b[?2027s\x1b[?2027l\x1b[r\x1b(B\x0f"
@@ -183,6 +185,8 @@ static inline int repaint_grid(GhosttyTerminal grid, GhosttyFormatter fmt, uint8
         ghostty_terminal_get(grid, GHOSTTY_TERMINAL_DATA_CURSOR_PENDING_WRAP, &pending) ||
         ghostty_formatter_get(fmt, GHOSTTY_FORMATTER_OPT_EXTRAS, &attach) ||
         ghostty_formatter_set(fmt, GHOSTTY_FORMATTER_OPT_UNWRAP, &unwrap)) return -1;
+    bool update = !grid_mode(grid, GHOSTTY_MODE_SYNCHRONIZED_OUTPUT);
+    if (update) repaint_put(&out, "\x1b[?2026h", 8);
     repaint_put(&out, clear, sizeof(clear) - 1);
     for (int first = 0, last; first < rows && !out.full; first = last + 1) {
         for (last = first; wraps && last + 1 < rows && row_continues(grid, last, cols); last++) {}
@@ -222,6 +226,7 @@ static inline int repaint_grid(GhosttyTerminal grid, GhosttyFormatter fmt, uint8
     repaint_put(&out, "\x1b[?2027r", 8);
     if (grid_mode(grid, GHOSTTY_MODE_INSERT)) repaint_put(&out, "\x1b[4h", 4);
     if (!grid_mode(grid, GHOSTTY_MODE_WRAPAROUND)) repaint_put(&out, "\x1b[?7l", 5);
+    if (update) repaint_put(&out, "\x1b[?2026l", 8);
     ghostty_formatter_set(fmt, GHOSTTY_FORMATTER_OPT_SELECTION, NULL);
     ghostty_formatter_set(fmt, GHOSTTY_FORMATTER_OPT_UNWRAP, NULL);
     ghostty_formatter_set(fmt, GHOSTTY_FORMATTER_OPT_EXTRAS, &attach);

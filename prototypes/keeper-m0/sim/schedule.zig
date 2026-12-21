@@ -44,6 +44,7 @@ pub const Peer = struct {
     repaint_end: usize = 0,
     repaint_begin: usize = 0,
     repaint_cut: bool = false,
+    repaint_update: bool = false,
     /// The viewer named the grid's width as its own, below the limit.
     same_width: bool = false,
     read_at: i64 = 0,
@@ -88,9 +89,9 @@ pub const Peer = struct {
 
     /// The program's output for a screen viewer. When it does not fit behind a repaint, it replaces what is left of
     /// that repaint, and a new one is owed at `again`.
-    pub fn stream(p: *Peer, bytes: []const u8, fifo: usize, cut_repaint: []const u8, again: i64) void {
+    pub fn stream(p: *Peer, bytes: []const u8, fifo: usize, cut_repaint: []const u8, longest: usize, again: i64) void {
         const sent = p.received + p.filled;
-        if (p.backlog() + bytes.len > fifo and p.repaint_end > sent + cut_repaint.len) {
+        if (p.backlog() + bytes.len > fifo and p.repaint_end > sent + longest) {
             const rest = p.end - p.repaint_end;
             const cut = if (sent > p.repaint_begin) cut_repaint else "";
             std.mem.copyForwards(u8, p.expected[sent + cut.len ..][0..rest], p.expected[p.repaint_end..p.end]);

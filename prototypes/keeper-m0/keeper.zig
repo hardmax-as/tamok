@@ -39,8 +39,16 @@ const viewer_count = 6;
 // A repaint is drawn when the sizes have been still for this long. A terminal being dragged is another size again
 // before the bytes arrive, and the program's own redraw for the new size has mostly passed by then.
 pub const repaint_ms = 100;
-// Ends a repaint that is cut short: CAN for a sequence left open, and the width mode the repaint had saved.
-pub const cut_repaint = "\x18\x1b[?2027r";
+// Ends a repaint that is cut short: CAN for a sequence left open, the width mode the repaint had saved, and the
+// synchronized update when the repaint began one.
+pub const cut_repaint = "\x18\x1b[?2027r\x1b[?2026l";
+pub const begin_update = "\x1b[?2026h";
+pub const end_update = "\x1b[?2026l";
+
+pub fn cutRepaint(begun: bool, update: bool) []const u8 {
+    if (!begun) return "";
+    return if (update) cut_repaint else cut_repaint[0 .. cut_repaint.len - end_update.len];
+}
 
 pub const Viewer = struct {
     fd: c_int = -1,
@@ -96,6 +104,7 @@ pub const Viewer = struct {
     repaint_end: usize = 0,
     // Whether its first bytes have left, and whether output has taken the place of the rest since a whole one was sent.
     repaint_begun: bool = false,
+    repaint_update: bool = false,
     repaint_cut: bool = false,
     // The terminal is as wide as the grid: its own size, below the limit where a client sends the limit instead.
     same_width: bool = false,
@@ -150,6 +159,7 @@ pub const Viewer = struct {
         v.repaint_cut = false;
         v.repaint_begun = false;
         v.end = @intCast(n);
+        v.repaint_update = std.mem.startsWith(u8, v.output[0..v.end], begin_update);
         v.repaint_end = v.end;
         return v.flush();
     }
@@ -158,7 +168,7 @@ pub const Viewer = struct {
     /// over what the output then does to the half-drawn screen.
     fn dropRepaint(v: *Viewer) void {
         const rest = v.end - v.repaint_end;
-        const cut: []const u8 = if (v.repaint_begun) cut_repaint else "";
+        const cut = cutRepaint(v.repaint_begun, v.repaint_update);
         std.mem.copyForwards(u8, v.output[cut.len..][0..rest], v.output[v.repaint_end..v.end]);
         @memcpy(v.output[0..cut.len], cut);
         if (v.repaint_begun) v.repaint_cut = true;

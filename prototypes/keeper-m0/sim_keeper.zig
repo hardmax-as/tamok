@@ -165,6 +165,7 @@ fn repaints() void {
         }
         p.repaint_cut = false;
         p.repaint_begin = p.end;
+        p.repaint_update = std.mem.startsWith(u8, scratch[0..@intCast(n)], keeper.begin_update);
         p.append(scratch[0..@intCast(n)]);
         p.repaint_end = p.end;
     }
@@ -526,7 +527,7 @@ export fn read_output(bytes: [*]u8, cap: c_int) c_int {
     @memcpy(bytes[0..n], tail[0..n]);
     sim_feed(bytes, @intCast(n));
     for (state.peers[0..s.peer_count]) |*p| {
-        if (p.mode == .screen and !p.closed) p.stream(tail[0..n], fifo_bytes, keeper.cut_repaint, state.now + keeper.repaint_ms);
+        if (p.mode == .screen and !p.closed) p.stream(tail[0..n], fifo_bytes, keeper.cutRepaint(true, p.repaint_update), keeper.cut_repaint.len, state.now + keeper.repaint_ms);
     }
     const consumed = chunk.start + state.chunk_offset + n;
     while (state.queries_seen < s.query_count and s.query_ends[state.queries_seen] <= consumed) {

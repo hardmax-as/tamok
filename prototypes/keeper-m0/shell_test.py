@@ -592,6 +592,33 @@ input()'"""
             type_bytes(owner, b"\r")
             self.assert_shows_grid(terminal, self.read_socket(owner), 150, 40, "first-halfred-text")
 
+    def test_a_repaint_is_one_synchronized_update_and_leaves_the_programs_own_alone(self):
+        self.start()
+        with closing(self.controller_connection(wide_attach(157, 40))) as owner:
+            self.assertEqual(owner.recv(4), frame("G"))
+            receive(owner, b"rosta$ ")
+            type_bytes(owner, b"stty -echo; printf 'out%s' side; read x; printf '\\033[?2026hin%s' side; read x\r")
+            receive(owner, b"outside")
+
+            def repaint(cols):
+                owner.sendall(wide_resize(cols, 40))
+                data = b""
+                while select.select([owner], [], [], .5)[0]:
+                    data += owner.recv(65536)
+                return data
+
+            data = repaint(150)
+            self.assertTrue(data.startswith(b"\x1b[?2026h") and data.endswith(b"\x1b[?2026l"), data[:40] + data[-40:])
+            # The size changes just before the program begins its update, so the repaint falls inside it.
+            owner.sendall(wide_resize(140, 40))
+            type_bytes(owner, b"\r")
+            receive(owner, b"\x1b[?2026hinside")
+            data = b""
+            while select.select([owner], [], [], .5)[0]:
+                data += owner.recv(65536)
+            self.assertIn(b"\x1b[J", data)
+            self.assertNotIn(b"\x1b[?2026", data)
+
     def test_a_resize_does_not_cost_a_slow_viewer_its_connection(self):
         # While the viewer reads nothing, the socket and the queue hold the program's redraw or the repaint, not both.
         self.start()
