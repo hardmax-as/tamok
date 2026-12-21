@@ -15,6 +15,8 @@ import TamokProtocol
 ///   intent before its outcome) and the stored attachments (TAM-25).
 /// - `POST /fixtures/reset`: back to the seeded sessions, between tests.
 /// - `POST /fixtures/sessions/state`: `{"sessionId", "state", "preview"?}` moves a session, as an agent would.
+/// - `POST /fixtures/delay-next-text`: holds the next message for 7 seconds, or `{"seconds"}` (at most 60). Longer than
+///   the app's request timeout, the message is written but its answer comes too late.
 /// - `POST /fixtures/restart`: answers, then calls `restart` (`serve` exits with `restartExitCode` and
 ///   `scripts/e2e` starts it again on the same port and data directory).
 public struct FixtureControl: Sendable {
@@ -77,6 +79,11 @@ public struct FixtureControl: Sendable {
     var ci: PullRequestBadge.Checks?
   }
 
+  private static func delay(_ body: ByteBuffer) -> Duration {
+    let fields = try? JSONDecoder().decode([String: String].self, from: Data(body.readableBytesView))
+    return .seconds(min(max(fields?["seconds"].flatMap { Int($0) } ?? 7, 0), 60))
+  }
+
   static func state(named name: String) -> SessionState? {
     switch name {
     case "working": .working
@@ -102,7 +109,7 @@ public struct FixtureControl: Sendable {
     }
     router.post("/fixtures/delay-next-text") { request, context -> Response in
       try authorize(request, context)
-      await sources.first?.delayNextText()
+      try await sources.first?.delayNextText(Self.delay(request.body.collect(upTo: 4096)))
       return Response(status: .ok)
     }
     router.post("/fixtures/reset") { request, context -> Response in

@@ -73,53 +73,50 @@ extension SessionDetailModel {
     await deliver(item)
   }
 
+  /// Retry on a message that was not sent.
   func retry(_ id: String) async {
     reconcile()
-    guard let item = outbox.first(where: { $0.id == id }), item.canRetry, !isSending, isLive else { return }
-    if item.state == .unconfirmed {
-      await checkReceipt(item)
-      return
-    }
-    guard canCompose, !item.interrupt || canInterrupt else { return }
-    item.existingIDs.formUnion(hostEntries.map(\.id))
+    guard let item = outbox.first(where: { $0.id == id }), item.canRetry, canDeliverNow else { return }
+    moveToEnd(item)
     await deliver(item)
   }
 
-  private func checkReceipt(_ item: OutgoingMessage) async {
-    guard let client else { return }
-    isSending = true
-    defer {
-      isSending = false
-      reconcile()
-      saveComposerDraft()
+  /// Send again on a message nobody can confirm, after the user accepted that the agent may get it twice.
+  func sendAgain(_ id: String) async {
+    reconcile()
+    guard let item = outbox.first(where: { $0.id == id }), item.isUnknown, canDeliverNow else { return }
+    item.rememberEarlierAttempt()
+    // Without an answer the request keeps its ID: a host that did write it answers from memory instead of writing it
+    // again. An answered ID would only repeat that answer.
+    if !item.canCheckReceipt {
+      item.renewRequestId()
     }
-    do {
-      try await client.checkSendReceipt(originalId: item.requestId)
-      item.state = .delivered
-      settleMirroredDraft(item)
-      item.canCheckReceipt = false
-      item.files.removeAll()
-    } catch {
-      guard case let .server(wire) = error else { return }
-      if wire.noSessionInput == false {
-        item.canCheckReceipt = false
-        item.files.removeAll()
-        item.receiptRefusal = error.message
-        return
-      }
-      guard wire.noSessionInput == true else { return }
-      markNotSent(item, error, restoreDraft: true)
-      item.receiptRefusal = error.message
+    moveToEnd(item)
+    await deliver(item)
+  }
+
+  /// Another attempt comes after everything sent or received since the first one.
+  private func moveToEnd(_ item: OutgoingMessage) {
+    item.existingIDs.formUnion(hostEntries.map(\.id))
+    item.followedByHostID = nil
+    outbox.removeAll { $0 === item }
+    outbox.append(item)
+    if persistedSends.contains(where: { $0 === item }) {
+      persistedSends.removeAll { $0 === item }
+      persistedSends.append(item)
     }
+  }
+
+  /// A new message, or another attempt at an earlier one, can go out now. One that was sent with Stop goes out as an
+  /// ordinary message when the agent has stopped since; the host presses Esc only for an agent that works.
+  var canDeliverNow: Bool {
+    canCompose && isLive && !isSending
   }
 
   private func deliver(_ item: OutgoingMessage) async {
     guard let client else { return }
-    item.sentAt = deliveryNow()
-    item.submittedText = nil
-    item.state = .sending
-    item.receiptRefusal = nil
-    item.expired = false
+    item.beginAttempt(at: deliveryNow())
+    dismissedMessage = nil
     isSending = true
     if !persistedSends.contains(where: { $0 === item }) {
       persistedSends.append(item)
@@ -164,6 +161,7 @@ extension SessionDetailModel {
       fail(item, error, tookDraft: tookDraft)
     }
     saveComposerDraft()
+    resumeReceiptLookups()
   }
 
   private func prepareSubmission(
@@ -234,6 +232,7 @@ extension SessionDetailModel {
       item.canCheckReceipt = !error.isHostAnswer
       if !item.canCheckReceipt {
         item.files.removeAll()
+        item.unknownSince = deliveryNow()
       }
       errorMessage = nil
       return
@@ -242,7 +241,10 @@ extension SessionDetailModel {
     errorMessage = item.expired ? OutgoingMessage.expiredMessage : error.message
   }
 
-  private func markNotSent(_ item: OutgoingMessage, _ error: ConnectionError, restoreDraft: Bool) {
+  func markNotSent(_ item: OutgoingMessage, _ error: ConnectionError, restoreDraft: Bool) {
+    guard item.earlierAttempt == nil else {
+      return item.returnToEarlierAttempt(at: deliveryNow())
+    }
     item.submittedText = nil
     item.canCheckReceipt = false
     if error.isHostAnswer {
@@ -306,7 +308,7 @@ extension SessionDetailModel {
   }
 }
 
-private extension ConnectionError {
+extension ConnectionError {
   /// The host answered the write, and keeps that answer for its request ID.
   var isHostAnswer: Bool {
     if case .server = self {

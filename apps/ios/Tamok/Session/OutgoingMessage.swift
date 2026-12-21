@@ -21,11 +21,27 @@ final class OutgoingMessage: Identifiable {
   let promptRevision: UUID?
   var expired = false
   var canCheckReceipt = false
+  /// Lookups the host answered without knowing the outcome: it is still writing, or it has forgotten the request
+  /// (a restart, or many writes since).
+  var unknownReceipts = 0
   var receiptRefusal: String?
+  /// When it became clear that nothing can say whether the message arrived.
+  var unknownSince: Date?
+  /// The attempt before Send again, which may have arrived.
+  var earlierAttempt: EarlierAttempt?
   var liveDraftID: UUID?
   /// First later host transcript entry that already retired ahead of this unresolved send, so the
   /// bubble stays ahead of that echo and preserves send order if it eventually reconciles.
   var followedByHostID: String?
+
+  nonisolated struct EarlierAttempt: Codable, Equatable {
+    let requestId: String
+    let submittedText: String?
+    let sentAt: Date
+    let canCheckReceipt: Bool
+  }
+
+  static let notSentAgainMessage = "It was not sent again. Check the chat first."
 
   static let matchWindowBefore: TimeInterval = -5
   static let matchWindowAfter: TimeInterval = 600
@@ -42,10 +58,24 @@ final class OutgoingMessage: Identifiable {
   static let unconfirmedStaleThreshold: TimeInterval = 7200
   /// Age (2 min) after which an unmatched `.delivered` item offers `Dismiss`.
   static let deliveredDismissDelay: TimeInterval = 120
+  /// Answers without an outcome before Tamok says that it cannot confirm the message.
+  static let maxUnknownReceipts = 3
+  /// Age (5 s) after which a message still being sent says so.
+  static let slowSendDelay: TimeInterval = 5
   static let expiredMessage = "Tamok was suspended in the background before the message was sent."
 
   var canRetry: Bool {
-    state == .failed || (state == .unconfirmed && canCheckReceipt)
+    state == .failed
+  }
+
+  /// A receipt lookup may still say whether this message arrived.
+  var awaitsReceipt: Bool {
+    state == .unconfirmed && canCheckReceipt && unknownReceipts < Self.maxUnknownReceipts
+  }
+
+  /// Nothing can say whether this message arrived, so sending it again may deliver it twice.
+  var isUnknown: Bool {
+    state == .unconfirmed && !awaitsReceipt
   }
 
   func ownsDraft(text: String, files: [PendingAttachment]) -> Bool {
@@ -54,6 +84,37 @@ final class OutgoingMessage: Identifiable {
 
   func isRetry(of text: String, files: [PendingAttachment], interrupt: Bool) -> Bool {
     state == .failed && ownsDraft(text: text, files: files) && self.interrupt == interrupt
+  }
+
+  func beginAttempt(at now: Date) {
+    sentAt = now
+    submittedText = nil
+    state = .sending
+    receiptRefusal = nil
+    unknownReceipts = 0
+    unknownSince = nil
+    expired = false
+  }
+
+  /// Send again starts: remembers the attempt nobody can confirm.
+  func rememberEarlierAttempt() {
+    earlierAttempt = EarlierAttempt(
+      requestId: requestId, submittedText: submittedText, sentAt: sentAt, canCheckReceipt: canCheckReceipt
+    )
+  }
+
+  /// Send again did not go out. The earlier attempt may still have arrived, so this is not a message that was not
+  /// sent: another one takes the same warning, and the earlier echo can still match.
+  func returnToEarlierAttempt(at now: Date) {
+    guard let earlier = earlierAttempt else { return }
+    requestId = earlier.requestId
+    submittedText = earlier.submittedText
+    sentAt = earlier.sentAt
+    canCheckReceipt = earlier.canCheckReceipt
+    unknownReceipts = Self.maxUnknownReceipts
+    unknownSince = now
+    receiptRefusal = Self.notSentAgainMessage
+    state = .unconfirmed
   }
 
   func restoreRequestId(_ id: String) {
@@ -125,6 +186,7 @@ final class OutgoingMessage: Identifiable {
 
   /// True when this non-sending outbox item can no longer match `hostEntries`, or has waited long enough that
   /// keeping it would only trap the reader with a duplicate. Recent (< 15 min) unresolved items are kept.
+  /// A message that was not sent, or whose receipt is still to be looked up, never disappears by itself.
   ///
   /// An idle session gets no newer host turn, so age (`now - sentAt`) alone must also retire `.delivered`
   /// (15 min) and `.unconfirmed` (15 min after an agent reply that followed it, otherwise 2 h) items.
@@ -142,6 +204,13 @@ final class OutgoingMessage: Identifiable {
     case .delivered:
       return age >= Self.staleThreshold || movedPast
     case .unconfirmed:
+      if awaitsReceipt {
+        return false
+      }
+      // The user gets time to see that the outcome is unknown, however old the message is by then.
+      if let unknownSince, now.timeIntervalSince(unknownSince) < Self.staleThreshold {
+        return false
+      }
       if age >= Self.unconfirmedStaleThreshold {
         return true
       }
@@ -149,8 +218,7 @@ final class OutgoingMessage: Identifiable {
       let elapsed = max(age, latestHost.map { $0.timeIntervalSince(sentAt) } ?? age)
       return elapsed >= Self.staleThreshold && (movedPast || repliedAfter)
     case .failed, .needsAttention:
-      let elapsed = max(age, latestHost.map { $0.timeIntervalSince(sentAt) } ?? age)
-      return elapsed >= Self.staleThreshold && movedPast
+      return false
     }
   }
 
@@ -183,13 +251,17 @@ final class OutgoingMessage: Identifiable {
   /// placeholder instead of the path, so placeholders and this message's own attachment paths (quoted or not) are left
   /// out on both sides. Without this, a message with a photo never reconciled and showed twice.
   static func words(_ text: String, without paths: [String]) -> [String] {
-    var text = unwrapUserRequest(text)
+    var text = unwrapUserRequest(text).replacing(pasteTag, with: "")
     for path in paths {
       text = text.replacingOccurrences(of: "\"\(path)\"", with: " ").replacingOccurrences(of: path, with: " ")
     }
     text = text.replacingOccurrences(of: #"\[Image #[0-9]+\]"#, with: " ", options: .regularExpression)
     return text.split(whereSeparator: \.isWhitespace).map(String.init)
   }
+
+  /// Claude Code wraps a pasted message in `<pasted_content id="…">`, and escapes such a tag inside the message itself
+  /// as `<\pasted_content …>`. The host unwraps what it shows, so the tag is left out on both sides here.
+  private static let pasteTag = /<\\?\/?pasted_content(?: id="[^"]*")?>/
 
   private static let requestOpen = "<USER_REQUEST>"
   private static let requestClose = "</USER_REQUEST>"

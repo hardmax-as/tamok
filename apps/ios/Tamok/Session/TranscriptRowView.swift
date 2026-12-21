@@ -8,8 +8,7 @@ struct TranscriptRow: View {
   var open: (FileReference) -> Void = { _ in }
   var outgoing: OutgoingMessage?
   var delivered = false
-  var retry: (String) -> Void = { _ in }
-  var dismiss: ((String) -> Void)?
+  var delivery = DeliveryActions()
   var sendNow: (() -> Void)?
   var isSpeaking = false
   var onSpeak: (() -> Void)?
@@ -23,8 +22,7 @@ struct TranscriptRow: View {
     open: @escaping (FileReference) -> Void = { _ in },
     outgoing: OutgoingMessage? = nil,
     delivered: Bool = false,
-    retry: @escaping (String) -> Void = { _ in },
-    dismiss: ((String) -> Void)? = nil,
+    delivery: DeliveryActions = DeliveryActions(),
     sendNow: (() -> Void)? = nil,
     isSpeaking: Bool = false,
     onSpeak: (() -> Void)? = nil
@@ -34,8 +32,7 @@ struct TranscriptRow: View {
     self.open = open
     self.outgoing = outgoing
     self.delivered = delivered
-    self.retry = retry
-    self.dismiss = dismiss
+    self.delivery = delivery
     self.sendNow = sendNow
     self.isSpeaking = isSpeaking
     self.onSpeak = onSpeak
@@ -88,17 +85,16 @@ struct TranscriptRow: View {
         .padding(.leading, entry.role == .assistant ? 18 : 0)
       }
       // A queued message says where it is itself (TAM-184).
-      if entry.kind != .queued, let delivery = outgoing?.state ?? (delivered ? .delivered : nil) {
+      if entry.kind != .queued, let state = outgoing?.state ?? (delivered ? .delivered : nil) {
         DeliveryCaptionView(
           entryID: entry.id,
-          delivery: delivery,
+          delivery: state,
           outgoing: outgoing,
           alignment: captionAlignment,
-          retry: retry,
-          dismiss: dismiss
+          actions: delivery
         )
       }
-      if entry.kind != .queued, let outgoing, outgoing.state == .delivered, let dismiss {
+      if entry.kind != .queued, let outgoing, outgoing.state == .delivered, let dismiss = delivery.dismiss {
         DeliveredDismissButton(entryID: entry.id, outgoing: outgoing, dismiss: dismiss)
       }
       if entry.role != .user, let previews, !references.isEmpty {
