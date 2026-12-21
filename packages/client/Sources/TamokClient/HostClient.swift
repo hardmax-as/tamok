@@ -46,14 +46,18 @@ public protocol HostClient: AnyObject {
     async throws(ConnectionError)
   /// Looks up an earlier write on this host without replaying it.
   func checkSendReceipt(originalId: String) async throws(ConnectionError)
-  func sendToPrompt(_ text: String, sessionId: String, revision: UUID, requestId: String) async throws(ConnectionError)
-  func sendText(_ text: String, sessionId: String, requestId: String) async throws(ConnectionError)
-  func interruptAndSend(_ text: String, sessionId: String, terminalInstance: UUID?, requestId: String)
+  func sendText(_ text: String, sessionId: String, request: ComposerRequest)
     async throws(ConnectionError)
-  func submitLiveDraft(_ draft: LiveDraft, typed: Bool, interrupt: Bool, sessionId: String, requestId: String)
-    async throws(ConnectionError)
+  func interruptAndSend(
+    _ text: String, sessionId: String, terminalInstance: UUID?, request: ComposerRequest
+  ) async throws(ConnectionError)
+  func submitLiveDraft(
+    _ draft: LiveDraft, typed: Bool, interrupt: Bool, sessionId: String, request: ComposerRequest
+  ) async throws(ConnectionError)
   /// Pull to refresh: reconnect and ask for a full snapshot.
   func refresh() async
+  /// Waits for a dropped connection to come back, for at most `HostConnection.attachmentReconnectWait`.
+  func waitUntilLive() async -> Bool
   /// App returned to the foreground: reconnect without waiting for the backoff.
   func reconnect() async
   /// Scene became `.active`: pure `.inactive -> .active` blips keep live sockets; background returns probe
@@ -114,10 +118,14 @@ public protocol HostClient: AnyObject {
   /// Uploads one attached file (TAM-25) and returns where the host stored it. Only from the Send tap. No progress
   /// callback: an async closure would take another isolation in the app module, so a fake would stop being the witness.
   func uploadAttachment(name: String, data: Data, sessionId: String) async throws(ConnectionError) -> StoredAttachment
-  /// Overload reporting chunk upload progress (`0...1`) while preserving compatibility with existing fakes.
   func uploadAttachment(
     name: String, data: Data, sessionId: String, progress: (@Sendable (Double) async -> Void)?
   ) async throws(ConnectionError) -> StoredAttachment
+  /// The same with an ID the file keeps across attempts: an interrupted upload continues where the host has it.
+  func uploadAttachment(
+    name: String, data: Data, sessionId: String, uploadId: String, progress: (@Sendable (Double) async -> Void)?
+  ) async throws(ConnectionError) -> StoredAttachment
+  func hasAttachment(_ file: StoredAttachment) async throws(ConnectionError) -> Bool
   /// Copies an uploaded attachment into the session's folder at `path`, chosen in `folder` (HostClient+Repository).
   func storeAttachmentInRepository(
     storedName: String, path: String, target: RepositoryAttachmentTarget, operationId: String, sessionId: String
@@ -229,6 +237,20 @@ public extension HostClient {
     name: String, data: Data, sessionId: String, progress _: (@Sendable (Double) async -> Void)?
   ) async throws(ConnectionError) -> StoredAttachment {
     try await uploadAttachment(name: name, data: data, sessionId: sessionId)
+  }
+
+  func uploadAttachment(
+    name: String, data: Data, sessionId: String, uploadId _: String, progress: (@Sendable (Double) async -> Void)?
+  ) async throws(ConnectionError) -> StoredAttachment {
+    try await uploadAttachment(name: name, data: data, sessionId: sessionId, progress: progress)
+  }
+
+  func waitUntilLive() async -> Bool {
+    true
+  }
+
+  func hasAttachment(_: StoredAttachment) async throws(ConnectionError) -> Bool {
+    true
   }
 
   func readFile(sessionId _: String, path _: String, thumbnailPixels _: Int?) async throws(ConnectionError)
@@ -352,6 +374,22 @@ public final class ConnectionHostClient: HostClient {
     name: String, data: Data, sessionId: String, progress: (@Sendable (Double) async -> Void)?
   ) async throws(ConnectionError) -> StoredAttachment {
     try await connection.uploadAttachment(name: name, data: data, sessionId: sessionId, progress: progress)
+  }
+
+  public func uploadAttachment(
+    name: String, data: Data, sessionId: String, uploadId: String, progress: (@Sendable (Double) async -> Void)?
+  ) async throws(ConnectionError) -> StoredAttachment {
+    try await connection.uploadAttachment(
+      name: name, data: data, sessionId: sessionId, uploadId: uploadId, progress: progress
+    )
+  }
+
+  public func waitUntilLive() async -> Bool {
+    await connection.waitUntilLive(timeout: HostConnection.attachmentReconnectWait)
+  }
+
+  public func hasAttachment(_ file: StoredAttachment) async throws(ConnectionError) -> Bool {
+    try await connection.hasAttachment(file)
   }
 
   public func readFile(sessionId: String, path: String, thumbnailPixels: Int?) async throws(ConnectionError)

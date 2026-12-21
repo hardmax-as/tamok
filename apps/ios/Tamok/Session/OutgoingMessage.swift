@@ -5,7 +5,14 @@ import TamokProtocol
 
 @Observable
 final class OutgoingMessage: Identifiable {
-  nonisolated enum State: String, Codable { case sending, delivered, unconfirmed, failed, needsAttention }
+  nonisolated enum State: String, Codable {
+    case sending, delivered, unconfirmed, failed
+
+    /// Drafts saved by earlier versions also have `needsAttention`: not sent, for a reason the user could not act on.
+    init(from decoder: any Decoder) throws {
+      self = try State(rawValue: decoder.singleValueContainer().decode(String.self)) ?? .failed
+    }
+  }
 
   let id: String
   let draft: String
@@ -18,12 +25,18 @@ final class OutgoingMessage: Identifiable {
   var existingIDs: Set<String>
   var submittedText: String?
   private(set) var requestId = OutgoingMessage.newRequestId()
-  let promptRevision: UUID?
+  /// The conversation the user saw at the tap that started this attempt.
+  private(set) var recipient: TextRecipient?
+  /// Set while its files upload.
+  var upload: UploadProgress?
+  /// The file on its way; cancelled when the send's background time ends.
+  @ObservationIgnored var uploading: Task<Result<StoredAttachment, ConnectionError>, Never>?
   var expired = false
   var canCheckReceipt = false
   /// Lookups the host answered without knowing the outcome: it is still writing, or it has forgotten the request
   /// (a restart, or many writes since).
   var unknownReceipts = 0
+  /// Why it was not sent, or what the host said about it.
   var receiptRefusal: String?
   /// When it became clear that nothing can say whether the message arrived.
   var unknownSince: Date?
@@ -62,7 +75,20 @@ final class OutgoingMessage: Identifiable {
   static let maxUnknownReceipts = 3
   /// Age (5 s) after which a message still being sent says so.
   static let slowSendDelay: TimeInterval = 5
-  static let expiredMessage = "Tamok was suspended in the background before the message was sent."
+  static let expiredMessage = "iOS paused Tamok before this was sent. Retry continues where it stopped."
+  static let closedMessage = "Tamok was closed before this was sent. Retry continues where it stopped."
+
+  /// One sentence for the bubble about a message that never reached the session.
+  static func notSentReason(_ error: ConnectionError, whileUploading: Bool) -> String {
+    switch error {
+    case .closed, .timeout, .transport, .notConnected:
+      whileUploading ? "The connection was lost during the upload. Retry continues where it stopped." : error.message
+    case let .server(wire) where wire.code == .stalePrompt:
+      "The session changed before this was sent. Check it, then tap Retry."
+    default:
+      error.message
+    }
+  }
 
   var canRetry: Bool {
     state == .failed
@@ -86,7 +112,8 @@ final class OutgoingMessage: Identifiable {
     state == .failed && ownsDraft(text: text, files: files) && self.interrupt == interrupt
   }
 
-  func beginAttempt(at now: Date) {
+  func beginAttempt(at now: Date, recipient: TextRecipient? = nil) {
+    self.recipient = recipient
     sentAt = now
     submittedText = nil
     state = .sending
@@ -141,12 +168,10 @@ final class OutgoingMessage: Identifiable {
     files: [PendingAttachment],
     interrupt: Bool,
     existingIDs: Set<String>,
-    promptRevision: UUID? = nil,
     createdAt: Date = .now,
     id: String = UUID().uuidString
   ) {
     self.id = id
-    self.promptRevision = promptRevision
     self.createdAt = createdAt
     self.draft = draft
     self.files = files
@@ -160,7 +185,7 @@ final class OutgoingMessage: Identifiable {
   }
 
   var localFiles: [String: PendingAttachment] {
-    Dictionary(uniqueKeysWithValues: zip(localReferences.map(\.path), files))
+    Dictionary(zip(localReferences.map(\.path), files), uniquingKeysWith: { first, _ in first })
   }
 
   var sizes: [String: Int] = [:]
@@ -217,7 +242,7 @@ final class OutgoingMessage: Identifiable {
       let repliedAfter = hostEntries.contains { $0.role == .assistant && ($0.timestamp.map { $0 > sentAt } ?? false) }
       let elapsed = max(age, latestHost.map { $0.timeIntervalSince(sentAt) } ?? age)
       return elapsed >= Self.staleThreshold && (movedPast || repliedAfter)
-    case .failed, .needsAttention:
+    case .failed:
       return false
     }
   }

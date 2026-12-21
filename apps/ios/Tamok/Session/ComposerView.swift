@@ -59,7 +59,8 @@ struct ComposerView: View {
 
   private var capsule: some View {
     VStack(alignment: .leading, spacing: 0) {
-      if let status = model.uploadStatus {
+      // In Chat the message's own bubble shows this.
+      if model.mode != .chat, let status = model.uploadStatus {
         Text(verbatim: status)
           .font(.hanken(.caption2, weight: .medium))
           .foregroundStyle(Palette.inkSecondary)

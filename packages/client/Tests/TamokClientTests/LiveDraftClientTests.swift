@@ -151,7 +151,10 @@ struct LiveDraftConnectionTests {
         switch frame {
         case .hello: [.snapshot(seq: 1, sessions: [])]
         case let .ping(nonce): [.pong(nonce: nonce)]
-        case let .liveDraft(id, _, _), let .submitLiveDraft(id, _, _, _, _): [.writeResult(requestId: id, error: nil)]
+        case let .liveDraft(id, _, _), let .submitLiveDraft(id, _, _, _, _, _): [.writeResult(
+            requestId: id,
+            error: nil
+          )]
         default: []
         }
       })
@@ -175,7 +178,7 @@ struct LiveDraftConnectionTests {
       }
     }
     #expect(writes.count == 2)
-    if case let .submitLiveDraft(_, sessionId, sent, typed, interrupt) = writes.last {
+    if case let .submitLiveDraft(_, sessionId, sent, typed, interrupt, _) = writes.last {
       #expect(sessionId == "s" && sent == final && typed && !interrupt)
     } else {
       Issue.record("Send must be a submitLiveDraft frame")

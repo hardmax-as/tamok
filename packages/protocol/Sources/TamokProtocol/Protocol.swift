@@ -168,11 +168,6 @@ public struct ScreenSnapshot: Codable, Equatable, Sendable {
 
 // MARK: - Client → host
 
-public enum PushEnvironment: String, Codable, Equatable, Hashable, Sendable {
-  case sandbox
-  case production
-}
-
 /// The host returns one `writeResult` per write, using the client's `requestId` for idempotency.
 public enum ClientFrame: Codable, Equatable, Sendable {
   /// Start options and recent conversations are reads; starts and resumes require an explicit tap.
@@ -198,7 +193,7 @@ public enum ClientFrame: Codable, Equatable, Sendable {
   case deleteAgentSearchIndex(requestId: String)
   case readApprovalPage(requestId: String, sessionId: String, permissionId: String, digest: String, offset: Int)
   case readTerminalHistory(requestId: String, sessionId: String, before: TerminalHistoryCursor? = nil)
-  case sendText(requestId: String, sessionId: String, text: String)
+  case sendText(requestId: String, sessionId: String, text: String, recipient: TextRecipient? = nil)
   /// Dedicated tag so hosts without conditional writes cannot treat it as ordinary text.
   /// Deferred composer delivery. Only the owner of the captured prompt revision may submit the text.
   case sendToPrompt(requestId: String, sessionId: String, revision: UUID, text: String)
@@ -209,7 +204,9 @@ public enum ClientFrame: Codable, Equatable, Sendable {
   case sheetInput(requestId: String, sessionId: String, revision: UUID, input: TerminalSheetInput)
   case sendKey(requestId: String, sessionId: String, key: TerminalKey, terminalInstance: UUID? = nil)
   /// Stop (TAM-17): Esc while working, wait up to 5 s, paste `text`, Enter. One `writeResult`; each write audited.
-  case interruptAndSend(requestId: String, sessionId: String, text: String, terminalInstance: UUID? = nil)
+  case interruptAndSend(
+    requestId: String, sessionId: String, text: String, terminalInstance: UUID? = nil, recipient: TextRecipient? = nil
+  )
   /// Send now (TAM-184, SendQueuedNow.swift): the agent's send-now key for what waits in its queue. Sends no text.
   case sendQueuedNow(requestId: String, sessionId: String, terminalInstance: UUID? = nil)
   /// A distinct frame keeps a host that knows only the old unbound key chord from executing it.
@@ -322,7 +319,10 @@ public enum ClientFrame: Codable, Equatable, Sendable {
   /// there, then presses Enter (after Esc when `interrupt`, as `interruptAndSend`). `typed` says the host
   /// confirmed typing part of this draft; a host that no longer knows such a draft refuses instead of pasting it
   /// a second time. A write like `sendText`: rate-limited, audited, one `writeResult`.
-  case submitLiveDraft(requestId: String, sessionId: String, draft: LiveDraft, typed: Bool, interrupt: Bool)
+  case submitLiveDraft(
+    requestId: String, sessionId: String, draft: LiveDraft, typed: Bool, interrupt: Bool,
+    recipient: TextRecipient? = nil
+  )
   case ping(nonce: UInt64)
 }
 

@@ -74,9 +74,9 @@ extension DemoHost {
       await emit(.writeResult(requestId: requestId, error: WireError(
         code: .notSupported, message: "Connect to a host to change the session model."
       )))
-    case let .interruptAndSend(requestId, sessionId, text, _):
+    case let .interruptAndSend(requestId, sessionId, text, _, _):
       await handleInterruptAndSend(requestId: requestId, sessionId: sessionId, text: text)
-    case let .liveDraft(requestId, _, _), let .submitLiveDraft(requestId, _, _, _, _):
+    case let .liveDraft(requestId, _, _), let .submitLiveDraft(requestId, _, _, _, _, _):
       // No demo session advertises `.liveDraft` (TAM-133), so the app never sends these here.
       await emit(.writeResult(requestId: requestId, error: WireError(
         code: .notSupported, message: "The demo host has no live typing.", noSessionInput: true

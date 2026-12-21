@@ -47,8 +47,6 @@ final class SessionDetailModel {
     didSet { saveComposerDraft() }
   }
 
-  /// "Uploading 1 of 2…" while attachments upload.
-  var uploadStatus: String?
   /// The subagent whose transcript is pushed, read-only.
   var openSubagent: SubagentRoute?
   /// The composer has the keyboard; the subagents section steps aside so the chat keeps its room.
@@ -123,7 +121,6 @@ final class SessionDetailModel {
   @ObservationIgnored var pendingDraftSave: Task<Void, Never>?
   @ObservationIgnored var persistedSends: [OutgoingMessage] = []
   @ObservationIgnored var deliveryNow: () -> Date = Date.init
-  @ObservationIgnored var restoredDraftID: String?
   var deliveredOrder: [String] = []
   @ObservationIgnored var draftLoadFailed = false
 

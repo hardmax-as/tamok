@@ -30,7 +30,6 @@ extension SessionDetailModel {
         persistedSends = outbox
         deliveredOrder = saved.deliveredOrder
         deliveredIDs = Set(deliveredOrder)
-        restoredDraftID = saved.restoredDraftID
       }
     } catch {
       draftLoadFailed = true
@@ -77,16 +76,10 @@ extension SessionDetailModel {
       errorMessage = "The saved draft could not be opened. Try again when the phone is unlocked."
       return false
     }
-    if draft.isEmpty, attachments.isEmpty, let id = restoredDraftID, !isSending {
-      // The user cleared the restored draft. Its failed row no longer needs a durable retry copy.
-      persistedSends.removeAll { $0.id == id }
-      outbox.removeAll { $0.id == id }
-      restoredDraftID = nil
-    }
     do {
       try draftStore?.save(.init(
         text: draft, attachments: attachments, live: liveDraft,
-        sending: persistedSends, deliveredOrder: deliveredOrder, restoredDraftID: restoredDraftID
+        sending: persistedSends, deliveredOrder: deliveredOrder
       ))
       return true
     } catch {

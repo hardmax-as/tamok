@@ -1,33 +1,38 @@
 import Foundation
 import TamokProtocol
 
+/// One message from the composer: its ID, kept to check an uncertain delivery, and the conversation it was written for,
+/// set when the user left the app since the tap (TextRecipient).
+public nonisolated struct ComposerRequest: Equatable, Sendable {
+  public let id: String
+  public let recipient: TextRecipient?
+
+  public init(id: String, recipient: TextRecipient? = nil) {
+    self.id = id
+    self.recipient = recipient
+  }
+}
+
 /// The composer uses the original request ID to check an uncertain delivery.
 public extension HostClient {
   func checkSendReceipt(originalId _: String) async throws(ConnectionError) {
     throw .notConnected
   }
 
-  func sendToPrompt(
-    _: String,
-    sessionId _: String,
-    revision _: UUID,
-    requestId _: String
+  func sendText(
+    _ text: String, sessionId: String, request _: ComposerRequest
   ) async throws(ConnectionError) {
-    throw .server(WireError(code: .stalePrompt, message: "Needs attention", noSessionInput: true))
-  }
-
-  func sendText(_ text: String, sessionId: String, requestId _: String) async throws(ConnectionError) {
     try await sendText(text, sessionId: sessionId)
   }
 
   func interruptAndSend(
-    _ text: String, sessionId: String, terminalInstance: UUID?, requestId _: String
+    _ text: String, sessionId: String, terminalInstance: UUID?, request _: ComposerRequest
   ) async throws(ConnectionError) {
     try await interruptAndSend(text, sessionId: sessionId, terminalInstance: terminalInstance)
   }
 
   func submitLiveDraft(
-    _ draft: LiveDraft, typed: Bool, interrupt: Bool, sessionId: String, requestId _: String
+    _ draft: LiveDraft, typed: Bool, interrupt: Bool, sessionId: String, request _: ComposerRequest
   ) async throws(ConnectionError) {
     try await submitLiveDraft(draft, typed: typed, interrupt: interrupt, sessionId: sessionId)
   }
@@ -39,24 +44,14 @@ public extension ConnectionHostClient {
     try await connection.write(.readSendReceipt(requestId: id, originalId: originalId), id: id, pending: nil)
   }
 
-  func sendToPrompt(
-    _ text: String,
-    sessionId: String,
-    revision: UUID,
-    requestId: String
-  ) async throws(ConnectionError) {
-    try await connection.write(
-      .sendToPrompt(requestId: requestId, sessionId: sessionId, revision: revision, text: text),
-      id: requestId, pending: nil
-    )
-  }
-
   func sendText(_ text: String, sessionId: String) async throws(ConnectionError) {
     try await connection.sendText(text, sessionId: sessionId)
   }
 
-  func sendText(_ text: String, sessionId: String, requestId: String) async throws(ConnectionError) {
-    try await connection.sendText(text, sessionId: sessionId, requestId: requestId)
+  func sendText(
+    _ text: String, sessionId: String, request: ComposerRequest
+  ) async throws(ConnectionError) {
+    try await connection.sendText(text, sessionId: sessionId, requestId: request.id, recipient: request.recipient)
   }
 
   func interruptAndSend(_ text: String, sessionId: String) async throws(ConnectionError) {
@@ -64,18 +59,20 @@ public extension ConnectionHostClient {
   }
 
   func interruptAndSend(
-    _ text: String, sessionId: String, terminalInstance: UUID?, requestId: String
+    _ text: String, sessionId: String, terminalInstance: UUID?, request: ComposerRequest
   ) async throws(ConnectionError) {
     try await connection.interruptAndSend(
-      text, sessionId: sessionId, terminalInstance: terminalInstance, requestId: requestId
+      text, sessionId: sessionId, terminalInstance: terminalInstance, requestId: request.id,
+      recipient: request.recipient
     )
   }
 
   func submitLiveDraft(
-    _ draft: LiveDraft, typed: Bool, interrupt: Bool, sessionId: String, requestId: String
+    _ draft: LiveDraft, typed: Bool, interrupt: Bool, sessionId: String, request: ComposerRequest
   ) async throws(ConnectionError) {
     try await connection.submitLiveDraft(
-      draft, typed: typed, interrupt: interrupt, sessionId: sessionId, requestId: requestId
+      draft, typed: typed, interrupt: interrupt, sessionId: sessionId, requestId: request.id,
+      recipient: request.recipient
     )
   }
 }

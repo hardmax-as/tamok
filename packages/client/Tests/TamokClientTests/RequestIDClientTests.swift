@@ -12,7 +12,7 @@ struct RequestIDClientTests {
         switch frame {
         case .hello: [.snapshot(seq: 1, sessions: [Fixtures.session("a", .working)])]
         case let .ping(nonce): [.pong(nonce: nonce)]
-        case let .sendText(id, _, _), let .interruptAndSend(id, _, _, _), let .submitLiveDraft(id, _, _, _, _):
+        case let .sendText(id, _, _, _), let .interruptAndSend(id, _, _, _, _), let .submitLiveDraft(id, _, _, _, _, _):
           [.writeResult(requestId: id, error: nil)]
         default: []
         }
@@ -29,14 +29,26 @@ struct RequestIDClientTests {
     let (connection, factory) = try await connect()
     let client: any HostClient = ConnectionHostClient(connection: connection)
     let draft = LiveDraft(id: UUID(), instance: UUID(), seq: 1, text: "Hi")
-    try await client.sendText("once", sessionId: "a", requestId: "message-1")
-    try await client.sendText("once", sessionId: "a", requestId: "message-1")
-    try await client.interruptAndSend("stop", sessionId: "a", terminalInstance: nil, requestId: "message-2")
-    try await client.submitLiveDraft(draft, typed: true, interrupt: false, sessionId: "a", requestId: "message-3")
+    try await client.sendText("once", sessionId: "a", request: ComposerRequest(id: "message-1"))
+    try await client.sendText("once", sessionId: "a", request: ComposerRequest(id: "message-1"))
+    try await client.interruptAndSend(
+      "stop",
+      sessionId: "a",
+      terminalInstance: nil,
+      request: ComposerRequest(id: "message-2")
+    )
+    try await client.submitLiveDraft(
+      draft,
+      typed: true,
+      interrupt: false,
+      sessionId: "a",
+      request: ComposerRequest(id: "message-3")
+    )
     let transport = try #require(factory.all.first)
     let ids = await transport.sent.compactMap { frame -> String? in
       switch frame {
-      case let .sendText(id, _, _), let .interruptAndSend(id, _, _, _), let .submitLiveDraft(id, _, _, _, _): id
+      case let .sendText(id, _, _, _), let .interruptAndSend(id, _, _, _, _),
+           let .submitLiveDraft(id, _, _, _, _, _): id
       default: nil
       }
     }
@@ -50,7 +62,7 @@ struct RequestIDClientTests {
     let transport = try #require(factory.all.first)
     await transport.refuseSends()
     await #expect(throws: ConnectionError.transport("socket gone")) {
-      try await client.sendText("never left", sessionId: "a", requestId: "message-1")
+      try await client.sendText("never left", sessionId: "a", request: ComposerRequest(id: "message-1"))
     }
     #expect(ConnectionError.transport("socket gone").mayHaveWrittenToSession)
     await connection.stop()

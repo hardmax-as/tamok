@@ -17,7 +17,7 @@ struct DeliveryStateSnapshotTests {
       named: "states-\(appearance.rawValue)-\(TamokSnapshot.name(size))",
       appearance: appearance,
       size: size,
-      height: size == .accessibility3 ? 900 : 420
+      height: size == .accessibility3 ? 1200 : 520
     )
   }
 
@@ -28,7 +28,7 @@ struct DeliveryStateSnapshotTests {
       named: "\(appearance.rawValue)-\(TamokSnapshot.name(size))",
       appearance: appearance,
       size: size,
-      height: size == .accessibility3 ? 1200 : 640
+      height: size == .accessibility3 ? 1700 : 720
     )
   }
 
@@ -63,8 +63,11 @@ struct DeliveryStateSnapshotTests {
   static var progress: [OutgoingMessage] {
     let slow = message("Then commit the fix", .sending)
     slow.sentAt = .distantPast
+    let uploading = message("Compare these four screenshots", .sending)
+    uploading.upload = UploadProgress(status: "Uploading 2 of 4 (60%)…", fraction: 0.4)
     return [
       message("Run the parser tests again", .sending),
+      uploading,
       slow,
       message("Keep the trailing comma", .unconfirmed, canCheckReceipt: true),
       message("Push when it is green", .delivered),
@@ -73,11 +76,13 @@ struct DeliveryStateSnapshotTests {
 
   static var problems: [OutgoingMessage] {
     let refused = message("Rename the option too", .failed)
-    refused.receiptRefusal = "The terminal was busy."
+    refused.receiptRefusal = "The agent is waiting for an answer. Answer it, then tap Retry."
+    let paused = message("Compare these four screenshots", .failed)
+    paused.receiptRefusal = OutgoingMessage.expiredMessage
     return [
       message("Here is the failing config", .failed),
       refused,
-      message("Yes, go on", .needsAttention),
+      paused,
       message("Then update the changelog", .unconfirmed),
     ]
   }

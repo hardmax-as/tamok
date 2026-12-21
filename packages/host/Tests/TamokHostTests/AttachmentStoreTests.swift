@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 @testable import TamokHost
 import TamokProtocol
 import Testing
@@ -82,6 +83,48 @@ struct AttachmentStoreTests {
     early.uploadId = "u3"
     early.isLast = true
     await #expect(throws: WireError.self) { _ = try await store.receive(early, sessionId: "s", deviceId: "d") }
+  }
+
+  @Test func aRepeatedChunkIsAcceptedOnceAndTheUploadContinues() async throws {
+    let store = try AttachmentStore(dataDirectory: makeTempDirectory())
+    let parts = Self.chunks(Self.png, name: "a.png", uploadId: "u", size: 4096)
+    try #require(parts.count > 2)
+    _ = try await store.receive(parts[0], sessionId: "s", deviceId: "d")
+    // The answers were lost: the phone sends the same chunk again, then goes on from there.
+    _ = try await store.receive(parts[0], sessionId: "s", deviceId: "d")
+    var stored: AttachmentStore.StoredFile?
+    for part in parts.dropFirst() {
+      stored = try await store.receive(part, sessionId: "s", deviceId: "d")
+    }
+    let file = try #require(stored)
+    #expect(try Data(contentsOf: URL(fileURLWithPath: file.path)) == Self.png)
+
+    let last = try #require(parts.last)
+    let again = try #require(try await store.receive(last, sessionId: "s", deviceId: "d"))
+    #expect(again.path == file.path && again.isRepeat)
+    let folder = store.folder(for: "s").path
+    #expect(try FileManager.default.contentsOfDirectory(atPath: folder).count == 1, "the file is stored once")
+
+    try FileManager.default.removeItem(atPath: file.path)
+    await #expect(throws: WireError.self, "the host no longer has it") {
+      _ = try await store.receive(last, sessionId: "s", deviceId: "d")
+    }
+    await #expect(throws: WireError.self, "another device") {
+      _ = try await store.receive(last, sessionId: "s", deviceId: "other")
+    }
+  }
+
+  @Test func aSlowUploadIsStaleOnlyAfterItStops() async throws {
+    let clock = Mutex(Self.date)
+    let store = try AttachmentStore(dataDirectory: makeTempDirectory()) { clock.withLock { $0 } }
+    let parts = Self.chunks(Self.png, name: "a.png", uploadId: "slow", size: Self.png.count / 3 + 1)
+    try #require(parts.count == 3)
+    for part in parts.dropLast() {
+      _ = try await store.receive(part, sessionId: "s", deviceId: "d")
+      clock.withLock { $0 += AttachmentStore.staleUpload - 1 }
+      await store.purge()
+    }
+    #expect(try await store.receive(parts[2], sessionId: "s", deviceId: "d")?.byteCount == Self.png.count)
   }
 
   @Test func namesAreCleaned() {
