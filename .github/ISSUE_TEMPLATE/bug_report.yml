@@ -19,7 +19,7 @@ body:
     attributes:
       label: Versions
       description: App version, macOS/iOS version, and coding agent CLI (if relevant).
-      placeholder: "e.g. Workspace 0.3.4, iOS 1.0.7, macOS 26.x, Claude Code 2.x"
+      placeholder: "e.g. Workspace 0.3.6, iOS 1.0.8, macOS 26.x, Claude Code 2.x"
     validations:
       required: true
   - type: textarea

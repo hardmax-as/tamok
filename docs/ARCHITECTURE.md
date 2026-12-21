@@ -1,6 +1,6 @@
 # ARCHITECTURE — host, protocol, clients, adapters, push path, trust boundaries
 
-**Status: implemented and shipping (Workspace `0.3.3`, Tamok for iPhone `1.0.7`, `tamok-host`, and `rosta`).** Technology choices are argued in `docs/STACK.md`; this file describes the architecture and trust boundaries (see also [tamok.dev/docs/architecture](https://tamok.dev/docs/architecture)).
+**Status: implemented and shipping (Workspace `0.3.6`, Tamok for iPhone `1.0.8`, `tamok-host`, and `rosta`).** Technology choices are argued in `docs/STACK.md`; this file describes the architecture and trust boundaries (see also [tamok.dev/docs/architecture](https://tamok.dev/docs/architecture)).
 
 ## Picture
 
