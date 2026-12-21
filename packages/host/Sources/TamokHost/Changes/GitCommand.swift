@@ -25,6 +25,8 @@ struct GitCommand: Sendable {
   let root: String
   /// Every call's complete environment.
   var environment = GitEnvironment.make(controls)
+  /// How long a read may take (`readTimeout`, longer in fixture mode).
+  var readLimit = Self.readTimeout
 
   /// Set on every call, over the variables `GitEnvironment` keeps.
   static let controls = [
@@ -58,7 +60,7 @@ struct GitCommand: Sendable {
       maxBytes: maxBytes,
       accept: accept,
       allowTruncation: allowTruncation,
-      timeout: Self.readTimeout
+      timeout: readLimit
     )
     return try await run(["--no-optional-locks"] + arguments, options, stdin: nil)
   }

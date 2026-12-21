@@ -17,6 +17,8 @@ public struct ChangesService: Sendable {
   let now: @Sendable () -> Date
   /// Every git call's complete environment, built once from the host's (`GitEnvironment`).
   let gitEnvironment: [String: String]
+  /// How long one read-only git command may take: `GitCommand.readTimeout` unless fixture mode asks for more.
+  let gitReadLimit: Duration
 
   public init(
     runner: any CommandRunner = ProcessCommandRunner(),
@@ -24,8 +26,10 @@ public struct ChangesService: Sendable {
     pullRequests: PullRequestDetailCache? = nil,
     rootOverride: @escaping @Sendable (String) -> String? = { _ in nil },
     now: @escaping @Sendable () -> Date = { Date() },
-    hostEnvironment: [String: String] = ProcessInfo.processInfo.environment
+    hostEnvironment: [String: String] = ProcessInfo.processInfo.environment,
+    gitReadLimit: Duration = .seconds(5)
   ) {
+    self.gitReadLimit = gitReadLimit
     self.runner = runner
     self.git = git
     self.pullRequests = pullRequests
@@ -52,7 +56,9 @@ public struct ChangesService: Sendable {
 
   func reader(for session: SessionSummary) async throws -> WorktreeReader {
     guard !session.isStoredPiHistory, let root = await worktreeRoot(for: session) else { throw Self.notAWorktree }
-    return WorktreeReader(git: GitCommand(runner: runner, git: git, root: root, environment: gitEnvironment))
+    var command = GitCommand(runner: runner, git: git, root: root, environment: gitEnvironment)
+    command.readLimit = gitReadLimit
+    return WorktreeReader(git: command)
   }
 
   /// Branch, ahead/behind, files and the branch's pull request. The PR fetch starts at once with the branch the

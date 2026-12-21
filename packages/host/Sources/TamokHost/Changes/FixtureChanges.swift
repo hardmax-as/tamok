@@ -31,7 +31,10 @@ public final class FixtureWorktrees: Sendable {
       runner: runner,
       git: git,
       pullRequests: PullRequestDetailCache(runner: FixtureGhRunner(), lookups: .fixtures(), ghPath: "gh"),
-      rootOverride: { $0 == Self.sessionID ? root : nil }
+      rootOverride: { $0 == Self.sessionID ? root : nil },
+      // The throwaway repository is tiny, but on a hosted CI Mac with a Simulator running one git status took up to
+      // 11 s. The fixture host runs only there and in local E2E; the default stays for every real worktree.
+      gitReadLimit: .seconds(30)
     )
   }
 

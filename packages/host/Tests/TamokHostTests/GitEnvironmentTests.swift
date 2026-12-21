@@ -36,6 +36,12 @@ struct GitEnvironmentTests {
     #expect(gone["DEVELOPER_DIR"] == nil)
   }
 
+  /// The default read limit is the one `GitCommand` documents; fixture mode passes its own.
+  @Test func theReadLimitDefaultsToGitCommandsAndCanBeRaised() {
+    #expect(ChangesService().gitReadLimit == GitCommand.readTimeout)
+    #expect(ChangesService(gitReadLimit: .seconds(30)).gitReadLimit == .seconds(30))
+  }
+
   @Test(.enabled(if: GitHookListSupport.isAvailable))
   func aReadAndACommitStayInTheSelectedRepositoryDespiteRedirectingVariables() async throws {
     let repo = try await ThrowawayRepo.make(withOrigin: false)
