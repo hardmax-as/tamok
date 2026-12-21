@@ -2,8 +2,8 @@ import Foundation
 
 /// Authoritative catalog of coding-agent CLIs recognised across Tamok host, iPhone, and macOS Workspace.
 ///
-/// The first five entries (`claude`, `codex`, `opencode`, `gemini`, `pi`) have deep structured adapters
-/// (hooks, transcripts, and rich status). All 30 entries receive canonical naming, process detection,
+/// The first six entries (`claude`, `codex`, `opencode`, `gemini`, `pi`, `kimi`) have deep structured adapters
+/// (hooks, transcripts, and rich status). All 31 entries receive canonical naming, process detection,
 /// live terminal streaming, OSC 7501 status, and interactive control across every terminal backend.
 public nonisolated enum AgentCatalog {
   public struct Descriptor: Equatable, Hashable, Identifiable, Sendable {
@@ -33,9 +33,9 @@ public nonisolated enum AgentCatalog {
     }
   }
 
-  /// All 30 recognised coding-agent CLIs.
+  /// All 31 recognised coding-agent CLIs.
   public static let all: [Descriptor] = [
-    // Deep structured adapters (5)
+    // Deep structured adapters (6)
     Descriptor(
       id: "claude",
       displayName: "Claude",
@@ -57,6 +57,13 @@ public nonisolated enum AgentCatalog {
       displayName: "Pi",
       binaryName: "pi",
       aliases: ["pi-coding-agent"],
+      hasRichAdapter: true
+    ),
+    Descriptor(
+      id: "kimi",
+      displayName: "Kimi",
+      binaryName: "kimi",
+      aliases: ["kimi-code", "kimi code"],
       hasRichAdapter: true
     ),
 
@@ -88,7 +95,7 @@ public nonisolated enum AgentCatalog {
     Descriptor(id: "swe-agent", displayName: "SWE-agent", binaryName: "sweagent", aliases: ["swe-agent"]),
   ]
 
-  /// Additional agents outside the five deep-enriched adapters.
+  /// Additional agents outside the six deep-enriched adapters.
   public static let extended: [Descriptor] = all.filter { !$0.hasRichAdapter }
 
   private static let byToken: [String: Descriptor] = {

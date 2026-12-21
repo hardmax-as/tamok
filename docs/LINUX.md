@@ -57,7 +57,7 @@ into an isolated `/work` directory so macOS `.build/` artifacts are untouched, r
 - **Cryptography:** On Linux, `TamokProtocol` and `TamokHost` use `swift-crypto` (`5.2.0`,
   already pinned in `packages/host/Package.resolved`) under `#if canImport(CryptoKit) ... #else
   import Crypto #endif`, keeping macOS and iOS dependencies unchanged.
-- **Session sources:** `tmux`, `zmx`, `herdr`, Claude Code, Codex, OpenCode, and Pi adapters
+- **Session sources:** `tmux`, `zmx`, `herdr`, Claude Code, Codex, OpenCode, Pi, and Kimi Code adapters
   build and run on Linux.
 
 ## WSL2 notes

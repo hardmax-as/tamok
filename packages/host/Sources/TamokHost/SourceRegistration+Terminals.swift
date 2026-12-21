@@ -150,9 +150,12 @@ extension SourceRegistration {
       id: "rex",
       name: "Rex",
       isActive: {
-        guard let rexPath,
-              let result = try? await context.runner.run(RexCLI.listRequest(executable: rexPath)) else { return false }
-        return result.status == 0 && !result.truncated
+        var active = false
+        if let rexPath, let result = try? await context.runner.run(RexCLI.listRequest(executable: rexPath)) {
+          active = result.status == 0 && !result.truncated
+        }
+        context.claim("rex-server", active)
+        return active
       },
       isInstalled: { rexPath != nil },
       hint: "Start Rex and Tamok picks it up.",
@@ -217,7 +220,8 @@ extension SourceRegistration {
     )
   }
 
-  /// Hook-only sessions need no server: Claude Code, Codex, Antigravity (`agy`) or Pi being installed is enough.
+  /// Hook-only sessions need no server: Claude Code, Codex, Antigravity (`agy`), Pi or Kimi Code being installed is
+  /// enough.
   static func plainTerminalProbe(_ context: TerminalProbeContext) -> SourceProbe {
     SourceProbe(
       id: "terminal",
@@ -231,6 +235,7 @@ extension SourceRegistration {
           || FileManager.default.fileExists(atPath: home.appending(path: ".codex/sessions").path)
           || FileManager.default.fileExists(atPath: home.appending(path: ".gemini/antigravity-cli/presence").path)
           || PiSessionDirectory.configured()?.exists == true
+          || KimiStore.configured().map { FileManager.default.fileExists(atPath: $0.root + "/sessions") } == true
       },
       make: {
         PlainTerminalSource(

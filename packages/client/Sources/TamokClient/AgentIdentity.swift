@@ -4,7 +4,7 @@ import TamokProtocol
 /// Session identity comes from the host's program and observed model. The transport is a separate detail.
 public nonisolated struct AgentIdentity: Equatable, Sendable {
   public enum Mark: String, CaseIterable, Sendable {
-    case claude, codex, opencode, gemini, pi, shell, other
+    case claude, codex, opencode, gemini, pi, kimi, shell, other
 
     public var imageName: String {
       "agent-" + rawValue
@@ -35,6 +35,7 @@ public nonisolated struct AgentIdentity: Equatable, Sendable {
     case "opencode": ("OpenCode", .opencode)
     case "gemini", "antigravity", "agy": ("Gemini", .gemini)
     case "pi", "pi-coding-agent": ("Pi", .pi)
+    case "kimi", "kimi-code", "kimi code": ("Kimi", .kimi)
     case "shell", "sh", "bash", "zsh", "fish": ("Shell", .shell)
     default:
       if let known = AgentCatalog.lookup(program: program) {

@@ -88,7 +88,10 @@ nonisolated struct LocalTitleProcess: Equatable, Sendable {
     guard let executablePath = Self.executableIdentity(of: pid, recorded: recorded) else {
       return nil
     }
-    let classified = Self.classify(executablePath: executablePath, arguments: recorded?.arguments)
+    var classified = Self.classify(executablePath: executablePath, arguments: recorded?.arguments)
+    if classified.agent == .kimi, !Self.isKimiTUI(info, started: started) {
+      classified = Classification(executable: "kimi-command", agent: nil, resumedGeminiID: nil)
+    }
     executable = classified.executable
     agent = classified.agent
     resumedGeminiID = classified.resumedGeminiID

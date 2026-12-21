@@ -156,6 +156,8 @@ enum ListeningPortScanner {
     "claude-code",
     "codex",
     "gemini",
+    "kimi",
+    "kimi-code",
     "opencode",
     "tamok-host",
     "rosta",

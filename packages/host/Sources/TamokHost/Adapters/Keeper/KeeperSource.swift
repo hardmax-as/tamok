@@ -136,7 +136,7 @@ actor KeeperSource: SessionSource {
     else { return }
     scannedKeepers = keepers
     nextIdentityScan = .now + .seconds(2)
-    identities = await identity.scan(keepers: keepers)
+    identities = await identity.scan(keepers: keepers) { [directory] in directory.liveResume($0) }
   }
 
   /// The returned ID must already accept a reader subscription when the start result reaches the app.

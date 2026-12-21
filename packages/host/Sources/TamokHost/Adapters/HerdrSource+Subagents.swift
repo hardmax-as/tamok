@@ -13,7 +13,7 @@ extension HerdrSource {
     switch agent {
     case .claude: return await claude?.lastActivity(sessionId: value, cwd: cwd)
     case .gemini: return await gemini?.lastActivity(conversationID: value)
-    case .codex, .opencode, .pi, nil: return codexTail?.activity
+    case .codex, .opencode, .pi, .kimi, nil: return codexTail?.activity
     }
   }
 
@@ -29,7 +29,7 @@ extension HerdrSource {
       return await codex?.tailSummary(path: path).model
     case .gemini:
       return await gemini?.observedModel(conversationID: value)
-    case .opencode, .pi, nil:
+    case .opencode, .pi, .kimi, nil:
       return nil
     }
   }
@@ -58,7 +58,7 @@ extension HerdrSource {
     case .gemini:
       guard let gemini, let path = await gemini.transcriptPath(conversationID: value) else { return [] }
       return await gemini.transcript(path: path, limit: limit)
-    case .opencode, .pi, nil:
+    case .opencode, .pi, .kimi, nil:
       throw SourceError.notSupported
     }
   }
@@ -69,7 +69,7 @@ extension HerdrSource {
     switch transcriptAgent(pane) {
     case .claude: return await claude?.subagents(sessionId: value, cwd: cwd)
     case .codex: return await codex?.subagents(threadID: value)
-    case .opencode, .gemini, .pi, nil: return nil
+    case .opencode, .gemini, .pi, .kimi, nil: return nil
     }
   }
 
@@ -83,7 +83,7 @@ extension HerdrSource {
       )
     case .codex:
       await codex?.subagentTranscript(parentThreadID: value, threadID: subagentID, limit: limit)
-    case .opencode, .gemini, .pi, nil:
+    case .opencode, .gemini, .pi, .kimi, nil:
       throw SourceError.notSupported
     }
     guard let entries else { throw SourceError.unknownSession(subagentID) }

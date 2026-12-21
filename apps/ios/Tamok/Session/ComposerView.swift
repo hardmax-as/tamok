@@ -251,7 +251,7 @@ struct ComposerView: View {
     guard let session = model.session else { return nil }
     let identity = AgentIdentity(session: session)
     switch identity.mark {
-    case .claude, .codex, .opencode, .gemini, .pi: return identity
+    case .claude, .codex, .opencode, .gemini, .pi, .kimi: return identity
     case .shell, .other: return nil
     }
   }

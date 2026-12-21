@@ -22,7 +22,7 @@ extension AgentEnrichment {
       } else {
         nil
       }
-    case .opencode, .gemini, .pi:
+    case .opencode, .gemini, .pi, .kimi:
       throw SourceError.notSupported
     }
     guard let entries else { throw SourceError.unknownSession(subagentID) }

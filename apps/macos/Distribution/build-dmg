@@ -18,7 +18,7 @@ MAC = Path(__file__).resolve().parents[1]
 HOST = MAC.parents[1] / "packages/host"
 FIXTURE_ID = "local.tamok.distribution-fixture"
 MARKS = tuple("agent-" + name + ".png" for name in (
-    "claude", "codex", "gemini", "opencode", "other", "pi", "shell",
+    "claude", "codex", "gemini", "kimi", "opencode", "other", "pi", "shell",
 ))
 MEDIA = MAC.parents[1] / "packages/client/Sources/TamokClient/Announcements/Media"
 # Open-source licences shown by Tamok Workspace → Open-Source Licenses…, from scripts/generate-third-party-notices.

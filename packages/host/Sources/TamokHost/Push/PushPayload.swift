@@ -130,6 +130,9 @@ public enum PushPayload {
     if lowered.contains("gemini") || lowered.contains("antigravity") || lowered == "agy" {
       return "Gemini"
     }
+    if lowered == "kimi" || lowered == "kimi-code" {
+      return "Kimi"
+    }
     return "Agent"
   }
 

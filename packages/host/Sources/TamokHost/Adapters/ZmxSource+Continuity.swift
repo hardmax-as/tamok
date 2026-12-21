@@ -143,7 +143,7 @@ extension ZmxSource {
       return auxiliaryIncomplete && lostBinding && previous.enrichment?.agentSessionID != nil
     case .claude:
       return !scan.cwdsComplete && fresh.cwd == nil && previous.cwd != nil
-    case .opencode, .pi:
+    case .opencode, .pi, .kimi:
       return false
     }
   }

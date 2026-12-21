@@ -78,7 +78,8 @@ extension AgentEnrichment {
     claude: ClaudeCodeEnricher,
     codex: CodexEnricher,
     gemini: GeminiEnricher = GeminiEnricher(),
-    pi: PiEnricher = PiEnricher()
+    pi: PiEnricher = PiEnricher(),
+    kimi: KimiEnricher = KimiEnricher()
   ) async throws -> [TranscriptEntry] {
     guard let path = transcriptPath else { throw SourceError.notSupported }
     switch agent {
@@ -86,6 +87,7 @@ extension AgentEnrichment {
     case .codex: return await codex.transcript(path: path, limit: limit)
     case .gemini: return await gemini.transcript(path: path, limit: limit)
     case .pi: return await pi.transcript(path: path, limit: limit)
+    case .kimi: return await kimi.transcript(path: path, limit: limit)
     case .opencode: throw SourceError.notSupported
     }
   }
