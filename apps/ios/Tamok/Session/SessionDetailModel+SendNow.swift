@@ -15,7 +15,7 @@ extension SessionDetailModel {
 
   private var currentQueue: QueueConfirmation? {
     guard let session, session.state == .working, session.pendingPermission == nil,
-          capabilities.contains(.sendQueuedNow), isLive, !isSendingNow,
+          capabilities.contains(.sendQueuedNow), isLive, !isSendingNow, requiredUpdate == nil,
           let review = session.queueReview else { return nil }
     let waiting = hostEntries.filter { $0.kind == .queued }
     guard QueueReview(turn: review.turn, entries: waiting) == review else { return nil }

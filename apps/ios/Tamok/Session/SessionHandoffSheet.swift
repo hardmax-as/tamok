@@ -72,14 +72,12 @@ extension AppModel {
   }
 
   private static func makeClientFactory(for hosts: [HostLink]) -> SessionHandoffCoordinator.ClientFactory {
-    let records = Dictionary(
+    let clients = Dictionary(
       uniqueKeysWithValues: hosts.compactMap { host in
-        host.record.map { (host.id, $0) }
+        host.makeHandoffClient().map { (host.id, $0) }
       }
     )
-    return { hostId in
-      records[hostId].map { SessionHandoffClient(record: $0) }
-    }
+    return { clients[$0] }
   }
 }
 

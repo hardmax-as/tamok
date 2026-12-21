@@ -10,6 +10,8 @@ public nonisolated enum AutomationsClientError: Error, Equatable, Sendable {
   case validationFailed(String)
   case hostUnreachable(String)
   case unexpectedResponse(Int)
+  /// The app must be updated before it writes again (`WriteGate`). Nothing was sent.
+  case updateRequired
 
   public var message: String {
     switch self {
@@ -25,6 +27,8 @@ public nonisolated enum AutomationsClientError: Error, Equatable, Sendable {
       "Could not reach the host (\(reason))."
     case let .unexpectedResponse(status):
       "The host answered with HTTP \(status)."
+    case .updateRequired:
+      WriteGate.refusal
     }
   }
 }
@@ -45,15 +49,21 @@ public nonisolated struct AutomationsClient: AutomationsClientProtocol, Sendable
   public let endpoint: HostEndpoint
   private let token: String
   private let session: URLSession
+  private let writeGate: WriteGate?
 
-  public init(endpoint: HostEndpoint, token: String, session: URLSession = PrivateURLSession.shared) {
+  public init(
+    endpoint: HostEndpoint, token: String, session: URLSession = PrivateURLSession.shared, writeGate: WriteGate? = nil
+  ) {
     self.endpoint = endpoint
     self.token = token
     self.session = session
+    self.writeGate = writeGate
   }
 
-  public init(record: HostRecord, session: URLSession = PrivateURLSession.shared) {
-    self.init(endpoint: record.endpoint, token: record.token, session: session)
+  public init(
+    record: HostRecord, session: URLSession = PrivateURLSession.shared, writeGate: WriteGate? = nil
+  ) {
+    self.init(endpoint: record.endpoint, token: record.token, session: session, writeGate: writeGate)
   }
 
   public func list() async throws(AutomationsClientError) -> AutomationsSnapshot {
@@ -114,6 +124,9 @@ public nonisolated struct AutomationsClient: AutomationsClientProtocol, Sendable
     as _: Response.Type,
     timeout: TimeInterval = 15
   ) async throws(AutomationsClientError) -> Response {
+    if method != "GET", await writeGate?.isClosed == true {
+      throw .updateRequired
+    }
     var request = URLRequest(url: endpoint.baseURL.appending(path: path), timeoutInterval: timeout)
     request.httpMethod = method
     request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")

@@ -302,6 +302,7 @@ extension InboxGroupView {
       }
       ParkActions(
         session: origin.session, now: now,
+        needsUpdate: model.host(id: origin.hostId)?.store.writeGate.isClosed == true,
         park: { park(origin.session.id, hostId: origin.hostId, until: $0) },
         unpark: { unpark(origin.session.id, hostId: origin.hostId) },
         chooseTime: {

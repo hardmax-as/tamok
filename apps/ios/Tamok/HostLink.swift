@@ -36,7 +36,7 @@ final class HostLink: Identifiable {
   }
 
   func makeHandoffClient() -> (any SessionHandoffClientProtocol)? {
-    record.map { SessionHandoffClient(record: $0) }
+    record.map { SessionHandoffClient(record: $0, writeGate: store.writeGate) }
   }
 
   /// The user's name for the machine, else the name it gave at pairing, else its address.

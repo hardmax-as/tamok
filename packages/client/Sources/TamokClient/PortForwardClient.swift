@@ -229,7 +229,7 @@ public final class PortForwardManager {
       else { return "Unexpected tunnel handshake response from \(endpoint.hostName)." }
       return reply.ok ? nil : (reply.error ?? "Host refused port forward.")
     } catch {
-      return "Could not reach \(endpoint.hostName) tunnel: \(error.localizedDescription)"
+      return WriteGate.refusal(error) ?? "Could not reach \(endpoint.hostName) tunnel: \(error.localizedDescription)"
     }
   }
 }

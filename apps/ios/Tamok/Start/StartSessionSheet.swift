@@ -7,6 +7,7 @@ struct StartSessionSheet: View {
   var onStarted: ((HostSessionKey) -> Void)?
   @State private var showsTemplates = false
   @Environment(\.dismiss) private var dismiss
+  @Environment(AppModel.self) private var app: AppModel?
 
   init(model: StartSessionModel, onStarted: ((HostSessionKey) -> Void)? = nil) {
     _model = State(initialValue: model)
@@ -45,29 +46,11 @@ struct StartSessionSheet: View {
           {
             Text(verbatim: error).foregroundStyle(.red).accessibilityIdentifier("start-error")
           }
-          Button {
-            Task {
-              if await model.start() {
-                let key = model.startedKey
-                dismiss()
-                if let key {
-                  onStarted?(key)
-                }
-              }
-            }
-          } label: {
-            HStack {
-              Text(model.conversationId.isEmpty ? "Start" : "Resume")
-              Spacer()
-              if model.starting {
-                ProgressView()
-              } else {
-                Image(systemName: "play.fill")
-              }
-            }
+          if let version = app?.host(id: model.destination.id)?.store.writeGate.requiredVersion {
+            UpdateRequiredBar(version: version)
+          } else {
+            startButton
           }
-          .disabled(!model.canStart)
-          .accessibilityIdentifier("start-confirm")
         }
       }
       .disabled(model.starting)
@@ -88,6 +71,32 @@ struct StartSessionSheet: View {
       .task(id: [model.catalogId, model.selectedHostId, model.path]) { await model.load() }
     }
     .accessibilityIdentifier("start-sheet")
+  }
+
+  private var startButton: some View {
+    Button {
+      Task {
+        if await model.start() {
+          let key = model.startedKey
+          dismiss()
+          if let key {
+            onStarted?(key)
+          }
+        }
+      }
+    } label: {
+      HStack {
+        Text(model.conversationId.isEmpty ? "Start" : "Resume")
+        Spacer()
+        if model.starting {
+          ProgressView()
+        } else {
+          Image(systemName: "play.fill")
+        }
+      }
+    }
+    .disabled(!model.canStart)
+    .accessibilityIdentifier("start-confirm")
   }
 
   private var placeSection: some View {

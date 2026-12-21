@@ -59,6 +59,8 @@ final class AppModel {
   /// Registers this phone with the push relay for machines that push through it (TAM-147).
   let relayRegistrar: PushRelayRegistrar
   let push: any PushRegistering
+  /// The app's own version: the notice in the inbox, and the write gate every paired machine shares.
+  let updates: AppUpdates
 
   /// `credentialStore` holds the single pairing from before TAM-55; it is migrated into `hostStore` once.
   init(
@@ -68,8 +70,10 @@ final class AppModel {
     pairing: PairingClient = PairingClient(),
     pushKeys: (any PushPreviewKeyStoring)? = KeychainPushPreviewKeyStore.fromBundle(),
     push: any PushRegistering = NoPushRegistration(),
-    relayRegistrar: PushRelayRegistrar = PushRelayRegistrar()
+    relayRegistrar: PushRelayRegistrar = PushRelayRegistrar(),
+    updates: AppUpdates? = nil
   ) {
+    self.updates = updates ?? AppUpdates(defaults: defaults)
     self.relayRegistrar = relayRegistrar
     legacyStore = credentialStore
     self.hostStore = hostStore
@@ -116,6 +120,11 @@ final class AppModel {
   }
 
   // MARK: - Reading
+
+  /// What the inbox says about the app's own version. The demo has no Mac to keep up with.
+  var updateNotice: AppUpdateNotice? {
+    isDemo && !updates.isSimulated ? nil : updates.notice
+  }
 
   var isPaired: Bool {
     !records.isEmpty
@@ -196,7 +205,7 @@ final class AppModel {
           }
         }
       #endif
-      let store = HostStore()
+      let store = updates.isSimulated ? HostStore(writeGate: updates.gate) : HostStore()
       let connection = HostConnection(store: store, deviceId: "demo-device", makeTransport: host.transportFactory())
       return HostLink(id: profile.hostId, record: nil, demoProfile: profile, store: store, connection: connection)
     }
@@ -267,7 +276,7 @@ final class AppModel {
   }
 
   func makeLink(_ record: HostRecord) -> HostLink {
-    let store = HostStore()
+    let store = HostStore(writeGate: updates.gate)
     let endpoint = record.endpoint
     let token = record.token
     let hostId = record.id

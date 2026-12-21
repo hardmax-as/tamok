@@ -13,10 +13,22 @@ struct PortForwardSheet: View {
   let sessionId: String
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
-  @State private var manager = PortForwardManager()
+  @State private var manager: PortForwardManager
   @State private var copiedLabel: String?
   @State private var copyResetTask: Task<Void, Never>?
   @State private var isStarting = false
+
+  init(
+    port: ListeningPort, hostName: String, hostEndpoint: HostEndpoint?, tunnelEndpoint: PortForwardEndpoint?,
+    sessionId: String, writeGate: WriteGate?
+  ) {
+    self.port = port
+    self.hostName = hostName
+    self.hostEndpoint = hostEndpoint
+    self.tunnelEndpoint = tunnelEndpoint
+    self.sessionId = sessionId
+    _manager = State(initialValue: PortForwardManager(writeGate: writeGate))
+  }
 
   private var directURL: URL? {
     hostEndpoint.flatMap { ResourceText.directTailscaleURL(endpoint: $0, port: port.port) }
