@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Kimi Code** (preview, not yet tried with a real Kimi): sessions now have their own name and icon. With an updated Mac host they also show title, model, state and chat, and you can reply and interrupt. Kimi's approvals and questions are answered in the live terminal.
+- **Kimi Code** sessions now have their own name and icon. With an updated Mac host they also show title, model, state and chat, and you can reply and interrupt. Tamok does not type while one of Kimi's prompts or panels is open.
 
 ## 1.0.8
 

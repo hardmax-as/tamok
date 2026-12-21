@@ -5,10 +5,10 @@ import Testing
 
 @Suite(.timeLimit(.minutes(5)))
 struct KimiWireTests {
-  /// Every field Tamok reads, by record. This fails loudly when a refreshed fixture no longer has one
-  /// (Fixtures/synthetic/kimi/README.md says where each comes from).
+  /// Every field Tamok reads, by record. This fails loudly when a newly recorded fixture no longer has one
+  /// (Fixtures/real/kimi/README.md says how it was recorded).
   @Test func theFixturesHaveEveryFieldTamokReads() throws {
-    let lines = try Fixture.lines("synthetic/kimi/wire.jsonl")
+    let lines = try Fixture.lines("real/kimi/wire.jsonl")
     func value(_ path: String, in object: [String: Any]) -> Any? {
       path.split(separator: ".").reduce(object as Any?) { ($0 as? [String: Any])?[String($1)] }
     }
@@ -18,12 +18,12 @@ struct KimiWireTests {
       (["turn.ended", nil], ["reason", "durationMs", "time"]),
       (["context.append_message", nil], ["message.role", "message.content", "message.origin.kind", "time"]),
       (["context.append_loop_event", "step.begin"], ["time"]),
+      (["context.append_loop_event", "step.end"], ["event.model"]),
       (["context.append_loop_event", "content.part"], ["event.uuid", "event.part.type"]),
       (["context.append_loop_event", "tool.call"], ["event.uuid", "event.toolCallId", "event.name", "event.args"]),
       (["context.append_loop_event", "tool.result"], ["event.toolCallId", "event.result.output"]),
       (["interaction.request", nil], ["id", "kind"]),
       (["interaction.resolved", nil], ["id"]),
-      (["llm.request", nil], ["kind", "model", "modelAlias", "thinkingEffort"]),
       (["profile.bind", nil], ["modelAlias", "thinkingEffort"]),
     ]
     for (kind, fields) in records {
@@ -36,36 +36,45 @@ struct KimiWireTests {
         #expect(matching.allSatisfy { value(field, in: $0) != nil }, "\(type) \(event ?? "") lost \(field)")
       }
     }
-    let state = try #require(JSONTest.object(Fixture.data("synthetic/kimi/state.json")))
+    let state = try #require(JSONTest.object(Fixture.data("real/kimi/state.json")))
     #expect(state["id"] is String && state["title"] is String && state["cwd"] is String)
-    #expect(try KimiStore.lock(Fixture.data("synthetic/kimi/session.lock"), session: KimiWorld.session)?.pid == 4242)
-    for field in ["version", "token", "pid", "hostname", "startedAt", "clientIdentity"] {
-      var lock = try #require(JSONTest.object(Fixture.data("synthetic/kimi/session.lock")))
-      lock[field] = nil
-      #expect(KimiStore.lock(JSONTest.data(lock), session: KimiWorld.session) == nil, "a lock without \(field)")
-    }
+    let marker = try #require(JSONTest.object(Fixture.data("real/kimi/presence.json")))
+    #expect(marker["version"] as? Int == 1 && marker["pid"] is Int && marker["startedAt"] is Int)
   }
 
   @Test func chatShowsWhatTheUserAndKimiSaid() throws {
-    let entries = try KimiWire.transcript(Fixture.data("synthetic/kimi/wire.jsonl"), limit: 50)
-    #expect(entries.map(\.role) == [.user, .assistant, .tool, .tool, .assistant])
-    #expect(entries.map(\.text) == [
-      "Why does the login test fail?", "I'll run the test first.", "pnpm test login", "src/login.ts",
-      "The redirect is missing. **Fixed** in `src/login.ts`.",
+    let entries = try KimiWire.transcript(Fixture.data("real/kimi/wire.jsonl"), limit: 50)
+    let slow = "This answer takes its time. This answer takes its time. This answer"
+    #expect(entries.map { "\($0.role.rawValue): \($0.text)" } == [
+      "user: plain hello", "assistant: You said: plain hello",
+      "user: approve this please", "assistant: I need to run a command.",
+      "tool: touch approved.txt && echo created", "assistant: The tool answered. Done.",
+      "user: ask me something", "tool: ", "assistant: The tool answered. Done.",
+      "user: slow answer", "assistant: \(slow)", "tool: echo \"<a>\" && false",
     ])
-    #expect(entries[2].toolName == "Bash" && entries[2].toolResult?.failed == true)
-    #expect(entries[2].toolResult?.output == "1 failed: expected 302, got 200")
-    #expect(entries[3].toolFilePaths == ["src/login.ts"] && entries[3].toolResult?.failed == false)
-    #expect(entries[3].toolResult?.output == "export function login() {}")
-    #expect(entries[4].turnDurationMs == 18000)
+    #expect(entries[4].toolName == "Bash" && entries[4].toolResult?.failed == false)
+    #expect(entries[4].toolResult?.output == "created\n")
+    #expect(entries[7].toolName == "AskUserQuestion" && entries[7].toolResult?.output?.contains("Postgres") == true)
+    #expect(entries[11].toolName == "Bash" && entries[11].toolResult?.failed == true)
+    #expect(entries[5].turnDurationMs != nil && entries[10].turnDurationMs == nil, "an interrupted turn has no end")
     #expect(Set(entries.map(\.id)).count == entries.count)
-    #expect(try KimiWire.transcript(Fixture.data("synthetic/kimi/wire.jsonl"), limit: 2).map(\.id)
+    #expect(try KimiWire.transcript(Fixture.data("real/kimi/wire.jsonl"), limit: 2).map(\.id)
       == entries.suffix(2).map(\.id))
+  }
+
+  /// The model is named where a session starts and at the end of every step, so a long one keeps it.
+  @Test func theModelIsKnownFromTheEndOfALongSession() throws {
+    let lines = try Fixture.lines("real/kimi/wire.jsonl").filter { $0["type"] as? String != "profile.bind" }
+    let tail = Data(lines.map(JSONTest.line).joined(separator: "\n").utf8)
+    #expect(KimiWire.status(tail).model == SessionModel(name: "fixture-model"))
+    let change = #"\n{"type":"config.update","modelAlias":"kimi-code/k3","thinkingEffort":"high","time":1}"#
+    #expect(KimiWire.status(tail + Data(change.replacing("\\n", with: "\n").utf8)).model
+      == SessionModel(name: "k3", effort: "high"))
   }
 
   /// A tail starts in the middle of the file; ids must not depend on where.
   @Test func idsSurviveAGrowingFile() throws {
-    let data = try Fixture.data("synthetic/kimi/wire.jsonl")
+    let data = try Fixture.data("real/kimi/wire.jsonl")
     let all = KimiWire.transcript(data, limit: 50)
     let cut = try #require(data.firstIndex(of: 10)) + 1
     let tail = KimiWire.transcript(data.subdata(in: cut ..< data.count), startingAt: UInt64(cut), limit: 50)
@@ -156,36 +165,28 @@ struct KimiWireTests {
 /// Typing must never reach one of Kimi's own prompts, and its approvals are answered in the live terminal.
 @Suite(.timeLimit(.minutes(5)))
 struct KimiPromptTests {
-  @Test(arguments: ["approval-panel", "question-dialog"])
-  func anOpenPromptRefusesTypedText(name: String) throws {
-    let screen = try Fixture.text("synthetic/kimi/\(name).txt")
-    #expect(throws: WireError.self) { try TerminalInputCheck.requireClear(screen, agent: "kimi") }
-    // A phone-sized terminal cuts the hint.
-    let narrow = screen.split(separator: "\n", omittingEmptySubsequences: false).map { $0.prefix(32) }
-    #expect(throws: WireError.self) {
-      try TerminalInputCheck.requireClear(narrow.joined(separator: "\n"), agent: "kimi")
-    }
-    #expect(throws: Never.self) { try TerminalInputCheck.requireClear("● Done.\n\n> \n\n  k3 · ~/shop", agent: "kimi") }
+  private func requireClear(_ name: String, agent: String = "kimi", width: Int = 200) throws {
+    let screen = try Fixture.text("real/kimi/\(name).txt").split(separator: "\n", omittingEmptySubsequences: false)
+      .map { $0.prefix(width) }.joined(separator: "\n")
+    try TerminalInputCheck.requireClear(screen, agent: agent)
   }
 
-  /// Hint lines of the other pickers in `tui/components/dialogs` at the commit in the fixtures' README.
-  @Test(arguments: [
-    "↑↓ navigate · ←→ page · Enter select · Esc cancel", "Tab toggle provider · ↑↓ navigate · Enter select",
-    "Enter to submit  ·  Esc to cancel", "Tab / ↑↓ to switch  ·  Enter for next field  ·  Esc to cancel",
-    "←→ switch · Enter select · Esc cancel", "↑↓ navigate · Space toggle · Enter apply · Esc cancel",
-    "Shift-Enter/Ctrl-J newline · Esc cancel", "↑↓ reorder · Space done · E edit · D delete · Esc cancel",
-    " Tab switch · Enter install · Esc cancel", "↑↓ navigate · D delete · Esc cancel",
-    "↑↓ navigate · Enter select · Esc stay · Ctrl+C keep and exit", "Tab next field · Enter create · Esc cancel",
-    "↑↓ navigate · Enter open · Ctrl+N new · Ctrl+X delete · Esc cancel",
-    "Enlarge terminal to review sources. Esc exit.",
-  ])
-  func anOpenPickerRefusesTypedText(hint: String) {
-    #expect(throws: WireError.self) { try TerminalInputCheck.requireClear("Pick one\n\n  \(hint)\n────", agent: "kimi")
-    }
-    // The same words in another agent's answer, or further up in Kimi's own, are just text.
-    #expect(throws: Never.self) { try TerminalInputCheck.requireClear("It says \(hint)\n\n> ", agent: "claude") }
-    let answer = "It says \(hint)" + String(repeating: "\nmore text", count: 9)
-    #expect(throws: Never.self) { try TerminalInputCheck.requireClear(answer, agent: "kimi") }
+  /// Every panel replaces the input box. The settings and the session picker have their key hint at the top, a question
+  /// has options that no dialog check knows, and in shell mode a message would run as a command.
+  @Test(arguments: ["approval-panel", "question-dialog", "settings", "session-picker", "shell-mode"], [200, 36])
+  func anOpenPanelRefusesTypedText(name: String, width: Int) {
+    #expect(throws: WireError.self) { try requireClear(name, width: width) }
+  }
+
+  @Test(arguments: ["idle", "working", "completion"], [200, 36])
+  func theInputBoxTakesText(name: String, width: Int) {
+    #expect(throws: Never.self) { try requireClear(name, width: width) }
+  }
+
+  @Test func anotherAgentsScreenNeedsNoKimiBox() {
+    #expect(throws: Never.self) { try requireClear("settings", agent: "claude") }
+    #expect(throws: Never.self) { try TerminalInputCheck.requireClear("● Done.\n\n> ", agent: "claude") }
+    #expect(throws: WireError.self) { try TerminalInputCheck.requireClear("", agent: "kimi") }
   }
 
   /// Through the check every phone write passes: the session's own agent decides.
@@ -197,7 +198,7 @@ struct KimiPromptTests {
       id: "fixture:pane", title: "Pane", agent: agent, source: source.id, cwd: "/work", state: .idle,
       statusSource: .stateFile, updatedAt: Date(), capabilities: [.readScreen, .sendText, .sendKeys]
     )
-    try await source.add(row, screen: Fixture.text("synthetic/kimi/question-dialog.txt"))
+    try await source.add(row, screen: Fixture.text("real/kimi/question-dialog.txt"))
     await registry.register(source)
     await registry.refreshAll()
     let check = TerminalInputCheck(registry: registry, session: row.id)
@@ -208,18 +209,8 @@ struct KimiPromptTests {
     }
   }
 
-  @Test func aWorkingAgentsHintIsNotAPicker() {
-    for line in [
-      "✦ Thinking… (esc to cancel, 12s)",
-      "• Working (3s • esc to interrupt)",
-      "↑ to edit · ctrl-s to steer",
-    ] {
-      #expect(throws: Never.self) { try TerminalInputCheck.requireClear(line, agent: "kimi") }
-    }
-  }
-
   @Test func anApprovalNeedsTheLiveTerminal() throws {
-    let dialog = try #require(ScreenDialog.parse(Fixture.text("synthetic/kimi/approval-panel.txt")))
+    let dialog = try #require(ScreenDialog.parse(Fixture.text("real/kimi/approval-panel.txt")))
     #expect(dialog.choices == ["Approve once", "Approve for this session", "Reject", "Reject with feedback"])
     #expect(dialog.refusalChoice == nil && dialog.completeDetail == nil)
     for choice in dialog.choices {

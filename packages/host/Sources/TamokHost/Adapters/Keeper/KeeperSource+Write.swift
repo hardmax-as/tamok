@@ -67,7 +67,10 @@ struct KeeperScreenPrompt: Sendable {
     } else {
       false
     }
-    summary.state = .needsYou(reason: .question)
+    // The screen cannot tell an approval from a question. The agent's own report can.
+    if summary.state != .needsYou(reason: .permission) {
+      summary.state = .needsYou(reason: .question)
+    }
     if !keepProgramStatus {
       summary.statusSource = .heuristic
     }

@@ -10,194 +10,90 @@ struct KimiEnricherTests {
     await enricher.enrich(processes: [process])[process.pid]?.agentSessionID
   }
 
-  @Test func theLockNamesTheSessionOfAProcess() async throws {
+  @Test func theMarkerNamesTheSessionOfAProcess() async throws {
     let world = try KimiWorld()
     try world.addSession(KimiWorld.other)
-    try world.lock()
+    try world.open()
     let enricher = world.enricher()
     let result = await enricher.enrich(processes: [KimiWorld.process(), KimiWorld.process(KimiWorld.pid + 1)])
     let row = try #require(result[KimiWorld.pid])
     #expect(row.agent == .kimi && row.agentSessionID == KimiWorld.session)
-    #expect(row.title == "Fix the login redirect")
+    #expect(row.title == "plain hello" && row.model == SessionModel(name: "fixture-model"))
     #expect(row.state == .idle && row.statusSource == .stateFile)
-    #expect(row.preview == "The redirect is missing. **Fixed** in `src/login.ts`.")
-    #expect(row.activityLine == "The redirect is missing. Fixed in src/login.ts.")
-    #expect(try await enricher.transcript(path: #require(row.transcriptPath), limit: 50).count == 5)
+    #expect(row.preview?.hasPrefix("This answer takes its time.") == true && row
+      .activityLine == "$ echo \"<a>\" && false")
+    #expect(try await enricher.transcript(path: #require(row.transcriptPath), limit: 50).count == 12)
 
-    // The second process in the same folder has no lock. Its session is unknown, not guessed.
-    let unknown = try #require(result[KimiWorld.pid + 1])
-    #expect(unknown.agent == .kimi && unknown.agentSessionID == nil && unknown.transcriptPath == nil)
-    #expect(unknown.state == .unknown && unknown.title == "Kimi · shop")
-    #expect(unknown.updatedAt == KimiWorld.started, "a fixed time, so an idle row does not look active")
+    // The second process in the same folder has no session open: Kimi makes one with the first message.
+    let new = try #require(result[KimiWorld.pid + 1])
+    #expect(new.agent == .kimi && new.agentSessionID == nil && new.transcriptPath == nil)
+    #expect(new.state == .unknown && new.title == "Kimi · shop")
+    #expect(new.updatedAt == KimiWorld.started, "a fixed time, so an idle row does not look active")
   }
 
-  @Test func anIdleProcessKeepsTheSessionItWasSeenIn() async throws {
-    let world = try KimiWorld()
-    let enricher = world.enricher()
-    try world.lock()
-    #expect(await session(enricher) == KimiWorld.session)
-    try world.unlock()
-    world.pass(.seconds(2))
-    #expect(await session(enricher) == KimiWorld.session)
-    // Nobody touched the lock folder since, however long the host slept.
-    world.pass(.seconds(3600))
-    #expect(await session(enricher) == KimiWorld.session)
-  }
-
-  @Test func aNewSessionReplacesTheOldOne() async throws {
+  @Test func theRowFollowsTheProcessToAnotherSession() async throws {
     let world = try KimiWorld()
     try world.addSession(KimiWorld.other, title: "Second")
     let enricher = world.enricher()
-    try world.lock()
+    let first = try world.open()
     #expect(await session(enricher) == KimiWorld.session)
-    try world.lock(KimiWorld.other)
-    world.pass(.seconds(2))
-    #expect(await session(enricher) == nil, "two locks: either could be on screen")
-    try world.unlock()
-    world.pass(.seconds(2))
+    try FileManager.default.removeItem(at: first)
+    #expect(await session(enricher) == nil)
+    try world.open(KimiWorld.other)
     #expect(await session(enricher) == KimiWorld.other)
   }
 
-  @Test func aLockThatCouldHaveComeAndGoneUnseenEndsTheMemory() async throws {
+  @Test func markersInTwoSessionsNameNone() async throws {
     let world = try KimiWorld()
-    let enricher = world.enricher()
-    try world.lock()
-    #expect(await session(enricher) == KimiWorld.session)
-    try world.unlock()
-    world.pass(.seconds(3))
-    #expect(await session(enricher) == nil)
-    world.pass(.seconds(1))
-    #expect(await session(enricher) == nil, "it does not come back without a lock")
+    try world.addSession(KimiWorld.other)
+    try world.open()
+    try world.open(KimiWorld.other)
+    #expect(await session(world.enricher()) == nil)
   }
 
-  @Test func aReusedPidOrAnotherOwnerEndsTheMemory() async throws {
+  /// A killed Kimi leaves its marker, and its pid can belong to another process later.
+  @Test func aLeftoverMarkerNamesNothing() async throws {
     let world = try KimiWorld()
     let enricher = world.enricher()
-    try world.lock()
+    try world.open()
     #expect(await session(enricher) == KimiWorld.session)
     world.replaceProcess(started: KimiWorld.started + 7200)
-    #expect(await session(enricher) == nil, "the lock is older than the process with its pid")
-
-    world.replaceProcess(started: KimiWorld.started)
-    #expect(await session(enricher) == KimiWorld.session)
-    try world.lock(pid: KimiWorld.pid + 1)
-    world.pass(.seconds(1))
-    #expect(await session(enricher) == nil, "another process works in that session now")
+    #expect(await session(enricher) == nil)
+    world.replaceProcess(started: nil)
+    #expect(await session(enricher) == nil)
   }
 
-  /// Kimi opens a session another Kimi works in read-only, without a lock. That takes a key press in its terminal.
-  @Test func aSessionOpenedReadOnlyEndsTheMemory() async throws {
+  @Test(arguments: [["pid": 1], ["version": 2], ["startedAt": 1_797_800_000_000]] as [[String: any Sendable]])
+  func aMarkerThatDoesNotFitItsProcessNamesNothing(change: [String: any Sendable]) async throws {
     let world = try KimiWorld()
-    try world.addSession(KimiWorld.other)
-    let enricher = world.enricher()
-    world.type()
-    try world.lock()
-    // Longer than Linux may lag behind with the terminal's last input.
-    world.pass(.seconds(10))
-    #expect(await session(enricher) == KimiWorld.session)
-    try world.unlock()
-    try world.lock(KimiWorld.other, pid: KimiWorld.pid + 1)
-    world.pass(.seconds(1))
-    #expect(await session(enricher) == KimiWorld.session, "nobody touched this terminal since")
-    world.type()
-    #expect(await session(enricher) == nil, "it could show the other session now")
-
-    // Another workspace's session cannot be opened here, and a killed Kimi's lock occupies nothing.
-    for (bucket, pid) in [("wd_other_0123456789ab", KimiWorld.pid + 1), ("wd_shop_0123456789ab", KimiWorld.pid + 9)] {
-      let world = try KimiWorld()
-      try world.addSession(KimiWorld.other, bucket: bucket)
-      let enricher = world.enricher()
-      try world.lock()
-      #expect(await session(enricher) == KimiWorld.session)
-      try world.unlock()
-      try world.lock(KimiWorld.other, pid: pid)
-      world.pass(.seconds(1))
-      world.type()
-      #expect(await session(enricher) == KimiWorld.session)
-    }
+    try world.open(KimiWorld.session, change)
+    #expect(await session(world.enricher()) == nil)
   }
 
-  /// Rex scans one pane before a write. That must not hide a change in another pane.
-  @Test func aScanOfOneProcessKeepsTheOthersUpToDate() async throws {
+  @Test func theChildAnUpdatedKimiRunsAsHasTheSession() async throws {
     let world = try KimiWorld()
-    try world.addSession(KimiWorld.other)
-    let enricher = world.enricher()
-    try world.lock()
-    #expect(await session(enricher) == KimiWorld.session)
-    try world.unlock()
-    try world.lock(KimiWorld.other)
-    world.pass(.seconds(2))
-    _ = await enricher.enrich(processes: [KimiWorld.process(KimiWorld.pid + 2)])
-    try world.unlock(KimiWorld.other)
-    world.pass(.seconds(2))
-    #expect(await session(enricher) == KimiWorld.other)
-  }
-
-  @Test(arguments: [
-    ["clientDisplayName": "Kimi Code Web"], ["clientIdentity": "kimi_code_desktop"], ["token": "1:other"],
-    ["hostname": "another-mac"], ["version": 2],
-  ] as [[String: any Sendable]])
-  func aLockThatIsNotTheTerminalsNamesNothing(change: [String: any Sendable]) async throws {
-    let world = try KimiWorld()
-    try world.lock(KimiWorld.session, pid: KimiWorld.pid, change)
-    var process = KimiWorld.process()
-    process.cwd = "/work/elsewhere"
-    #expect(await session(world.enricher(), process) == nil)
-  }
-
-  /// macOS renames itself between networks, so an old host name counts when the folder agrees.
-  @Test func aRenamedMacStillMatchesInTheSameFolder() async throws {
-    let world = try KimiWorld()
-    try world.lock(KimiWorld.session, pid: KimiWorld.pid, ["hostname": "old-name.local"])
-    #expect(await session(world.enricher()) == KimiWorld.session)
-  }
-
-  @Test func theSessionReportedToRostaNamesAnIdleProcess() async throws {
-    let world = try KimiWorld()
-    try world.addSession(KimiWorld.other)
-    let enricher = world.enricher()
-    let reported = KimiWorld.process(reported: KimiWorld.session)
-    #expect(await session(enricher, reported) == KimiWorld.session)
-    try world.lock(KimiWorld.other)
-    #expect(await session(enricher, reported) == nil, "the report and the lock disagree")
-  }
-
-  @Test func theChildAnUpdatedKimiRunsAsOwnsTheSession() async throws {
-    let world = try KimiWorld()
-    try world.lock(pid: KimiWorld.pid + 1)
+    try world.open(pid: KimiWorld.pid + 1)
     var process = KimiWorld.process()
     process.pids = [KimiWorld.pid, KimiWorld.pid + 1]
     #expect(await session(world.enricher(), process) == KimiWorld.session)
   }
 
-  @Test func ambiguousLinkedOrUnreadableFilesGiveNoChat() async throws {
-    // The same id in two workspaces.
-    let twice = try KimiWorld()
-    try twice.addSession(KimiWorld.session, bucket: "wd_copy_0123456789ab")
-    try twice.lock()
-    #expect(await session(twice.enricher()) == nil)
-
-    // A record that is a symlink.
-    let linked = try KimiWorld()
-    try linked.lock()
-    let wire = linked.temp.url.appending(path: KimiWorld.wire(KimiWorld.session))
-    let real = linked.temp.url.appending(path: "elsewhere.jsonl")
+  @Test func linkedFilesAreNotFollowed() async throws {
+    let world = try KimiWorld()
+    try world.open()
+    let wire = world.temp.url.appending(path: KimiWorld.folder(KimiWorld.session) + "/agents/main/wire.jsonl")
+    let real = world.temp.url.appending(path: "elsewhere.jsonl")
     try FileManager.default.moveItem(at: wire, to: real)
     try FileManager.default.createSymbolicLink(at: wire, withDestinationURL: real)
-    let row = await linked.enricher().enrich(processes: [KimiWorld.process()])[KimiWorld.pid]
+    let row = await world.enricher().enrich(processes: [KimiWorld.process()])[KimiWorld.pid]
     #expect(row?.agentSessionID == KimiWorld.session && row?.transcriptPath == nil && row?.state == .unknown)
 
-    // A lock that is a symlink proves nothing about any session.
     let fake = try KimiWorld()
-    let target = try fake.temp.write("lock.json", Fixture.data("synthetic/kimi/session.lock"))
-    try FileManager.default.createSymbolicLink(
-      at: fake.locks.appending(path: KimiWorld.session + ".lock"), withDestinationURL: target
-    )
+    let marker = try fake.open()
+    let target = fake.temp.url.appending(path: "marker.json")
+    try FileManager.default.moveItem(at: marker, to: target)
+    try FileManager.default.createSymbolicLink(at: marker, withDestinationURL: target)
     #expect(await session(fake.enricher()) == nil)
-    // It does not hide the real ones either.
-    try fake.addSession(KimiWorld.other)
-    try fake.lock(KimiWorld.other)
-    #expect(await session(fake.enricher()) == KimiWorld.other)
   }
 
   @Test func aRecordFromANewerKimiIsNotGuessedAt() {
@@ -210,15 +106,15 @@ struct KimiEnricherTests {
     }
   }
 
-  @Test func theTurnDecidesTheStateWhileTheLockIsHeld() async throws {
+  @Test func theTurnDecidesTheState() async throws {
     let world = try KimiWorld()
     let enricher = world.enricher()
-    try world.lock()
+    try world.open()
     func state() async -> SessionState? {
       await enricher.enrich(processes: [KimiWorld.process()])[KimiWorld.pid]?.state
     }
-    let time = 1_797_840_100_000
-    try world.append([["type": "turn.prompt", "turnId": 1, "origin": ["kind": "user"], "time": time]])
+    let time = 1_797_875_000_000
+    try world.append([["type": "turn.prompt", "turnId": 9, "origin": ["kind": "user"], "time": time]])
     #expect(await state() == .working)
     try world.append([["type": "interaction.request", "id": "a", "kind": "approval", "time": time + 1]])
     #expect(await state() == .needsYou(reason: .permission))
@@ -229,64 +125,42 @@ struct KimiEnricherTests {
     #expect(await state() == .needsYou(reason: .question))
     try world.append([["type": "interaction.resolved", "id": "q", "time": time + 4]])
     #expect(await state() == .working)
-    try world.append([["type": "turn.ended", "turnId": 1, "reason": "failed", "time": time + 5]])
+    try world.append([["type": "turn.ended", "turnId": 9, "reason": "failed", "time": time + 5]])
     #expect(await state() == .failed)
-    try world.append([["type": "turn.prompt", "turnId": 2, "origin": ["kind": "user"], "time": time + 6]])
-    #expect(await state() == .working)
-    // Kimi keeps the lock as long as it works: without it, the open turn is a crash's leftover.
-    try world.unlock()
-    world.pass(.seconds(1))
-    #expect(await state() == .idle)
     #expect(await enricher.enrich(processes: [KimiWorld.process()])[KimiWorld.pid]?.updatedAt
-      == Date(timeIntervalSince1970: Double(time + 6) / 1000))
+      == Date(timeIntervalSince1970: Double(time + 5) / 1000))
   }
 
-  /// Resuming a session that was killed mid-turn takes its lock, but nothing in it is open any more.
-  @Test func aCrashedTurnIsNotReportedWhenTheSessionIsOpenedAgain() async throws {
+  /// What was open before this process opened the session was left by a killed run, or is another Kimi's turn.
+  @Test func anotherRunsOpenTurnIsNotThisOnes() async throws {
     let world = try KimiWorld()
-    let time = 1_797_840_100_000
+    let time = 1_797_875_000_000
     try world.append([
-      ["type": "turn.prompt", "turnId": 1, "origin": ["kind": "user"], "time": time],
+      ["type": "turn.prompt", "turnId": 9, "origin": ["kind": "user"], "time": time],
       ["type": "interaction.request", "id": "a", "kind": "approval", "time": time + 1],
     ])
-    try world.lock(KimiWorld.session, pid: KimiWorld.pid, ["startedAt": time + 60000])
+    try world.open(opened: Date(timeIntervalSince1970: Double(time) / 1000 + 60))
     let enricher = world.enricher()
     #expect(await enricher.enrich(processes: [KimiWorld.process()])[KimiWorld.pid]?.state == .idle)
-    try world.append([["type": "turn.prompt", "turnId": 2, "origin": ["kind": "user"], "time": time + 61000]])
+    try world.append([["type": "turn.prompt", "turnId": 10, "origin": ["kind": "user"], "time": time + 61000]])
     #expect(await enricher.enrich(processes: [KimiWorld.process()])[KimiWorld.pid]?.state == .working)
   }
 
   @Test func aRecordLargerThanTheTailDoesNotEndTheTurn() async throws {
     let world = try KimiWorld()
-    try world.lock()
+    try world.open()
     func record(_ bytes: Int) -> [String: Any] {
       let part = ["type": "image_url", "url": String(repeating: "x", count: bytes)]
       let result: [String: Any] = ["output": [part]]
       return [
-        "type": "context.append_loop_event", "time": 1_797_840_100_001,
+        "type": "context.append_loop_event", "time": 1_797_875_000_001,
         "event": ["type": "tool.result", "toolCallId": "big", "result": result],
       ]
     }
     let enricher = world.enricher()
-    try world.append([["type": "turn.prompt", "origin": ["kind": "user"], "time": 1_797_840_100_000], record(600_000)])
+    try world.append([["type": "turn.prompt", "origin": ["kind": "user"], "time": 1_797_875_000_000], record(600_000)])
     #expect(await enricher.enrich(processes: [KimiWorld.process()])[KimiWorld.pid]?.state == .working)
     try world.append([record(5_000_000)])
     #expect(await enricher.enrich(processes: [KimiWorld.process()])[KimiWorld.pid]?.state == .unknown)
-  }
-
-  /// The locks are sampled on their own while a Kimi runs, however seldom rows are built.
-  @Test func locksAreSampledBetweenRows() async throws {
-    let world = try KimiWorld()
-    try world.addSession(KimiWorld.other)
-    let enricher = KimiEnricher(system: .init(
-      store: { [path = world.temp.url.path] in KimiStore(path) }, startedAt: { _ in KimiWorld.started },
-      lastInput: { _ in nil }, sampleInterval: .milliseconds(20)
-    ))
-    #expect(await session(enricher) == nil)
-    try world.lock(KimiWorld.other)
-    try await Task.sleep(for: .milliseconds(300))
-    try world.unlock(KimiWorld.other)
-    try await Task.sleep(for: .milliseconds(100))
-    #expect(await session(enricher) == KimiWorld.other)
   }
 }

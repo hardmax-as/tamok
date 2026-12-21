@@ -1,0 +1,30 @@
+ │                                                                    │
+ ╰────────────────────────────────────────────────────────────────────╯
+
+   No session yet — one will be created on your first message.
+   tmux extended-keys is off. Modified Enter keys may not work. Add
+ `set -g extended-keys on` to ~/.tmux.conf and restart tmux.
+
+ ❯ plain hello
+
+ ● You said: plain hello
+
+ ❯ approve this please
+
+ ● I need to run a command.
+
+   Running commands
+
+ ──────────────────────────────────────────────────────────────────────
+   ▶ Run this command?
+
+   cwd: /work/shop
+   $ touch approved.txt && echo created
+
+   ▶ 1. Approve once
+     2. Approve for this session
+     3. Reject
+     4. Reject with feedback
+
+   ↑/↓ select · 1/2/3/4 choose · ↵ confirm
+ ──────────────────────────────────────────────────────────────────────

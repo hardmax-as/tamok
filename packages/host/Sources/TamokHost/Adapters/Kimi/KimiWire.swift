@@ -43,14 +43,12 @@ enum KimiWire {
     var lastEventAt: Date?
     var model: SessionModel?
 
-    /// `lockedSince`: when the process took the session's lock, which Kimi keeps only while it works and a few
-    /// seconds longer. An open turn or request without the lock, or from before it, was left by a run that crashed.
+    /// `openedAt`: when the process opened the session. Kimi ends every turn in the record, so an open turn or
+    /// request from before that was left by a run that was killed, or belongs to another Kimi with the same session.
     /// `isWhole` is false when older records were not read.
-    func state(lockedSince: Date?, isWhole: Bool) -> SessionState {
-      let ended: SessionState = failed ? .failed : .idle
-      guard let lockedSince else { return ended }
+    func state(openedAt: Date, isWhole: Bool) -> SessionState {
       func isCurrent(_ date: Date?) -> Bool {
-        date.map { $0 >= lockedSince - 1 } ?? false
+        date.map { $0 >= openedAt - 1 } ?? false
       }
       let reasons = requests.values.filter { isCurrent($0.at) }.map(\.reason)
       if !reasons.isEmpty {
@@ -59,7 +57,10 @@ enum KimiWire {
       if isCurrent(turnSince) || isCurrent(compactingSince) {
         return .working
       }
-      return lastEventAt == nil && !isWhole ? .unknown : ended
+      if lastEventAt == nil, !isWhole {
+        return .unknown
+      }
+      return failed ? .failed : .idle
     }
   }
 
@@ -80,10 +81,12 @@ enum KimiWire {
       status.requests.removeAll()
     case "context.append_loop_event":
       // Only a new step can reopen a turn that ended; a tail can also start in the middle of one.
-      let type = (record["event"] as? [String: Any])?["type"] as? String
+      let event = record["event"] as? [String: Any]
+      let type = event?["type"] as? String
       if status.lastEventAt == nil || type == "step.begin" {
         status.turnSince = status.turnSince ?? time
       }
+      setModel(event?["model"], effort: nil, to: &status)
     case "turn.ended":
       status.turnSince = nil
       status.failed = ["failed", "blocked"].contains(record["reason"] as? String)
@@ -95,25 +98,24 @@ enum KimiWire {
       status.requests[id] = (record["kind"] as? String).flatMap { reasons[$0] }.map { .init(reason: $0, at: time) }
     case "full_compaction.begin", "full_compaction.complete", "full_compaction.cancel":
       status.compactingSince = record["type"] as? String == "full_compaction.begin" ? time : nil
+    case "config.update", "profile.bind":
+      setModel(record["modelAlias"], effort: record["thinkingEffort"] ?? record["thinkingLevel"], to: &status)
+      return
     default:
-      setModel(record, to: &status)
       return
     }
     status.lastEventAt = time
   }
 
-  /// An alias is `<provider>/<model>` (`kimi-code/k3`); the row shows the model.
-  private static func setModel(_ record: [String: Any], to status: inout Status) {
-    let isRequest = record["type"] as? String == "llm.request" && record["kind"] as? String == "loop"
-    guard isRequest || ["config.update", "profile.bind"].contains(record["type"] as? String) else { return }
-    let alias = record["modelAlias"] ?? (isRequest ? record["model"] : nil)
-    let effort = record["thinkingEffort"] ?? record["thinkingLevel"]
+  /// An alias is `<provider>/<model>` (`kimi-code/k3`); the row shows the model. The end of each step names only the
+  /// model, which keeps it known when the alias is too far back.
+  private static func setModel(_ alias: Any?, effort: Any?, to status: inout Status) {
     var model = status.model ?? SessionModel()
     if let alias = alias as? String, let name = alias.split(separator: "/").last {
       model.name = String(name).oneLine(limit: 100)
     }
     if let effort = effort as? String {
-      model.effort = effort.oneLine(limit: 40)
+      model.effort = effort == "off" ? nil : effort.oneLine(limit: 40)
     }
     status.model = model.name == nil ? nil : model
   }

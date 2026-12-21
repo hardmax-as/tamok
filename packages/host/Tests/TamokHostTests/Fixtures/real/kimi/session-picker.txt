@@ -1,0 +1,30 @@
+   Approved: Running: touch approved.txt && echo created
+
+ ● The tool answered. Done.
+
+ ❯ ask me something
+
+ ● Collected your answers
+   Q  Which database should the tests use?
+   →  Postgres
+
+ ● The tool answered. Done.
+
+ ❯ slow answer
+
+ ● This answer takes its time. This answer takes its time. This answer
+   Interrupted by user
+
+ $ echo "<a>" && false
+   <a>
+
+ ──────────────────────────────────────────────────────────────────────
+ Sessions  (type to search)
+ ↑↓ navigate · Ctrl+A all · Ctrl+X delete · Enter select · Esc cancel
+
+ ❯ plain hello  just now  ← current
+   session_b363b7ba-1ebe-457b-aad6-8f19b5507002   /work/shop
+   › slow answer
+ ──────────────────────────────────────────────────────────────────────
+ fixture-model  /work/shop
+                                                 context: 1% (60/97.7k)

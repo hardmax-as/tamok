@@ -79,7 +79,7 @@ final class TerminalInputCheck: Sendable {
     guard let screen, screen.utf8.count < WireLimits.maxScreenBytes else { throw unavailable }
     let plain = stripCSI(screen)
     guard !ScreenDialog.blocksTerminalInput(plain) else { throw unavailable }
-    if let agent, ["kimi", "kimi-code"].contains(agent.lowercased()), ScreenDialog.showsKimiPanel(plain) {
+    if let agent, ["kimi", "kimi-code"].contains(agent.lowercased()), !ScreenDialog.takesKimiInput(plain) {
       throw unavailable
     }
   }

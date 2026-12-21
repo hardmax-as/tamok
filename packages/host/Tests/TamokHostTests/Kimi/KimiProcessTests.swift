@@ -78,25 +78,14 @@ struct KimiProcessTests {
     """)
     let match = AgentProcessMatch(shellPid: 10, foregroundPid: KimiWorld.pid, agent: .kimi)
     let process = try #require(KimiProcess(
-      match: match, table: table, cwd: "/work", reported: [KimiWorld.pid + 1: KimiWorld.session]
+      match: match, table: table, cwd: "/work"
     ))
     #expect(process.pids == [KimiWorld.pid, KimiWorld.pid + 1])
-    #expect(process.reportedSession == KimiWorld.session)
-  }
-
-  @Test func onlyKimisOwnResumeCommandNamesASession() {
-    #expect(KimiParsers.resumedSession(["kimi", "-r", KimiWorld.session]) == KimiWorld.session)
-    for argv in [
-      ["kimi"], ["kimi", "-r"], ["codex", "-r", KimiWorld.session], ["kimi", "-r", "session_../../x"],
-      ["kimi", "-r", KimiWorld.session, "--yolo"], ["kimi", "-r", "2ce610f7"],
-    ] {
-      #expect(KimiParsers.resumedSession(argv) == nil, "\(argv)")
-    }
   }
 
   @Test func aPlainTerminalShowsKimiWithItsSession() async throws {
     let world = try KimiWorld()
-    try world.lock()
+    try world.open()
     let pid = KimiWorld.pid
     let runner = FakeCommandRunner { request in
       switch request.executable {
@@ -119,8 +108,8 @@ struct KimiProcessTests {
     )
     let row = try #require(try await plain.discover().first)
     #expect(row.agent == "kimi" && row.agentSessionID == KimiWorld.session)
-    #expect(row.title == "Fix the login redirect" && row.model == SessionModel(name: "k3", effort: "high"))
+    #expect(row.title == "plain hello" && row.model?.name == "fixture-model")
     #expect(row.capabilities == [.readTranscript])
-    #expect(try await plain.transcript(sessionID: row.id, limit: 10).count == 5)
+    #expect(try await plain.transcript(sessionID: row.id, limit: 50).count == 12)
   }
 }

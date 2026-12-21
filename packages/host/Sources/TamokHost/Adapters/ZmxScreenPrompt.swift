@@ -68,7 +68,10 @@ struct ScreenPrompt: Sendable {
   func apply(to summary: inout SessionSummary) {
     // Screen-parsed, so uncertain. Dated when first seen: a hook signal from before the dialog opened
     // does not hide it, a later one (or a held hook permission) wins in the registry.
-    summary.state = .needsYou(reason: .question)
+    // The screen cannot tell an approval from a question. The agent's own record can.
+    if summary.state != .needsYou(reason: .permission) {
+      summary.state = .needsYou(reason: .question)
+    }
     summary.statusSource = .heuristic
     summary.pendingPermission = permission
     summary.capabilities.insert(.answerPermission)

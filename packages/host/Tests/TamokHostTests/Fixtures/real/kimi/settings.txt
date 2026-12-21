@@ -1,0 +1,30 @@
+ ❯ slow answer
+
+ $ echo "<a>" && false
+   <a>
+
+ ──────────────────────────────────────────────────────────────────────
+  Settings
+  ↑↓ navigate · ←→ page · Enter select · Esc cancel
+
+   ❯ Model
+     Switch the active model and thinking mode.
+     Permission
+     Choose how tool actions are approved.
+     Theme
+     Change the terminal UI theme.
+     TUI mode
+     Choose the regular or fullscreen layout.
+     Tool call density
+     Choose how much of each tool call the transcript shows.
+     Thinking folding
+     Choose whether to fold finished thinking.
+     Copy on select
+     Choose whether selecting text in fullscreen mode copies it.
+     Scroll speed
+     Choose how many lines the mouse wheel scrolls in fullscreen mode.
+
+  Page 1/2
+ ──────────────────────────────────────────────────────────────────────
+ fixture-model  /work/shop                    /init: generate AGENTS.md
+                                                 context: 1% (60/97.7k)

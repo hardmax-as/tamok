@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- Added a preview of **Kimi Code** (`kimi`) support, built from its source and not yet tried with a real Kimi: sessions in rosta, tmux, zmx, Zellij, WezTerm, kitty, cmux, Rex or a plain terminal show as Kimi with title, model, state and chat. The phone can reply and interrupt wherever Tamok can type, so not in a plain terminal. Approvals and questions are answered in the live terminal. Tamok does not start or resume Kimi yet.
+- Added **Kimi Code** (`kimi` 2.9 and later): sessions in rosta, tmux, zmx, Zellij, WezTerm, kitty, cmux, Rex or a plain terminal show as Kimi with title, model, state and chat. The phone can reply and interrupt wherever Tamok can type, so not in a plain terminal. Tamok does not type while one of Kimi's prompts or panels is open; answer those in the terminal. It does not start or resume Kimi yet. Tested with Kimi 2.10.2 and a stand-in for the model, not with a Kimi account.
+- When an agent in rosta reports that it needs an approval, the iPhone now says **Needs approval**. Before, it could say **Has a question**.
 
 ## 0.3.6
 
