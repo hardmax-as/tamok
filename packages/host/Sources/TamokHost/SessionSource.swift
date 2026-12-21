@@ -31,6 +31,8 @@ public protocol SessionSource: Sendable {
   func terminalHistory(sessionID: String) async throws -> TerminalHistory?
   func terminalHistory(sessionID: String, before: TerminalHistoryCursor?) async throws -> TerminalHistory?
   func screen(sessionID: String) async throws -> ScreenSnapshot?
+  /// A screen captured after this call started, for sources whose `screen` can join a read already in flight.
+  func freshScreen(sessionID: String) async throws -> ScreenSnapshot?
   /// A fresh, bounded screen for the last check before terminal input. Nil means the check failed.
   func inputScreen(sessionID: String) async throws -> String?
   /// Pastes `text` (bracketed paste where the terminal supports it) and then presses Enter.
@@ -61,6 +63,10 @@ public protocol SessionSource: Sendable {
 }
 
 public extension SessionSource {
+  func freshScreen(sessionID: String) async throws -> ScreenSnapshot? {
+    try await screen(sessionID: sessionID)
+  }
+
   func inputScreen(sessionID: String) async throws -> String? {
     try await screen(sessionID: sessionID)?.vt
   }

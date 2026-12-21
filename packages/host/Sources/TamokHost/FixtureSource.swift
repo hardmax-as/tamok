@@ -292,7 +292,7 @@ extension FixtureSource {
     transcripts[sessionID, default: []].append(entry)
   }
 
-  /// A small VT screen: clear, a colored header, the last lines of the conversation, a prompt.
+  /// A small VT screen: clear, a colored header, the last lines of the conversation, the input line.
   private func render(_ session: SessionSummary) -> String {
     let esc = "\u{1B}["
     if let screen = screens[session.id] {
@@ -300,8 +300,8 @@ extension FixtureSource {
       return "\(esc)2J\(esc)H" + screen.replacingOccurrences(of: "\n", with: "\r\n")
     }
     let buffer = session.id == "auth" && session.capabilities.contains(.readTerminalHistory) ? "\(esc)?1049h" : ""
-    let typed = inputLines[session.id].flatMap { $0.isEmpty ? nil : ["❯ " + $0] } ?? []
-    let active = FixtureDemo.displayLines(session, entries: transcripts[session.id] ?? [], styled: true) + typed
+    let active = FixtureDemo.displayLines(session, entries: transcripts[session.id] ?? [], styled: true)
+      + FixtureDemo.composerLines(session, typed: inputLines[session.id] ?? "")
     return buffer + "\(esc)2J\(esc)H" + active.joined(separator: "\r\n")
   }
 }

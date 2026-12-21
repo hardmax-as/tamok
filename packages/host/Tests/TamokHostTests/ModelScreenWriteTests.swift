@@ -116,9 +116,10 @@ private actor SlowModelScreenSource: SessionSource {
     if sent {
       try await Task.sleep(for: .milliseconds(3100))
     }
-    return ScreenSnapshot(
+    return try ScreenSnapshot(
       sessionId: sessionID, columns: 80, rows: 24,
-      vt: sent ? "Model changed to gpt-6-sol high for this session only" : "",
+      vt: sent ? "Model changed to gpt-6-sol high for this session only"
+        : Fixture.text("real/screens/codex-input-hint.txt"),
       capturedAt: Date()
     )
   }

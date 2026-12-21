@@ -190,6 +190,23 @@ public enum FixtureDemo {
     lines.append("\(sgr("2"))╭─ \(session.state == .working ? "working…" : "ready")\(sgr("0"))")
     return lines
   }
+
+  /// The agent's input line as the real CLI draws it (`Fixtures/real/screens/*-input-*.txt`). A prompt replaces it.
+  static func composerLines(_ session: SessionSummary, typed: String) -> [String] {
+    guard session.pendingPermission == nil else { return typed.isEmpty ? [] : ["❯ " + typed] }
+    let faint = "\u{1B}[2m"
+    let reset = "\u{1B}[0m"
+    let draft = typed.split(separator: "\n", omittingEmptySubsequences: false).joined(separator: "\r\n  ")
+    switch session.agent {
+    case "claude":
+      let rule = String(repeating: "─", count: 80)
+      return [rule, "❯\u{A0}" + draft, rule]
+    case "codex":
+      return ["", "› " + (typed.isEmpty ? "\(faint)Ask Codex to do anything\(reset)" : draft)]
+    default:
+      return typed.isEmpty ? [] : ["❯ " + draft]
+    }
+  }
 }
 
 extension SessionSummary {
