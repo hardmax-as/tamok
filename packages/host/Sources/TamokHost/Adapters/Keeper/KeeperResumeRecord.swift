@@ -95,6 +95,18 @@ struct KeeperResumeRecord {
     digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
   }
 
+  /// The record in an opened pane directory.
+  static func read(in pane: Int32) -> Self? {
+    let fd = openat(pane, "resume.v1", O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+    guard fd >= 0 else { return nil }
+    let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    var info = stat()
+    guard fstat(fd, &info) == 0, info.st_mode & (S_IFMT | 0o777) == S_IFREG | 0o600,
+          info.st_uid == geteuid(), info.st_size <= 16384,
+          let bytes = try? handle.read(upToCount: 16385) else { return nil }
+    return Self(bytes)
+  }
+
   func matchesExecutable(_ name: String) -> Bool {
     let url = URL(fileURLWithPath: name)
     guard name.hasPrefix("/"), let canonical = FileAccessPolicy.realPath(name) else { return false }

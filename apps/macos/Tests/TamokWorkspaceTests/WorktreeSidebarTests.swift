@@ -108,7 +108,7 @@ struct WorktreeSidebarTests {
   }
 
   @Test func agentMarksUseTheBundledPhoneArtwork() {
-    for mark in [AgentIdentity.Mark.claude, .codex, .opencode, .gemini, .pi] {
+    for mark in [AgentIdentity.Mark.claude, .codex, .opencode, .gemini, .pi, .kimi] {
       #expect(SidebarAgentMark.image(mark) != nil, "\(mark)")
     }
     #expect(SidebarAgentMark.image(.shell) == nil)

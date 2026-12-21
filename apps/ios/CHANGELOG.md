@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Kimi Code** (preview, not yet tried with a real Kimi): sessions now have their own name and icon. With an updated Mac host they also show title, model, state and chat, and you can reply and interrupt. Kimi's approvals and questions are answered in the live terminal.
+
 ## 1.0.8
 
 - Added a delivery status to every message you send. **Delivered** shows with a quiet check mark, and when an answer is lost on a bad network the app looks it up by itself once the Mac is back. A message that was not sent gives the reason with **Retry**, **Edit** and **Dismiss**, and Dismiss can be undone. When nobody can say whether it arrived, Tamok tells you that instead of guessing, and warns before you send it again. It never resends without a tap.

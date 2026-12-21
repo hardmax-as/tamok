@@ -27,7 +27,7 @@ nonisolated struct WorkspaceFeedbackDiagnostics: Codable, Equatable, Sendable {
   static let maxMailtoBodyCharacters = 3200
   static let supportEmailAddress = "support@hardmax.no"
   static let allowedAdapters = Set([
-    "claude", "codex", "gemini", "opencode", "pi", "orca",
+    "claude", "codex", "gemini", "opencode", "pi", "kimi", "orca",
     "zmx", "tmux", "herdr", "rex", "plain", "keeper",
   ])
 
@@ -97,6 +97,7 @@ nonisolated struct WorkspaceFeedbackDiagnostics: Codable, Equatable, Sendable {
     case .gemini: "gemini"
     case .opencode: "opencode"
     case .pi: "pi"
+    case .kimi: "kimi"
     case .shell, .other, nil: nil
     }
   }

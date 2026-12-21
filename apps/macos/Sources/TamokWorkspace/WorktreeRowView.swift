@@ -85,6 +85,7 @@ struct WorktreeRowStatus: Equatable {
     case .opencode: "OpenCode"
     case .gemini: "Gemini"
     case .pi: "Pi"
+    case .kimi: "Kimi"
     case .shell: "Shell"
     case .other: "Agent"
     }
@@ -270,7 +271,7 @@ struct SidebarAgentMark: View {
   }
 
   static func image(_ mark: AgentIdentity.Mark, scheme _: ColorScheme = .dark) -> CGImage? {
-    guard [.claude, .codex, .opencode, .gemini, .pi].contains(mark) else { return nil }
+    guard [.claude, .codex, .opencode, .gemini, .pi, .kimi].contains(mark) else { return nil }
     let name = mark.imageName
     if let cached = cache[name] {
       return cached
@@ -304,7 +305,7 @@ extension LocalWorkspace {
       guard matchesFolder || matchesWorking else { continue }
       let detected = LocalLiveAgents.shared.mark(for: shell.id)
       let mark = detected ?? (canStart ? shell.mark : nil)
-      if let mark, [.claude, .codex, .opencode, .gemini, .pi].contains(mark), !marks.contains(mark) {
+      if let mark, [.claude, .codex, .opencode, .gemini, .pi, .kimi].contains(mark), !marks.contains(mark) {
         marks.append(mark)
       }
     }
@@ -333,7 +334,7 @@ extension Workspace {
       for session in host.store.sessions.values {
         guard let cwd = session.cwd, pathSet.contains(LocalWorkspace.normalizedSidebarPath(cwd)) else { continue }
         let mark = AgentIdentity(session: session).mark
-        if [.claude, .codex, .opencode, .gemini, .pi].contains(mark), !marks.contains(mark) {
+        if [.claude, .codex, .opencode, .gemini, .pi, .kimi].contains(mark), !marks.contains(mark) {
           marks.append(mark)
         }
       }

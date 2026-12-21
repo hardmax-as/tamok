@@ -9,6 +9,7 @@ public enum AgentKind: String, Equatable, Sendable {
   case opencode
   case gemini
   case pi
+  case kimi
 }
 
 /// What an agent enricher (Claude Code, Codex) knows about one running agent process.
@@ -135,7 +136,7 @@ public enum AgentProcessFinder {
   }
 
   /// Recognises claude (native binary, version-named binary or npm `node …/claude`), codex, opencode and
-  /// interactive Antigravity (`agy`).
+  /// interactive Antigravity (`agy`), Pi and Kimi Code.
   public static func agent(of command: String) -> AgentKind? {
     let exe = executable(of: command)
     switch exe {
@@ -144,6 +145,7 @@ public enum AgentProcessFinder {
     case "opencode": return .opencode
     case "agy": return GeminiParsers.isInteractive(command) ? .gemini : nil
     case "pi": return PiParsers.isInteractive(command) ? .pi : nil
+    case _ where KimiParsers.isTitle(exe): return KimiParsers.isInteractive(command) ? .kimi : nil
     default: break
     }
     if versionName.withLock({ exe.wholeMatch(of: $0) != nil }) {
@@ -172,7 +174,7 @@ public enum AgentProcessFinder {
     if PiParsers.isScriptPath(script) {
       return PiParsers.isInteractive(command) ? .pi : nil
     }
-    return nil
+    return KimiParsers.isInteractive(command) ? .kimi : nil
   }
 
   public static func find(root: Int32, in table: ProcessTable) -> AgentProcessMatch {
@@ -180,7 +182,8 @@ public enum AgentProcessFinder {
   }
 
   static func find(
-    root: Int32, in table: ProcessTable, foreground: (Int32, Int32) -> Bool?
+    root: Int32, in table: ProcessTable, foreground: (Int32, Int32) -> Bool?,
+    kimiTerminal: (Int32) -> Bool? = KimiTerminal.isInteractive
   ) -> AgentProcessMatch {
     var shell = root
     var current: Int32? = root
@@ -193,7 +196,10 @@ public enum AgentProcessFinder {
     guard let foreground = current, let entry = table.entries[foreground] else {
       return AgentProcessMatch(shellPid: shell, foregroundPid: nil, agent: nil)
     }
-    let rich = agent(of: entry.command)
+    var rich = agent(of: entry.command)
+    if rich == .kimi, kimiTerminal(foreground) == false {
+      rich = nil
+    }
     let extended = rich == nil ? AgentCatalog.matchExtended(command: entry.command)?.id : nil
     return AgentProcessMatch(shellPid: shell, foregroundPid: foreground, agent: rich, catalogAgent: extended)
   }
@@ -204,7 +210,7 @@ public enum AgentProcessFinder {
     var candidates = children
     if children.contains(where: {
       let kind = agent(of: $0.command)
-      return kind == .codex || kind == .gemini
+      return kind == .codex || kind == .gemini || kind == .kimi
     }) {
       let jobs = children.map { (child: $0, active: foreground($0.pid, shell)) }
       if jobs.contains(where: { $0.active != nil }) {

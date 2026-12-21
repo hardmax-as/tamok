@@ -32,19 +32,22 @@ struct TerminalAgentScan: Sendable {
   let codex: CodexEnricher
   let gemini: GeminiEnricher
   let pi: PiEnricher
+  let kimi: KimiEnricher
 
   init(
     inspector: ProcessInspector,
     claude: ClaudeCodeEnricher,
     codex: CodexEnricher,
     gemini: GeminiEnricher = GeminiEnricher(),
-    pi: PiEnricher = PiEnricher()
+    pi: PiEnricher = PiEnricher(),
+    kimi: KimiEnricher = KimiEnricher()
   ) {
     self.inspector = inspector
     self.claude = claude
     self.codex = codex
     self.gemini = gemini
     self.pi = pi
+    self.kimi = kimi
   }
 
   /// `roots` are the processes the multiplexer started per session (zmx: `login`; tmux: `pane_pid`).
@@ -55,8 +58,11 @@ struct TerminalAgentScan: Sendable {
     return await scan(table: inspector.snapshot(), roots: roots, mode: mode)
   }
 
-  /// The same walk on a snapshot the caller already took (Zellij finds its roots in it).
-  func scan(table: ProcessTable, roots: [Int32], mode: CodexDiscoveryMode = .standard) async -> Result {
+  /// The same walk on a snapshot the caller already took (Zellij finds its roots in it). `kimiSessions` are the
+  /// sessions Kimi processes reported to a keeper, by pid.
+  func scan(
+    table: ProcessTable, roots: [Int32], mode: CodexDiscoveryMode = .standard, kimiSessions: [Int32: String] = [:]
+  ) async -> Result {
     if roots.contains(where: { table.entries[$0] == nil }) {
       DiscoveryCoverage.incomplete()
     }
@@ -71,6 +77,10 @@ struct TerminalAgentScan: Sendable {
     enrichments.merge(geminiResult.enrichments) { _, new in new }
     let piEnrichments = await scanPi(matches: matches, table: table, cwds: cwds)
     enrichments.merge(piEnrichments) { _, new in new }
+    let kimiProcesses = matches.compactMap {
+      KimiProcess(match: $0, table: table, cwd: cwds[$0.agentPid ?? $0.shellPid], reported: kimiSessions)
+    }
+    await enrichments.merge(kimi.enrich(processes: kimiProcesses)) { _, new in new }
     for pid in claudePids {
       DiscoveryCoverage.current?.observe(agent: .claude, pid: pid, id: enrichments[pid]?.agentSessionID)
     }

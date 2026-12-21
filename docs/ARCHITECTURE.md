@@ -9,12 +9,12 @@
 ┌──────────────────────────────────────────────────────────┐        ┌──────────────────────────┐
 │ Tamok Workspace (macOS) · rosta · tmux · zmx · Zellij    │        │ Tamok iOS app (SwiftUI)   │
 │  WezTerm · kitty · cmux · herdr · Rex · OpenCode · Pi    │        │  session list / detail   │
-│  Claude Code · Codex · Antigravity (Gemini) · shells     │        │  chat · terminal · diff  │
+│  Claude Code · Codex · Antigravity (Gemini) · Kimi       │        │  chat · terminal · diff  │
 │        ▲ read: files, CLIs, sockets      ▲ hooks (Unix)  │        │  approval cards          │
 │        │ write: only on a client tap     │               │        │  composer (+ voice)      │
 │ ┌──────┴─────────────────────────────────┴─────────────┐ │  WS    │                          │
 │ │ tamok-host (bundled LaunchAgent or standalone)        │◄├────────┤  Keychain: host pairing  │
-│ │  16 session adapters + 5 rich agent adapters          │ │tailnet │  Live Activity, widgets  │
+│ │  16 session adapters + 6 rich agent adapters          │ │tailnet │  Live Activity, widgets  │
 │ │  session registry + status model (event-sourced)     │ │ only   └────────────▲─────────────┘
 │ │  API: WebSocket (snapshot + deltas), HTTP for pair   │ │                     │ APNs push
 │ │  auth: tailscale whois → allow-listed login          │ │                     │ (metadata only)
@@ -47,6 +47,14 @@
     3. agent state files (`~/.claude/sessions/<pid>.json` `status`);
     4. transcript heuristics, last and flagged as such.
   - Every transition is an event with a monotonic sequence number.
+  - Kimi Code: the process sets its title to `kimi-code`, which hides its arguments, so the host counts it as the
+    TUI only once its terminal has been in raw mode (`KimiProcessTests`). It is matched to a session by pid, never
+    by folder: the lock file it holds in `~/.kimi-code/locks/sessions` while it works, or the `kimi -r <session>`
+    command it reports to rosta (OSC 7577, `KimiRostaTests`). The locks are sampled every second while a Kimi runs.
+    An idle process keeps the session it was last seen in while it cannot have changed unseen; otherwise the row
+    has no chat until its next turn (`KimiEnricherTests`). The title comes from `state.json`; state, model and chat
+    come from `agents/main/wire.jsonl` (`KimiWireTests`). The fixtures are written from Kimi's source, not recorded
+    from a real session.
   - Subagents: the main agent can end its turn while subagents (Claude Code's Agent tool, often in the
     background) still run. The host counts them from `SubagentStart`/`SubagentStop`, the subagents' own hook
     events and the running `background_tasks` of a main `Stop`, and sends the count as the optional

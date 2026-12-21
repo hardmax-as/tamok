@@ -10,7 +10,7 @@ nonisolated extension LocalTitleProcess {
       return true
     }
     let suppressed: Set = [
-      "codex-service", "opencode-command", "pi-command", "agy-command", "gemini-command",
+      "codex-service", "opencode-command", "pi-command", "agy-command", "gemini-command", "kimi-command",
     ]
     return !suppressed.contains(executable)
   }
@@ -20,7 +20,6 @@ nonisolated extension LocalTitleProcess {
   static func classify(executablePath: String, arguments: [String]?) -> Classification {
     let url = URL(filePath: executablePath)
     let base = url.lastPathComponent
-    let parent = url.deletingLastPathComponent()
     switch base {
     case "codex":
       return classifyCodex(arguments: arguments)
@@ -34,21 +33,29 @@ nonisolated extension LocalTitleProcess {
       return classifyAgy(arguments: arguments)
     case "gemini":
       return classifyGemini(arguments: arguments)
+    case "kimi":
+      return classifyKimi(arguments: arguments)
     case "node", "bun", "python", "python3", "uv":
       return classifyScriptRunner(base: base, arguments: arguments)
     default:
-      let versionedClaude = (parent.lastPathComponent == "versions" &&
-        parent.deletingLastPathComponent().lastPathComponent == "claude") || isSemver(base)
-      if versionedClaude {
-        return Classification(executable: "claude", agent: .claude, resumedGeminiID: nil)
-      }
-      if let command = arguments?.joined(separator: " "),
-         let extended = AgentCatalog.matchExtended(command: command)
-      {
-        return Classification(executable: extended.id, agent: .other, resumedGeminiID: nil)
-      }
-      return Classification(executable: base, agent: nil, resumedGeminiID: nil)
+      return classifyOther(url, arguments: arguments)
     }
+  }
+
+  private static func classifyOther(_ url: URL, arguments: [String]?) -> Classification {
+    let base = url.lastPathComponent
+    let parent = url.deletingLastPathComponent()
+    let versionedClaude = (parent.lastPathComponent == "versions" &&
+      parent.deletingLastPathComponent().lastPathComponent == "claude") || isSemver(base)
+    if versionedClaude {
+      return Classification(executable: "claude", agent: .claude, resumedGeminiID: nil)
+    }
+    if let command = arguments?.joined(separator: " "),
+       let extended = AgentCatalog.matchExtended(command: command)
+    {
+      return Classification(executable: extended.id, agent: .other, resumedGeminiID: nil)
+    }
+    return Classification(executable: base, agent: nil, resumedGeminiID: nil)
   }
 
   private static func classifyCodex(arguments: [String]?) -> Classification {
@@ -90,6 +97,35 @@ nonisolated extension LocalTitleProcess {
     return Classification(executable: "gemini", agent: .gemini, resumedGeminiID: nil)
   }
 
+  /// Kimi Code overwrites its argv with the title `kimi-code`, so arguments are only seen while it starts.
+  private static func classifyKimi(arguments: [String]?) -> Classification {
+    guard let arguments, isInteractiveKimi(arguments) else {
+      return Classification(executable: "kimi-command", agent: nil, resumedGeminiID: nil)
+    }
+    return Classification(executable: "kimi", agent: .kimi, resumedGeminiID: nil)
+  }
+
+  private static func isInteractiveKimi(_ arguments: [String]) -> Bool {
+    let flags = Set(["-h", "--help", "-V", "--version", "-p", "--prompt", "--print"])
+    let subcommands = Set([
+      "export", "fork", "provider", "session", "acp", "web", "server", "login", "doctor", "vis", "install-desktop",
+      "app", "migrate", "import-sessions", "upgrade", "update", "help",
+    ])
+    let valueFlags = Set([
+      "-m", "--model", "--output-format", "--skills-dir", "--agent", "--agent-file", "--add-dir", "--file",
+      "--environment", "--environment-cwd", "--worktree-base",
+    ])
+    var index = 1
+    while index < arguments.count {
+      let token = arguments[index]
+      if flags.contains(token) || token.hasPrefix("--prompt=") || token.hasPrefix("__") || subcommands.contains(token) {
+        return false
+      }
+      index += valueFlags.contains(token) ? 2 : 1
+    }
+    return true
+  }
+
   private static func scriptIndex(in arguments: [String]) -> Int? {
     let nonScriptFlags = Set(["-e", "--eval", "-p", "--print", "-v", "--version", "-h", "--help"])
     var index = 1
@@ -110,6 +146,9 @@ nonisolated extension LocalTitleProcess {
   }
 
   private static func classifyScriptRunner(base: String, arguments: [String]?) -> Classification {
+    if base == "node", arguments?.first == "kimi-code" {
+      return Classification(executable: "kimi", agent: .kimi, resumedGeminiID: nil)
+    }
     guard let arguments, let index = scriptIndex(in: arguments) else {
       return Classification(executable: base, agent: nil, resumedGeminiID: nil)
     }
@@ -133,6 +172,9 @@ nonisolated extension LocalTitleProcess {
     }
     if name == "gemini" || script.contains("@google/gemini-cli") {
       return classifyGemini(arguments: forwarded)
+    }
+    if name == "kimi" || script.contains("@moonshot-ai/kimi-code/") {
+      return classifyKimi(arguments: forwarded)
     }
     if let extended = AgentCatalog.matchExtended(command: arguments.joined(separator: " ")) {
       return Classification(executable: extended.id, agent: .other, resumedGeminiID: nil)

@@ -107,6 +107,8 @@ struct FormattingTests {
     #expect(AgentStyle.name(for: "codex") == "Codex")
     #expect(AgentStyle.name(for: "pi") == "Pi")
     #expect(AgentStyle.symbol(for: "pi") == "function")
+    #expect(AgentStyle.name(for: "kimi") == "Kimi")
+    #expect(UIImage(systemName: AgentStyle.symbol(for: "kimi")) != nil)
   }
 
   @Test func statusLabelsNameTheReason() {

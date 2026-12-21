@@ -1,0 +1,15 @@
+● One thing to decide first.
+
+────────────────────────────────────────────────────────────────────────
+ question
+
+ ? Which database should the tests use?
+
+  → [1] SQLite
+        Fast, no server
+    [2] Postgres
+        Same as production
+    [3] Other
+
+  ↑↓ select  1-3 / ↵ choose  esc cancel
+────────────────────────────────────────────────────────────────────────

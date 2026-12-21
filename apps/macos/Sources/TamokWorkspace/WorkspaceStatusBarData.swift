@@ -268,7 +268,7 @@ extension Workspace {
           continue
         }
         let mark = AgentIdentity(session: session).mark
-        let isCodingAgent = [.claude, .codex, .opencode, .gemini, .pi].contains(mark)
+        let isCodingAgent = [.claude, .codex, .opencode, .gemini, .pi, .kimi].contains(mark)
         let folderName = session.cwd.map { URL(filePath: $0, directoryHint: .isDirectory).lastPathComponent }
           ?? host.identity.name
         rows.append(WorkspaceTerminalResourceRow(
@@ -291,7 +291,7 @@ extension Workspace {
   private func activeAgentMark(for shell: LocalShell, in local: LocalWorkspace) -> AgentIdentity.Mark? {
     let detected = LocalLiveAgents.shared.mark(for: shell.id)
     let mark = detected ?? ((local.backend != nil || local.rosta != nil) ? shell.mark : nil)
-    guard let mark, [.claude, .codex, .opencode, .gemini, .pi].contains(mark) else { return nil }
+    guard let mark, [.claude, .codex, .opencode, .gemini, .pi, .kimi].contains(mark) else { return nil }
     return mark
   }
 

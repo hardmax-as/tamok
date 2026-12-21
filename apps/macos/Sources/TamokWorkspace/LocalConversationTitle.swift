@@ -10,6 +10,7 @@ nonisolated enum LocalConversationTitle {
     case .gemini: "Gemini"
     case .opencode: "OpenCode"
     case .pi: "Pi"
+    case .kimi: "Kimi"
     case .shell, .other: nil
     }
   }
@@ -39,6 +40,9 @@ nonisolated enum LocalConversationTitle {
       "pi",
       "pi coding agent",
       "pi cli",
+      "kimi",
+      "kimi code",
+      "kimi code cli",
       "new session",
       "new conversation",
       "new thread",

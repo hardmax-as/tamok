@@ -68,6 +68,7 @@ public actor PlainTerminalSource: SessionSource {
   private let claude: ClaudeCodeEnricher
   private let codex: CodexEnricher
   private let gemini: GeminiEnricher
+  private let kimi: KimiEnricher
   private let worktrees: WorktreeResolver
   private let changeSignal = ChangeSignal()
   /// By raw session id: the agent's own session or thread id, which is what its hooks report.
@@ -84,12 +85,28 @@ public actor PlainTerminalSource: SessionSource {
     worktrees: WorktreeResolver,
     claimed: @escaping @Sendable () -> Set<String> = { [] }
   ) {
+    self.init(
+      runner: runner, claude: claude, codex: codex, gemini: gemini, kimi: KimiEnricher(), worktrees: worktrees,
+      claimed: claimed
+    )
+  }
+
+  init(
+    runner: any CommandRunner,
+    claude: ClaudeCodeEnricher,
+    codex: CodexEnricher,
+    gemini: GeminiEnricher = GeminiEnricher(),
+    kimi: KimiEnricher,
+    worktrees: WorktreeResolver,
+    claimed: @escaping @Sendable () -> Set<String> = { [] }
+  ) {
     self.claimed = claimed
     self.runner = runner
     inspector = ProcessInspector(runner: runner)
     self.claude = claude
     self.codex = codex
     self.gemini = gemini
+    self.kimi = kimi
     self.worktrees = worktrees
   }
 
@@ -123,6 +140,9 @@ public actor PlainTerminalSource: SessionSource {
     }
     if let geminiPids = candidates[.gemini], !geminiPids.isEmpty {
       await discoverGemini(pids: geminiPids, terminals: terminals, into: &fresh)
+    }
+    if let kimiPids = candidates[.kimi], !kimiPids.isEmpty {
+      await discoverKimi(pids: kimiPids, terminals: terminals, into: &fresh)
     }
     records = fresh
     var summaries: [SessionSummary] = []
@@ -167,6 +187,18 @@ public actor PlainTerminalSource: SessionSource {
       )
     }
     for (pid, enrichment) in await gemini.enrich(processes: processes, openIDs: openIDs) {
+      fresh[enrichment.agentSessionID ?? "pid-\(pid)"] = Record(pid: pid, enrichment: enrichment)
+    }
+  }
+
+  private func discoverKimi(pids: [Int32], terminals: [TerminalProcess], into fresh: inout [String: Record]) async {
+    let pids = pids.filter { KimiTerminal.isInteractive($0) != false }
+    let cwds = await inspector.cwds(of: pids)
+    let processes = pids.map { pid in
+      let children = terminals.filter { $0.ppid == pid && KimiParsers.isInteractive($0.command) }.map(\.pid)
+      return KimiProcess(pid: pid, pids: [pid] + children, cwd: cwds[pid])
+    }
+    for (pid, enrichment) in await kimi.enrich(processes: processes) {
       fresh[enrichment.agentSessionID ?? "pid-\(pid)"] = Record(pid: pid, enrichment: enrichment)
     }
   }

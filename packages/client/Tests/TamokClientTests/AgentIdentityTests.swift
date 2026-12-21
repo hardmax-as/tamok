@@ -12,6 +12,7 @@ struct AgentIdentityTests {
       ("OpenCode", "OpenCode", .opencode), ("gemini", "Gemini", .gemini),
       ("Antigravity", "Gemini", .gemini), ("agy", "Gemini", .gemini),
       ("pi", "Pi", .pi), ("pi-coding-agent", "Pi", .pi),
+      ("kimi", "Kimi", .kimi), ("kimi-code", "Kimi", .kimi),
       ("shell", "Shell", .shell), ("zsh", "Shell", .shell),
       ("Small Helper", "Small Helper", .other), ("codex-wrapper", "codex-wrapper", .other),
       ("  ", "Agent", .other),

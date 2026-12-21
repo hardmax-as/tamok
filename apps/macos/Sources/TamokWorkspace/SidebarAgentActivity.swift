@@ -141,7 +141,7 @@ extension Workspace {
         let detected = LocalLiveAgents.shared.mark(for: shell.id)
         let hosted = loopback.map { AgentIdentity(session: $0).mark }
         if let mark = detected ?? (local.canStart ? shell.mark : nil) ?? hosted,
-           [.claude, .codex, .opencode, .gemini, .pi].contains(mark)
+           [.claude, .codex, .opencode, .gemini, .pi, .kimi].contains(mark)
         {
           marks.insert(mark)
         }
@@ -154,7 +154,7 @@ extension Workspace {
           where predicate(session.sidebarState)
         {
           let mark = AgentIdentity(session: session).mark
-          if [.claude, .codex, .opencode, .gemini, .pi].contains(mark) {
+          if [.claude, .codex, .opencode, .gemini, .pi, .kimi].contains(mark) {
             marks.insert(mark)
           }
         }

@@ -18,7 +18,7 @@ from http.client import HTTPConnection
 
 SPARKLE = "@rpath/Sparkle.framework/Versions/B/Sparkle"
 MARK_NAMES = (
-    "claude", "codex", "gemini", "opencode", "other", "pi", "shell",
+    "claude", "codex", "gemini", "kimi", "opencode", "other", "pi", "shell",
 )
 DISALLOWED_CRYPTO_SYMBOLS = ("CNIOBoringSSL", "CCryptoBoringSSL", "CryptoExtras", "BORINGSSL")
 
