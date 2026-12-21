@@ -127,7 +127,7 @@ struct BackgroundSendTests {
     #expect(item.state == .unconfirmed && item.canCheckReceipt)
     #expect(harness.model.draft.isEmpty)
     harness.client.receiptKnown = known
-    await harness.model.retry(item.id)
+    await harness.model.lookUpReceipt(item)
     #expect(harness.client.calls == [.text("Once", "s1"), .receipt(item.requestId)])
     #expect(item.state == (known ? .delivered : .unconfirmed))
   }
@@ -158,7 +158,7 @@ struct BackgroundSendTests {
     }
     let refusal = ConnectionError.server(WireError(code: code, message: "Review the prompt.", noSessionInput: true))
     client.nextError = refusal
-    await model.retry(item.id)
+    await model.lookUpReceipt(item)
     #expect(client.calls == sendCalls + [.receipt(original)])
     #expect(item.state == (code == .stalePrompt ? .needsAttention : .failed))
     #expect(item.receiptRefusal == refusal.message)
@@ -180,7 +180,7 @@ struct BackgroundSendTests {
     let original = item.requestId
     let reason = "Escape was sent. Check the session before sending again."
     client.nextError = .server(WireError(code: .refused, message: reason, noSessionInput: false))
-    await model.retry(item.id)
+    await model.lookUpReceipt(item)
     #expect(item.state == .unconfirmed && !item.canRetry && item.receiptRefusal == reason)
     #expect(item.requestId == original && model.draft.isEmpty)
     await model.retry(item.id)
@@ -202,7 +202,7 @@ struct BackgroundSendTests {
     let item = try #require(harness.model.outbox.first)
     let original = item.requestId
     harness.client.nextError = error
-    await harness.model.retry(item.id)
+    await harness.model.lookUpReceipt(item)
     #expect(harness.client.calls == [.text("Once", "s1"), .receipt(original)])
     #expect(item.state == .unconfirmed && item.canCheckReceipt && item.requestId == original)
     #expect(item.receiptRefusal == nil && harness.model.draft.isEmpty)

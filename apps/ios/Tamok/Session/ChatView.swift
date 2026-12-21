@@ -27,8 +27,7 @@ struct ChatView: View {
   var dismissKeyboard: () -> Void = {}
   var outbox: [OutgoingMessage] = []
   var deliveredIDs: Set<String> = []
-  var retry: (String) -> Void = { _ in }
-  var dismiss: ((String) -> Void)?
+  var delivery = DeliveryActions()
   var questionCard: ApprovalCard?
   /// Send now on a message waiting in the agent's queue (TAM-184); nil when the agent cannot take it now.
   var sendNow: (() -> Void)?
@@ -73,8 +72,7 @@ struct ChatView: View {
                   open: open,
                   outgoing: outbox.first { $0.id == entry.id },
                   delivered: deliveredIDs.contains(entry.id),
-                  retry: retry,
-                  dismiss: dismiss,
+                  delivery: delivery,
                   sendNow: entry.kind == .queued ? sendNow : nil,
                   isSpeaking: speakingEntryId == entry.id,
                   onSpeak: entry.role == .assistant && entry.kind == nil && onSpeak != nil

@@ -102,6 +102,7 @@ struct OutboxReconciliationTests {
     )
     oldUnconfirmed.state = .unconfirmed
     oldUnconfirmed.canCheckReceipt = true
+    oldUnconfirmed.unknownReceipts = OutgoingMessage.maxUnknownReceipts
     oldUnconfirmed.submittedText = "Old unconfirmed"
     oldUnconfirmed.sentAt = Self.base
 
@@ -157,6 +158,7 @@ struct OutboxReconciliationTests {
     )
     staleItem.state = .unconfirmed
     staleItem.canCheckReceipt = true
+    staleItem.unknownReceipts = OutgoingMessage.maxUnknownReceipts
     staleItem.submittedText = "From yesterday"
     staleItem.sentAt = Self.base
 
