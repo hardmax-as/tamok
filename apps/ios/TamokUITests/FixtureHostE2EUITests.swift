@@ -21,48 +21,6 @@ final class FixtureHostE2EUITests: TimedUITestCase {
     try await host.post("/fixtures/reset")
   }
 
-  /// PLAN "Done when": ≥ 3 sessions from 2 sources, and a status change on screen within 1 s.
-  func testInboxListsFixtureSessionsFromTwoSourcesAndShowsAStatusChangeWithinOneSecond() async throws {
-    // Alphabetical agent groups keep the auth row in the same place when its state and activity time change.
-    let app = launchPaired(arguments: ["-inboxMode", "agent", "-inboxSort", "nameAZ", "-TamokAppearance", "light"])
-    for id in ["fixture:auth", "fixture:tests", "fixture:docs", "fixture-herdr:deploy", "fixture-herdr:pick"] {
-      XCTAssertTrue(element(app, "session-\(id)").waitForExistence(timeout: 15), "missing \(id)")
-    }
-    XCTAssertTrue(waitForLive(element(app, "connection-banner")))
-    let row = app.buttons["session-fixture:auth"].firstMatch
-    let probe = FixtureStatusEdge(row: row, inbox: app.scrollViews["inbox"], screen: app.frame)
-    XCTAssertTrue(row.label.contains("Working"))
-    let original = try probe.capture()
-    shot(original.screenshot, "e2e-01-inbox")
-    XCTAssertEqual(original.color, .working, "the auth row's green edge must be on screen before the POST")
-
-    let started = ContinuousClock.now
-    try await host.post("/fixtures/sessions/state", json: ["sessionId": "fixture:auth", "state": "needsYouInput"])
-    let posted = ContinuousClock.now
-    var lowerBound = Duration.zero
-    var frame = try probe.capture()
-    while frame.color != .needsYou, started.duration(to: frame.finished) < .seconds(3) {
-      if frame.color == .working {
-        lowerBound = started.duration(to: frame.started)
-      }
-      frame = try probe.capture()
-    }
-    let upperBound = started.duration(to: frame.finished)
-    shot(frame.screenshot, "e2e-02-status-changed")
-    XCTAssertEqual(frame.color, .needsYou, "no orange edge by \(upperBound), POST took \(started.duration(to: posted))")
-
-    let axStart = ContinuousClock.now
-    let axLabel = row.label
-    let axDuration = axStart.duration(to: .now)
-    XCTAssertTrue(axLabel.contains("Needs you"), axLabel)
-    XCTAssertTrue(probe.isOnEdge(of: row.frame), "the sampled edge must still belong to the auth row")
-    let timing = "POST \(started.duration(to: posted)), visible edge in [\(lowerBound), \(upperBound)], "
-      + "AX lookup \(axDuration)"
-    XCTContext.runActivity(named: timing) { _ in }
-    // Capture and sampling delay widen the interval. Only its conservative upper bound can certify the gate.
-    XCTAssertLessThan(upperBound, .seconds(1), timing)
-  }
-
   /// PLAN "Done when": open → transcript shows the scripted messages; the terminal shows the live screen.
   func testOpenShowsTheScriptedTranscriptAndTheLiveTerminal() async throws {
     let app = launchPaired()
@@ -70,7 +28,7 @@ final class FixtureHostE2EUITests: TimedUITestCase {
     XCTAssertTrue(app.staticTexts["Updating the session cookie handling"].waitForExistence(timeout: 10))
     // The transcript holds an image preview too (TAM-25): the first message may be above the fold.
     let first = app.staticTexts["Move the auth check into a middleware and add tests."]
-    for _ in 0 ..< 4 where !first.exists {
+    ElementReadiness.attempt(4, until: first.exists) {
       element(app, "transcript").swipeDown()
     }
     XCTAssertTrue(first.waitForExistence(timeout: 5))
@@ -364,10 +322,10 @@ extension FixtureHostE2EUITests {
   }
 
   private func shot(_ app: XCUIApplication, _ name: String) {
-    shot(app.screenshot(), name)
+    attach(app.screenshot(), name)
   }
 
-  private func shot(_ screenshot: XCUIScreenshot, _ name: String) {
+  func attach(_ screenshot: XCUIScreenshot, _ name: String) {
     let attachment = XCTAttachment(screenshot: screenshot)
     attachment.name = name
     attachment.lifetime = .keepAlways
@@ -384,7 +342,7 @@ extension FixtureHostE2EUITests {
   }
 
   /// The connection pill reads "<host>, Live, …" while connected.
-  private func waitForLive(_ element: XCUIElement, timeout: TimeInterval = 10) -> Bool {
+  func waitForLive(_ element: XCUIElement, timeout: TimeInterval = 10) -> Bool {
     let predicate = NSPredicate(format: "label CONTAINS %@", ", Live")
     let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
     return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed

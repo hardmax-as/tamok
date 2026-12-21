@@ -13,6 +13,10 @@ struct FixtureStatusEdge {
     let started: ContinuousClock.Instant
     let finished: ContinuousClock.Instant
     let color: EdgeColor
+
+    var duration: Duration {
+      started.duration(to: finished)
+    }
   }
 
   private let screen: CGRect
