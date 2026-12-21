@@ -68,7 +68,7 @@ struct InboxView: View {
         // The title string names the back button; a principal item supplies the compact wordmark.
         .navigationTitle("tamok")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { toolbar }
+        .toolbar { toolbar(searchable: !isEmpty(merged)) }
         .navigationDestination(for: String.self) { key in
           InboxSessionDestination(key: key) { title in
             path.removeAll()
@@ -92,9 +92,7 @@ struct InboxView: View {
     }
     // The presenter must stay outside the expanded header's scroll, opacity and hit-testing changes.
     .sheet(isPresented: $showsConnections) {
-      InboxConnectionSheet(hosts: hosts, isDemo: model.isDemo) {
-        Task { await model.refreshAll() }
-      }
+      InboxConnectionSheet(hosts: hosts, isDemo: model.isDemo, retryAll: model.retryAll)
     }
     .sheet(isPresented: $showsUsageDetails) { UsageDetailsSheet(limits: mergedLimits) }
     .sheet(item: $startDraft) { draft in
@@ -133,7 +131,8 @@ extension InboxView {
     }
   }
 
-  @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+  /// `searchable`: the field filters the list, so without one it is off.
+  @ToolbarContentBuilder private func toolbar(searchable: Bool) -> some ToolbarContent {
     if canBroadcast {
       ToolbarItem(placement: .topBarLeading) {
         Button { showsBroadcast = true } label: {
@@ -151,6 +150,7 @@ extension InboxView {
         Button { toggleSearchField() } label: {
           Label("Search sessions", systemImage: "magnifyingglass")
         }
+        .disabled(!searchable)
         .accessibilityIdentifier("inbox-search-toggle")
         Button { showsSettings = true } label: { Label("Settings", systemImage: "gearshape") }
           .accessibilityIdentifier("settings-button")
@@ -162,12 +162,7 @@ extension InboxView {
     let reveal: (() -> Void)? = headerScroll.searchAboveViewport ? { revealSearch() } : nil
     return InboxHeaderProgress(scroll: headerScroll) { progress in
       InboxHeaderBar(
-        status: InboxHeaderStatus(connections: hosts.map { host in
-          ConnectionPill.make(
-            state: host.store.connection, pairedName: host.name, hostStatus: host.store.hostStatus,
-            latency: host.store.latency, isDemo: model.isDemo, quality: host.store.linkQuality
-          )
-        }),
+        status: InboxHeaderStatus(connections: hosts.map { $0.pill(isDemo: model.isDemo) }),
         progress: progress,
         mode: effectiveModeBinding, showsGroupMenu: headerScroll.controlsAboveViewport,
         showsHostsMode: hosts.count > 1,
@@ -182,21 +177,17 @@ extension InboxView {
     .frame(maxWidth: max(0, pageWidth - (headerScroll.searchAboveViewport && !canBroadcast ? 72 : 128)))
   }
 
+  private func isEmpty(_ merged: MergedInbox) -> Bool {
+    merged.sessions.isEmpty && query.isEmpty && (mode != .folder || !HostedFolderSection.hasGroups(in: hosts))
+  }
+
   @ViewBuilder private func content(_ merged: MergedInbox) -> some View {
-    if merged.sessions.isEmpty, query.isEmpty, mode != .folder || !HostedFolderSection.hasGroups(in: hosts) {
+    if isEmpty(merged) {
       emptyInbox
     } else {
       ScrollView {
         VStack(alignment: .leading, spacing: 0) {
-          expandedHeader
-          CockpitPulseBar(
-            limits: mergedLimits, hosts: hosts,
-            active: scenePhase == .active && path.isEmpty, paused: backdropPaused
-          ) {
-            showsUsageDetails = true
-          }
-          .padding(.bottom, 6)
-          .opacity(anyLive ? 1 : 0.65)
+          pageTop()
           searchAndControls(merged: merged)
           PeriodicRefresh(interval: 30, active: scenePhase == .active && path.isEmpty) {
             folderContent(merged: merged, now: $0)
@@ -262,7 +253,9 @@ extension InboxView {
       HStack(spacing: 6) {
         InboxSearchField(query: $query, focused: $searchFocused)
           .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { searchBounds = $0 }
-        InboxSearchHistoryButton { showsSessionSearch = true }
+        if anyLive {
+          InboxSearchHistoryButton { showsSessionSearch = true }
+        }
         Button("Done") { closeSearchField() }
           .font(.hanken(.footnote, weight: .semibold))
           .foregroundStyle(Palette.inkSecondary)
@@ -335,21 +328,11 @@ extension InboxView {
 
   private var emptyInbox: some View {
     ScrollView {
-      VStack(spacing: 18) {
-        expandedHeader
-        CockpitPulseBar(
-          limits: mergedLimits, hosts: hosts,
-          active: scenePhase == .active && path.isEmpty, paused: backdropPaused
-        ) {
-          showsUsageDetails = true
-        }
-        InboxSearchHistoryButton { showsSessionSearch = true }
-        if HostedFolderSection.supportsGroups(in: hosts) {
-          Button("Manage groups…") { mode = .folder; managesGroups = true }.buttonStyle(.chip)
-        }
-        InboxEmptyState(hosts: hosts).padding(.top, 32)
-      }
-      .padding(.horizontal, 16).padding(.vertical, 10)
+      InboxEmptyPage(
+        hosts: hosts, openHistory: { showsSessionSearch = true },
+        manageGroups: HostedFolderSection.supportsGroups(in: hosts) ? { mode = .folder; managesGroups = true } : nil,
+        top: { pageTop(compact: true) }
+      )
     }
     .onAppear { headerScroll.measuredControls(bottom: nil); headerScroll.measuredSearch(bottom: nil) }
     .scrollPosition($position).trackHeaderOffset(headerScroll).refreshable { await model.refreshAll() }
@@ -369,12 +352,26 @@ extension InboxView {
     }
   }
 
-  private var expandedHeader: some View {
+  /// The wordmark, the machines and the pulse bar, at the same place with and without sessions.
+  @ViewBuilder private func pageTop(compact: Bool = false) -> some View {
+    expandedHeader(compact: compact)
+    CockpitPulseBar(
+      limits: mergedLimits, hosts: hosts,
+      active: scenePhase == .active && path.isEmpty, paused: backdropPaused
+    ) {
+      showsUsageDetails = true
+    }
+    .padding(.bottom, 6)
+    .opacity(anyLive ? 1 : 0.65)
+  }
+
+  private func expandedHeader(compact: Bool) -> some View {
     InboxHeaderProgress(scroll: headerScroll) { progress in
       InboxExpandedHeader(progress: progress) {
-        ConnectionPills(hosts: hosts, isDemo: model.isDemo, showsDetails: $showsConnections)
+        ConnectionPills(hosts: hosts, isDemo: model.isDemo, showsDetails: $showsConnections, compact: compact)
       }
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerScroll.measured(height: $0) }
   }
 }

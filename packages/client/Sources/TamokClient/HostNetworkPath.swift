@@ -138,7 +138,8 @@ extension HostConnection {
   }
 
   /// Ensures connectivity after `.scenePhase == .active`:
-  /// - Pure `.inactive -> .active` transitions (`fromBackground == false`) never drop a live socket.
+  /// - Pure `.inactive -> .active` transitions (`fromBackground == false`) never drop a live socket or an attempt
+  ///   that just started: the process was not suspended, so both still work.
   /// - Background returns (`fromBackground == true`) probe a live socket that has active `inFlight` work with
   ///   a ping instead of killing an active upload; dead sockets fail the ping and reconnect immediately.
   public func ensureConnectedAfterForeground(fromBackground: Bool) async {
@@ -147,7 +148,7 @@ extension HostConnection {
       if isLive {
         return
       }
-      await reconnectNow()
+      await retryNow()
       return
     }
     if isLive, !inFlight.isEmpty, let transport {
@@ -188,8 +189,12 @@ extension HostConnection {
             if path.usedHandoff {
               guard path.connectedRoute == .unavailable else { return }
               if let deadline = path.retryDeadline {
+                // There is a network again: say when the next attempt starts, so Retry is back meanwhile.
+                let next = now().addingTimeInterval((deadline - .now) / .seconds(1))
+                await store.setAttempt(.waiting(until: next, reason: lastFailure ?? ""))
                 try? await Task.sleep(until: deadline, clock: .continuous)
-                guard !Task.isCancelled else { return }
+                // A tap on Retry may have connected on this route already.
+                guard !Task.isCancelled, path.connectedRoute != event.route else { return }
               }
             }
             path.usedHandoff = true

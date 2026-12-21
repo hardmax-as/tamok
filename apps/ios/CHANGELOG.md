@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Added an **Active** filter to the inbox, like Tamok Workspace's sidebar: a green dot and the live number of sessions that are working or need you (or whose subagents are still at work). One tap shows only those sessions in every grouping, with pinning, parking and search; **Clear** shows every session again. The choice is remembered on the device.
+- **Retry** now answers: on the "Can't reach" screen and on a dropped machine's banner it turns into **Connecting…** while the attempt runs, then says why it failed and when Tamok tries again. Tapping again no longer restarts an attempt that is under way, so a slow mobile connection gets the time it needs. Connecting that takes long says so and offers Retry, and a phone without a network says that instead. The wordmark and machine pill stay at the left edge in every state, and search is off while there is nothing to search.
 
 ## 1.0.7
 
