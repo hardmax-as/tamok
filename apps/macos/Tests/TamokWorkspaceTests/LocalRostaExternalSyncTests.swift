@@ -16,43 +16,13 @@ struct LocalRostaExternalSyncTests {
     try? FileManager.default.removeItem(at: root)
   }
 
-  private func makeExecutable(_ script: String, at url: URL) throws {
-    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-    try Data(script.utf8).write(to: url)
-    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
-  }
-
-  private func listenSocket(at path: String) throws -> Int32 {
-    let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-    try #require(fd >= 0)
-    var address = sockaddr_un()
-    address.sun_family = sa_family_t(AF_UNIX)
-    address.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
-    withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: path.utf8) }
-    let bound = withUnsafePointer(to: &address) { pointer in
-      pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-        Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
-      }
-    }
-    guard bound == 0, Darwin.listen(fd, 4) == 0 else {
-      close(fd)
-      throw CocoaError(.fileWriteUnknown)
-    }
-    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
-    return fd
-  }
-
   private func writeSessionMeta(
     dir: URL, cwd: String, command: String? = nil, title: String? = nil
   ) throws {
     let meta = command.map { "{\"cwd\":\"\(cwd)\",\"command\":\"\($0)\"}" } ?? "{\"cwd\":\"\(cwd)\"}"
-    let metaURL = dir.appending(path: "meta.json")
-    try Data(meta.utf8).write(to: metaURL)
-    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: metaURL.path)
+    try RostaTestFiles.writePrivate(meta, to: dir.appending(path: "meta.json"))
     if let title {
-      let labelsURL = dir.appending(path: "labels.json")
-      try Data("{\"title\":\"\(title)\"}".utf8).write(to: labelsURL)
-      try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: labelsURL.path)
+      try RostaTestFiles.writePrivate("{\"title\":\"\(title)\"}", to: dir.appending(path: "labels.json"))
     }
   }
 
@@ -61,21 +31,21 @@ struct LocalRostaExternalSyncTests {
   ) throws -> (LocalShell, [Int32]) {
     var openFDs: [Int32] = []
     let extDir = try LocalRosta.reserveSessionDirectory(named: "agent-worker-1", in: rostaSessions)
-    try openFDs.append(listenSocket(at: extDir.appending(path: "keeper.v1").path))
+    try openFDs.append(RostaTestFiles.listen(at: extDir.appending(path: "keeper.v1").path))
     try writeSessionMeta(dir: extDir, cwd: subDir.path, command: "claude", title: "Agent Worker")
 
     let otherSessDir = try LocalRosta.reserveSessionDirectory(named: "outside-sess", in: rostaSessions)
-    try openFDs.append(listenSocket(at: otherSessDir.appending(path: "keeper.v1").path))
+    try openFDs.append(RostaTestFiles.listen(at: otherSessDir.appending(path: "keeper.v1").path))
     try writeSessionMeta(dir: otherSessDir, cwd: otherDir.path)
 
     let deadDir = try LocalRosta.reserveSessionDirectory(named: "dead-sess", in: rostaSessions)
-    try close(listenSocket(at: deadDir.appending(path: "keeper.v1").path))
+    try close(RostaTestFiles.listen(at: deadDir.appending(path: "keeper.v1").path))
     try writeSessionMeta(dir: deadDir, cwd: repoDir.path)
 
     var existing = LocalShell(id: UUID(), folder: repoDir.path, backend: .rosta)
     let existingDir = try LocalRosta.reserveSessionDirectory(named: existing.name, in: rostaSessions)
     let existingSock = existingDir.appending(path: "keeper.v1").path
-    try openFDs.append(listenSocket(at: existingSock))
+    try openFDs.append(RostaTestFiles.listen(at: existingSock))
     existing.socket = try #require(SocketIdentity(existingSock) as SocketIdentity?)
     return (existing, openFDs)
   }
@@ -92,8 +62,8 @@ struct LocalRostaExternalSyncTests {
     try FileManager.default.createDirectory(at: otherDir, withIntermediateDirectories: true)
     let rostaSessions = root.appending(path: "rosta", directoryHint: .isDirectory)
     let attachLog = root.appending(path: "attach.log")
-    try makeExecutable("#!/bin/sh\nexit 0\n", at: root.appending(path: ".local/bin/tamok-keeper"))
-    try makeExecutable(
+    try RostaTestFiles.makeExecutable("#!/bin/sh\nexit 0\n", at: root.appending(path: ".local/bin/tamok-keeper"))
+    try RostaTestFiles.makeExecutable(
       "#!/bin/sh\necho \"$*\" >> '\(attachLog.path)'\n",
       at: root.appending(path: ".local/bin/tamok-host")
     )

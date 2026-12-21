@@ -4,8 +4,13 @@ import UIKit
 /// Read-only `UITextView` wrapper that gives chat messages true native iOS word-and-range text selection
 /// (draggable blue handles, Copy, Select All, Look Up, Translate, Share) without letting a parent
 /// `.contextMenu` swallow long-presses on the text itself.
+///
+/// The text is styled for the Dynamic Type size in SwiftUI's environment, not the text view's own traits, so it
+/// scales exactly like the SwiftUI text around it, including under a `.dynamicTypeSize(...)` clamp, and is restyled
+/// in the same update when that size changes (`SelectableTextDynamicTypeTests`).
 struct SelectableTextView: UIViewRepresentable {
-  let attributedText: NSAttributedString
+  /// Builds the styled text with fonts scaled for a trait collection that carries the content size category.
+  private let styledText: (UITraitCollection) -> NSAttributedString
   var expandsWidth = true
   var isHeader = false
   var accessibilityIdentifierValue: String?
@@ -21,11 +26,10 @@ struct SelectableTextView: UIViewRepresentable {
     accessibilityIdentifier: String? = nil,
     accessibilityValue: String? = nil
   ) {
-    let font = Typography.uiFont(style, size: size, weight: weight)
-    attributedText = NSAttributedString(
-      string: text,
-      attributes: [.font: font, .foregroundColor: color]
-    )
+    styledText = { traits in
+      let font = Typography.uiFont(style, size: size, weight: weight, compatibleWith: traits)
+      return NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color])
+    }
     self.expandsWidth = expandsWidth
     accessibilityIdentifierValue = accessibilityIdentifier
     accessibilityValueText = accessibilityValue
@@ -40,7 +44,7 @@ struct SelectableTextView: UIViewRepresentable {
     expandsWidth: Bool = true,
     isHeader: Bool = false
   ) {
-    attributedText = Self.buildMarkdown(text, style: style, size: size, weight: weight, color: color)
+    styledText = Self.markdown(text, style: style, size: size, weight: weight, color: color)
     self.expandsWidth = expandsWidth
     self.isHeader = isHeader
   }
@@ -51,7 +55,7 @@ struct SelectableTextView: UIViewRepresentable {
     size: CGFloat = 13,
     color: UIColor = Palette.Token.ink.uiColor
   ) {
-    attributedText = Self.buildCode(text, style: style, size: size, color: color)
+    styledText = Self.code(text, style: style, size: size, color: color)
     expandsWidth = false
   }
 
@@ -70,19 +74,21 @@ struct SelectableTextView: UIViewRepresentable {
     view.textContainer.lineFragmentPadding = 0
     view.textContainer.lineBreakMode = .byWordWrapping
     view.dataDetectorTypes = []
-    view.adjustsFontForContentSizeCategory = true
+    // `updateContent` scales the fonts for SwiftUI's environment. UIKit's own rescaling only reacts when the view's
+    // traits change, so a view that starts at another size than the app's (a snapshot) kept the app's size.
+    view.adjustsFontForContentSizeCategory = false
     view.linkTextAttributes = [
       .foregroundColor: Palette.Token.ink.uiColor,
       .underlineStyle: NSUnderlineStyle.single.rawValue,
     ]
     view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     view.setContentHuggingPriority(.required, for: .vertical)
-    updateContent(view, coordinator: context.coordinator)
+    updateContent(view, context: context)
     return view
   }
 
   func updateUIView(_ uiView: ReadOnlySelectableTextView, context: Context) {
-    updateContent(uiView, coordinator: context.coordinator)
+    updateContent(uiView, context: context)
   }
 
   func sizeThatFits(
@@ -101,7 +107,10 @@ struct SelectableTextView: UIViewRepresentable {
     return CGSize(width: max(1, width), height: max(1, ceil(fitted.height)))
   }
 
-  private func updateContent(_ view: ReadOnlySelectableTextView, coordinator: Coordinator) {
+  private func updateContent(_ view: ReadOnlySelectableTextView, context: Context) {
+    let coordinator = context.coordinator
+    let category = UIContentSizeCategory(context.environment.dynamicTypeSize)
+    let attributedText = styledText(UITraitCollection(preferredContentSizeCategory: category))
     // Only replace attributedText when it changed so unrelated SwiftUI updates never clear an active selection.
     if coordinator.lastAttributedText != attributedText {
       view.attributedText = attributedText
@@ -112,65 +121,71 @@ struct SelectableTextView: UIViewRepresentable {
     view.accessibilityValue = accessibilityValueText
   }
 
-  private static func buildMarkdown(
+  /// Styles markdown runs (bold, italic, strikethrough, inline code and safe links) for a trait collection.
+  private static func markdown(
     _ source: AttributedString,
     style: UIFont.TextStyle,
     size: CGFloat,
     weight: UIFont.Weight,
     color: UIColor
-  ) -> NSAttributedString {
-    let result = NSMutableAttributedString()
-    for run in source.runs {
-      let piece = String(source[run.range].characters)
-      let intent = run.inlinePresentationIntent ?? []
-      let isCode = intent.contains(.code)
-      let isBold = intent.contains(.stronglyEmphasized)
-      let isItalic = intent.contains(.emphasized)
-      let effectiveWeight: UIFont.Weight = isBold ? .bold : weight
-      let font: UIFont = if isCode {
-        Typography.monoUIFont(style, size: max(12, size - 1.5), weight: effectiveWeight)
-      } else {
-        Typography.uiFont(style, size: size, weight: effectiveWeight, italic: isItalic)
+  ) -> (UITraitCollection) -> NSAttributedString {
+    { traits in
+      let result = NSMutableAttributedString()
+      for run in source.runs {
+        let piece = String(source[run.range].characters)
+        let intent = run.inlinePresentationIntent ?? []
+        let isCode = intent.contains(.code)
+        let isBold = intent.contains(.stronglyEmphasized)
+        let isItalic = intent.contains(.emphasized)
+        let effectiveWeight: UIFont.Weight = isBold ? .bold : weight
+        let font: UIFont = if isCode {
+          Typography.monoUIFont(style, size: max(12, size - 1.5), weight: effectiveWeight, compatibleWith: traits)
+        } else {
+          Typography.uiFont(style, size: size, weight: effectiveWeight, italic: isItalic, compatibleWith: traits)
+        }
+        var attributes: [NSAttributedString.Key: Any] = [
+          .font: font,
+          .foregroundColor: color,
+        ]
+        if isCode {
+          attributes[.backgroundColor] = Palette.Token.inkTertiary.uiColor.withAlphaComponent(0.16)
+        }
+        if intent.contains(.strikethrough) {
+          attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
+        }
+        if let link = run.link, AssistantMarkdown.isSafeLink(link) {
+          attributes[.link] = link
+        }
+        result.append(NSAttributedString(string: piece, attributes: attributes))
       }
-      var attributes: [NSAttributedString.Key: Any] = [
-        .font: font,
-        .foregroundColor: color,
-      ]
-      if isCode {
-        attributes[.backgroundColor] = Palette.Token.inkTertiary.uiColor.withAlphaComponent(0.16)
-      }
-      if intent.contains(.strikethrough) {
-        attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
-      }
-      if let link = run.link, AssistantMarkdown.isSafeLink(link) {
-        attributes[.link] = link
-      }
-      result.append(NSAttributedString(string: piece, attributes: attributes))
+      return result
     }
-    return result
   }
 
-  private static func buildCode(
+  /// Styles a code block, keeping each run's syntax highlight colour, for a trait collection.
+  private static func code(
     _ source: AttributedString,
     style: UIFont.TextStyle,
     size: CGFloat,
     color: UIColor
-  ) -> NSAttributedString {
-    let font = Typography.monoUIFont(style, size: size)
-    let result = NSMutableAttributedString()
-    for run in source.runs {
-      let piece = String(source[run.range].characters)
-      let foreground: UIColor = if let swiftColor = run.foregroundColor {
-        UIColor(swiftColor)
-      } else {
-        color
+  ) -> (UITraitCollection) -> NSAttributedString {
+    { traits in
+      let font = Typography.monoUIFont(style, size: size, compatibleWith: traits)
+      let result = NSMutableAttributedString()
+      for run in source.runs {
+        let piece = String(source[run.range].characters)
+        let foreground: UIColor = if let swiftColor = run.foregroundColor {
+          UIColor(swiftColor)
+        } else {
+          color
+        }
+        result.append(NSAttributedString(
+          string: piece,
+          attributes: [.font: font, .foregroundColor: foreground]
+        ))
       }
-      result.append(NSAttributedString(
-        string: piece,
-        attributes: [.font: font, .foregroundColor: foreground]
-      ))
+      return result
     }
-    return result
   }
 
   final class Coordinator: NSObject, UITextViewDelegate {

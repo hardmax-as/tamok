@@ -122,7 +122,9 @@ struct SplitTabBar: View {
         }
       },
       onDropItems: { handleTabDrop($0, onto: pane.id) },
-      onDragSession: { handleTabDragSession($0, paneID: pane.id, anchor: windowAnchor) }
+      onDragSession: { handleTabDragSession($0, paneID: pane.id, anchor: windowAnchor) },
+      onTitleDragBegan: { tabDragBegan(pane.id) },
+      onTitleDragEnded: { tabDragEnded(pane.id, acceptedByOperation: $0, anchor: windowAnchor) }
     )
     .id(pane.id)
   }
@@ -166,6 +168,8 @@ private struct SplitTabItem: View {
   let onDropTargetChanged: (Bool) -> Void
   let onDropItems: ([String]) -> Bool
   let onDragSession: (DragSession) -> Void
+  let onTitleDragBegan: () -> Void
+  let onTitleDragEnded: (_ accepted: Bool) -> Void
   @State private var isHovered = false
 
   var body: some View {
@@ -255,7 +259,9 @@ private struct SplitTabItem: View {
           if workspace.layout.split(containing: pane.id)?.selected?.id == pane.id {
             onSelect()
           }
-        }
+        },
+        onDragBegan: onTitleDragBegan,
+        onDragEnded: onTitleDragEnded
       )
       WorkspaceNotificationTabMarks(notifications: workspace.notifications, key: pane.key)
       TabCPU(workspace: workspace, key: pane.key)

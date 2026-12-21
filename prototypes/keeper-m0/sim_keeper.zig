@@ -38,6 +38,9 @@ const State = struct {
     accepting: usize = 0,
     /// The owner's bytes on their way to the PTY: a screen I byte, a keyboard payload or a paste.
     input: []const u8 = "",
+    /// The PTY had no room for the owner's screen I byte. The keeper holds it and reads nothing more from the
+    /// owner until the PTY takes it.
+    input_held: bool = false,
     turns: [sched.max_peers]usize = @splat(0),
     chunk: usize = 0,
     chunk_offset: usize = 0,
@@ -246,6 +249,10 @@ fn screen(id: usize, p: *Peer, bytes: []const u8) void {
 fn receive(fd: c_int, dest: [*]u8, cap: usize, is_frame: bool) c_int {
     const id = index(fd);
     const p = peer(fd);
+    if (state.input_held and state.owner == id) {
+        state.fail(error.ReadPastHeldKey);
+        return -1;
+    }
     if (state.now >= p.closes) return -1;
     if (!p.accepted or p.closed or p.next >= p.count) {
         state.fail(error.UnexpectedRead);
@@ -281,6 +288,8 @@ export fn read_payload(fd: c_int, bytes: [*]u8, cap: c_int) c_int {
 export fn write_pty(bytes: [*]const u8, len: c_int) c_int {
     const n: usize = @intCast(len);
     const id = state.selected orelse {
+        // The keeper polls the PTY for room only while it holds a key and owes no terminal reply.
+        if (state.input_held and state.reply_due == 0) return writeHeldKey(bytes[0..n]);
         // The keeper's pending reply to a DA query, in order and never more than it owes.
         const want = sched.da_reply;
         if (state.reply_due == 0 or n > want.len - state.reply_offset or
@@ -302,6 +311,13 @@ export fn write_pty(bytes: [*]const u8, len: c_int) c_int {
         state.fail(error.InputOwnershipOrOrder);
         return -1;
     }
+    if (state.faults() and p.mode == .screen and state.random().uintLessThan(u8, 8) == 0) {
+        // A child busy redrawing reads no input, so its input queue is full.
+        trace("hold key of peer {d}", .{id});
+        state.input_held = true;
+        state.pty_write_at = state.now + 1 + jitter(4);
+        return 0;
+    }
     state.input = "";
     if (state.faults() and p.mode == .keyboard and n > 1 and state.random().uintLessThan(u8, 8) == 0) {
         // A short PTY write closes the keyboard grant without retry.
@@ -310,6 +326,25 @@ export fn write_pty(bytes: [*]const u8, len: c_int) c_int {
     }
     state.turns[id] += 1;
     return len;
+}
+
+fn writeHeldKey(bytes: []const u8) c_int {
+    const id = state.owner orelse {
+        state.fail(error.HeldKeyWithoutOwner);
+        return -1;
+    };
+    if (!std.mem.eql(u8, state.input, bytes)) {
+        state.fail(error.InputOwnershipOrOrder);
+        return -1;
+    }
+    if (state.faults() and state.random().uintLessThan(u8, 4) == 0) {
+        state.pty_write_at = state.now + 1 + jitter(4);
+        return 0;
+    }
+    state.input = "";
+    state.input_held = false;
+    state.turns[id] += 1;
+    return 1;
 }
 
 export fn submit_text(bytes: [*]u8, len: c_int) c_int {
@@ -423,7 +458,12 @@ export fn close_fd(fd: c_int) void {
         state.fail(error.HealthyViewerDropped);
     }
     p.closed = true;
-    if (state.owner == id) state.owner = null;
+    if (state.owner == id) {
+        state.owner = null;
+        // A held key goes with its viewer.
+        state.input = "";
+        state.input_held = false;
+    }
 }
 
 export fn read_output(bytes: [*]u8, cap: c_int) c_int {
@@ -606,7 +646,7 @@ const Observer = struct {
     }
 
     fn verify(viewers: []const keeper.Viewer, controller: ?usize) !void {
-        if (state.input.len != 0) return error.InputLost;
+        if (state.input.len != 0 and !state.input_held) return error.InputLost;
         var seen: [sched.max_peers]bool = @splat(false);
         for (viewers) |v| {
             if (v.begin > v.end or v.end > v.output.len or v.used < 0 or v.used >= 4 or
