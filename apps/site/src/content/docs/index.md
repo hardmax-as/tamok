@@ -53,7 +53,7 @@ Tamok is built from three native layers with zero Electron runtime and no requir
 
 ## Why developers switch to Tamok
 
-- **Native performance on laptop batteries:** Across 50 balanced clean-profile AC rounds, Tamok Workspace idles at **46.2 MiB RAM**, **0.04% idle CPU**, and **0.5 wakeups/s** (1 process) — and the full Mac + iPhone stack (Workspace + `tamok-host`) uses **51.2 MiB** across 2 processes, the lowest of every native and Electron workspace tested (vs. 83–244 MiB native and 256–871 MiB Electron). See [Benchmarks &amp; Methodology](/docs/benchmarks).
+- **Native performance on laptop batteries:** Across 50 balanced clean-profile AC rounds, Tamok Workspace idles at **46.2 MiB RAM**, **0.04% idle CPU**, and **0.5 wakeups/s** (1 process) — and the full Mac + iPhone stack (Workspace + `tamok-host`) uses **51.2 MiB** across 2 processes, the lowest of every native and Electron workspace tested (vs. 83–244 MiB native and 545–871 MiB Electron). See [Benchmarks &amp; Methodology](/docs/benchmarks).
 - **Agnostic by design:** Never locks you into one vendor or terminal multiplexer. Tamok discovers sessions across rosta, `zmx`, `tmux`, Zellij, WezTerm, kitty, cmux, `herdr`, Rex, OpenCode, Pi, Orca, SupaCode, Paradev, T3 Code, and plain terminals (Ghostty, iTerm2, Terminal.app) without hijacking `~/.claude` or `~/.codex`.
 - **Sessions outlive app updates:** Updating or quitting Tamok Workspace never kills your running Claude Code or Codex turns — rosta keeps every PTY and up to 64 MiB of compressed scrollback intact.
 - **Real mobile steering, not read-only monitoring:** Official hook-backed approvals show the full command or tool request before offering **Allow**, and every write is bound to your explicit tap.
