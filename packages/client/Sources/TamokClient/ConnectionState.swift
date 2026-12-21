@@ -20,6 +20,8 @@ public nonisolated enum ConnectionError: Error, Equatable, Sendable {
   /// A transcript frame for this session that the app could not read at all (TAM-179). The connection shows
   /// the error in that chat and asks for the transcript again.
   case damagedTranscript(sessionId: String)
+  /// The app must be updated before it writes again (`WriteGate`). Nothing was sent.
+  case updateRequired
   /// The host answered a write with an error.
   case server(WireError)
 
@@ -27,7 +29,7 @@ public nonisolated enum ConnectionError: Error, Equatable, Sendable {
   /// an adapter error may follow a partial paste or the Escape in an interrupt-and-send.
   public var mayHaveWrittenToSession: Bool {
     switch self {
-    case .notConnected, .invalidHostURL: false
+    case .notConnected, .invalidHostURL, .updateRequired: false
     case let .server(error) where error.noSessionInput != nil:
       // The host recorded whether any step of this request reached the terminal.
       error.noSessionInput == false
@@ -53,6 +55,7 @@ public nonisolated enum ConnectionError: Error, Equatable, Sendable {
     case .undecodableFrame: "The host sent something this app version does not understand."
     case .frameTooLarge: "The host sent a message that is too large."
     case .damagedTranscript: "Part of this conversation could not be read."
+    case .updateRequired: WriteGate.refusal
     case let .server(error): Self.describe(error)
     }
   }

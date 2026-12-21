@@ -13,7 +13,7 @@ struct AutomationsView: View {
     self.host = host
     let defaultRepo = host.store.repoCatalog?.repos.first(where: { $0.kind == .git })?.id ?? ""
     let client: any AutomationsClientProtocol = if let record = host.record {
-      AutomationsClient(record: record)
+      AutomationsClient(record: record, writeGate: host.store.writeGate)
     } else {
       InMemoryAutomationsClient(snapshot: AutomationsSnapshot(
         rules: [

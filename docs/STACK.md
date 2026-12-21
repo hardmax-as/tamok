@@ -1127,6 +1127,41 @@ The framework adds about 3 MB and four nested helpers. Releases require Develope
   - **Manual DMG downloads (today):** no notice, and the host upgrade needs Disable and Enable by hand.
 - **Release signing.** Hardmax AS provisions the update domain and bucket, manages the Ed25519 signing key, and notarizes official releases.
 
+## Version checks on iPhone: App Store lookup and a static file (2026-12-21)
+
+- **Choice:** the app asks Apple's public lookup (`https://itunes.apple.com/lookup?id=6840112966`) for the newest
+  version and a static file on the product site (`https://tamok.dev/ios-version.json`, `{ "minimum": "1.0.0" }`) for the
+  oldest version that may still write. At most one check a day, in the foreground, through an ephemeral `URLSession`
+  without cookies, cache or redirects. On by default; **Settings → About → Check for updates** turns every request off.
+  A newer version is one line in the inbox after it has been out for 24 hours. A version below the minimum may still
+  read and stop agents, but not write (`WriteGate`). No new dependency, service or target.
+- **What it buys:** people on an old version learn about it, and a security hole or a break with the host can be closed
+  for phones that did not update by themselves. The newest version needs no upkeep: it is right the moment Apple
+  releases it.
+- **What it costs:** two requests to servers outside the user's network, which see the phone's IP address. A mistake
+  in the file could block people, so it is bounded: the app ignores a minimum above the version Apple's lookup reports
+  or one that needs a newer iOS than the phone has, ignores missing, malformed, oversized and late answers, and drops
+  a requirement that nobody has confirmed for seven days. The site test also refuses a version the changelog has not
+  released. A requirement reaches a phone at its next daily check, not at once. The lookup without a country answers
+  for the US store, and naming the user's country would tell something about them; a new version can reach other
+  countries up to a day later, so the steps in `apps/site/README.md` say when to raise it.
+- **Kept for seven days:** both answers are stored together and replaced together, so a dropped connection neither lifts
+  nor adds a requirement. A week outlasts a trip without internet; after that a phone that only reaches its own tailnet
+  should not stay blocked by an answer nobody can confirm. Turning the switch off does not lift a requirement the phone
+  already has.
+- **Rejected:**
+  - **A version endpoint on the notification Worker:** could count checks, but it is one more service to run, and a
+    static file cannot collect anything.
+  - **The host tells the app:** needs a protocol change, and a host may be older than the app it would judge.
+  - **The minimum in the App Store metadata or release notes:** no structured field for it, and every change waits for
+    review.
+  - **Automatic App Store updates only (before):** nobody finds out when they are off, and a security fix cannot be
+    required.
+  - **A modal or a full-screen block:** hides the agents from someone who cannot download an app right now.
+- **Sources:** the lookup answered on 2026-12-21 with `version`, `currentVersionReleaseDate` and `minimumOsVersion`
+  (10 KB, no redirect). Tests: `AppUpdateRecordTests`, `AppUpdateClientTests`, `WriteGateTests`, `AppUpdatesTests`,
+  `apps/site/test/ios-version.test.ts`.
+
 ## Rejected outright
 
 - **A vendor relay in the default path** (Happy, Supaterm relay, Claude Remote Control as the

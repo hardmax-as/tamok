@@ -87,7 +87,9 @@ public actor HostConnection {
     self.sleeper = sleeper
     self.now = now
     self.onPushKey = onPushKey
-    self.makeTransport = makeTransport
+    // Every frame this connection ever sends goes through the write gate.
+    let gate = store.writeGate
+    self.makeTransport = { GatedTransport(base: makeTransport(), gate: gate) }
   }
 
   // MARK: - Lifecycle

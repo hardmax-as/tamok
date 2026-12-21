@@ -125,9 +125,17 @@ extension InboxView {
     UsageLimitsMerge.merged(hosts.map(\.store.usageLimits))
   }
 
+  /// One notice at a time: with no machine in reach the connection goes first, and nothing moves while the user
+  /// searches.
+  private var visibleUpdateNotice: AppUpdateNotice? {
+    let outOfReach = !hosts.isEmpty && hosts.allSatisfy { $0.pill(isDemo: model.isDemo).tone == .dropped }
+    return outOfReach || showsSearchField || !query.isEmpty ? nil : model.updateNotice
+  }
+
   private var canBroadcast: Bool {
     hosts.contains { host in
-      host.store.liveID != nil && host.store.sessions.values.contains { $0.broadcastRevision != nil }
+      host.store.liveID != nil && !host.store.writeGate.isClosed && host.store.sessions.values
+        .contains { $0.broadcastRevision != nil }
     }
   }
 
@@ -359,6 +367,13 @@ extension InboxView {
   /// The wordmark, the machines and the pulse bar, at the same place with and without sessions.
   @ViewBuilder private func pageTop(compact: Bool = false) -> some View {
     expandedHeader(compact: compact)
+    if let notice = visibleUpdateNotice {
+      AppUpdateLine(notice: notice) {
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { model.updates.dismiss() }
+      }
+      .padding(.bottom, 6)
+      .transition(.opacity)
+    }
     CockpitPulseBar(
       limits: mergedLimits, hosts: hosts,
       active: scenePhase == .active && path.isEmpty, paused: backdropPaused

@@ -15,7 +15,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         Covers <strong>Tamok for iPhone</strong>,{" "}
         <strong>Tamok Workspace for macOS</strong>, and standalone{" "}
         <strong><code>tamok-host</code></strong> · Last updated{" "}
-        <time datetime="2026-12-19">19 December 2026</time>
+        <time datetime="2026-12-21">21 December 2026</time>
       </p>
     </header>
 
@@ -133,6 +133,21 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           language, and referring domain) before redirecting to the signed DMG
           on <code>tamok-updates.hardmax.no</code>.
         </li>
+        <li>
+          <strong>Version checks on iPhone (from version 1.0.9):</strong>{" "}
+          version 1.0.8 and earlier make no such check. From version 1.0.9,
+          Tamok for iPhone asks two addresses at most once a day while you use
+          it: Apple’s public App Store lookup (<code>itunes.apple.com</code>)
+          for the newest version, and <code>tamok.dev/ios-version.json</code>{" "}
+          for the oldest version that still works safely. The requests are the
+          same for everyone. They contain nothing about you, your sessions, your
+          computers, or your phone, and no cookies or identifiers. As with any
+          web request, Apple and Cloudflare (which serves{" "}
+          <code>tamok.dev</code>) see the IP address it comes from. Hardmax
+          keeps no log of these requests. You can turn them off in{" "}
+          <strong>Settings → About → Check for updates</strong>; then none are
+          made. Demo Mode makes none.
+        </li>
       </ul>
       <div class="callout">
         <p>
@@ -156,7 +171,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         </li>
         <li>
           <strong>Legitimate interest (GDPR Art. 6(1)(f)):</strong> signed macOS
-          update checks to deliver security and bug fixes (can be turned off in
+          update checks and, from version 1.0.9, the daily iPhone version check,
+          to deliver security and bug fixes (both can be turned off in
           Settings), and keeping contributors’ names and e-mail addresses in the
           public git history for code provenance.
         </li>
@@ -180,8 +196,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           <strong>Cloudflare:</strong> hosts the opt-in push relay registration
           state and aggregate daily update-check and website DMG download counts
           in the EU, relays user-initiated in-app feedback, and serves the static
-          website <code>tamok.dev</code> and signed macOS update feed over
-          Cloudflare’s global network (no user accounts or session data).
+          website <code>tamok.dev</code> (including the iPhone version file) and
+          signed macOS update feed over Cloudflare’s global network (no user accounts or session data).
         </li>
         <li>
           <strong>Slack:</strong> receives user-initiated messages you submit
@@ -193,6 +209,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           iPhone when push notifications are enabled.
         </li>
       </ul>
+      <p>
+        Apple also answers the App Store lookup described in section 3, under
+        its own privacy policy.
+      </p>
       <p>
         Where any processor transfers data outside the EEA, transfers rely on
         European Commission Standard Contractual Clauses (SCCs) or an applicable

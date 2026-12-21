@@ -49,6 +49,7 @@ struct TamokApp: App {
           await delegate.model.sceneBecameActive(fromBackground: fromBackground)
           await delegate.push.refreshAuthorization()
         }
+        Task { await delegate.model.updates.checkIfDue(isDemo: delegate.model.isDemo) }
       }
     }
   }

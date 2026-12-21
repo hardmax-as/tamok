@@ -72,10 +72,11 @@ struct LiveDraftTrackerTests {
     #expect(next.seq == 2 && next.id == edit.id)
   }
 
-  @Test func neverSentEditsChangeNothing() throws {
+  @Test(arguments: [ConnectionError.notConnected, .updateRequired])
+  func neverSentEditsChangeNothing(error: ConnectionError) throws {
     var tracker = LiveDraftTracker()
     let edit = try tracker.edit("a", terminal)
-    tracker.fail(edit, error: .notConnected)
+    tracker.fail(edit, error: error)
     #expect(!tracker.mayHaveTyped && tracker.pause == nil && tracker.typed.isEmpty)
     #expect(tracker.nextEdit(text: "a", instance: terminal)?.seq == 2)
   }

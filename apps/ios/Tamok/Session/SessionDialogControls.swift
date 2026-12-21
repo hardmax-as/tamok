@@ -66,6 +66,24 @@ struct SessionDetailErrorBanner: View {
   }
 }
 
+/// Where the user writes in Chat and Terminal: the composer, what replaces it while the agent waits for an answer, or
+/// why nothing can be sent while an app update is required. Stop stays in every case.
+struct SessionReplyArea: View {
+  let session: SessionSummary
+  let model: SessionDetailModel
+  let voice: VoiceModel?
+
+  var body: some View {
+    if let version = model.requiredUpdate {
+      UpdateRequiredBar(version: version, stop: model.canInterrupt ? { Task { await model.stop() } } : nil)
+    } else if session.pendingPermission != nil {
+      PendingComposerView(session: session, model: model)
+    } else {
+      ComposerView(model: model, voice: voice)
+    }
+  }
+}
+
 /// The ordinary composer makes room for the request while the agent awaits an answer.
 struct PendingComposerView: View {
   let session: SessionSummary

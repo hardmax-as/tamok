@@ -72,7 +72,10 @@ struct SessionDetailView: View {
     }
     .navigationBarTitleDisplayMode(.inline)
     .onGeometryChange(for: CGFloat.self, of: \.size.width) { updateGeometry($0, into: &pageWidth, positive: true) }
-    .onChange(of: model.session?.pendingPermission?.id) { model.composerFocused = false }
+    // Both take the composer's place, and a field that is gone cannot report that it lost focus.
+    .onChange(of: [model.session?.pendingPermission?.id, model.requiredUpdate?.description]) {
+      model.composerFocused = false
+    }
     .onChange(of: model.session?.terminalInstance) { model.readingPosition.reset() }
     .onChange(of: VerifiedCodexChat(model.session), initial: true) { _, picker in
       if let picker {
@@ -387,11 +390,8 @@ extension SessionDetailView {
       if model.mode == .terminal, model.canSendQueuedNow {
         QueuedSendNowBar(count: model.queuedCount) { model.requestSendNow() }
       }
-      if session.pendingPermission != nil, model.mode != .changes {
-        PendingComposerView(session: session, model: model)
-      } else if model.mode != .changes {
-        // The Changes tab has its own commit box.
-        ComposerView(model: model, voice: voice)
+      if model.mode != .changes { // The Changes tab has its own commit box.
+        SessionReplyArea(session: session, model: model, voice: voice)
       }
     }
     .padding(.horizontal, 12)
