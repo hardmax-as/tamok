@@ -1,0 +1,30 @@
+ ❯ ask me something
+
+ ● Collected your answers
+   Q  Which database should the tests use?
+   →  Postgres
+
+ ● The tool answered. Done.
+
+ ❯ slow answer
+
+ ● This answer takes its time. This answer takes its time. This answer
+   Interrupted by user
+
+ $ echo "<a>" && false
+   <a>
+
+ ╭────────────────────────────────────────────────────────────────────╮
+ │ > /mo                                                              │
+ ╰────────────────────────────────────────────────────────────────────╯
+ │   → model                 Switch LLM model                         │
+ │     secondary-model       Configure the secondary model for        │
+ │                           subagents                                │
+ │     remote-control        Open the current session through         │
+ │                           Kimi Remote Control                      │
+ │     import-sessions       Import recent Claude Code and Codex      │
+ │                           sessions                                 │
+ │     permission            Select permission mode                   │
+ │     (1/8)                                                          │
+ fixture-model  /work/shop
+                                                 context: 1% (60/97.7k)

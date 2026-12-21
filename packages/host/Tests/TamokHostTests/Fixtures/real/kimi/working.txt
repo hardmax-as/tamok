@@ -1,0 +1,30 @@
+ ● You said: plain hello
+
+ ❯ approve this please
+
+ ● I need to run a command.
+
+   $ touch approved.txt && echo created
+
+   Approved: Running: touch approved.txt && echo created
+
+ ● The tool answered. Done.
+
+ ❯ ask me something
+
+ ● Collected your answers
+   Q  Which database should the tests use?
+   →  Postgres
+
+ ● The tool answered. Done.
+
+ ❯ slow answer
+
+ ● This answer takes its time. This answer takes its time. This answer
+
+  ⠼ Working for 3s
+ ╭────────────────────────────────────────────────────────────────────╮
+ │ >                                                                  │
+ ╰────────────────────────────────────────────────────────────────────╯
+ fixture-model  /work/shop                    /init: generate AGENTS.md
+                                                 context: 1% (60/97.7k)

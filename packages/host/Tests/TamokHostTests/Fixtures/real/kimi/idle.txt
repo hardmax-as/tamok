@@ -1,0 +1,30 @@
+
+
+ ╭────────────────────────────────────────────────────────────────────╮
+ │                                                                    │
+ │  ▐█▛█▛█▌  Welcome to Kimi Code!                                    │
+ │  ▐█████▌  Send /help for help information.                         │
+ │                                                                    │
+ │  Directory: /work/shop                                             │
+ │  Session:   session_b363b7ba-1ebe-457b-aad6-8f19b5507002           │
+ │  Model:     fixture-model                                          │
+ │  Version:   2.10.2                                                 │
+ │                                                                    │
+ ╰────────────────────────────────────────────────────────────────────╯
+
+   No session yet — one will be created on your first message.
+   tmux extended-keys is off. Modified Enter keys may not work. Add
+ `set -g extended-keys on` to ~/.tmux.conf and restart tmux.
+
+ ❯ plain hello
+
+ ● You said: plain hello
+
+
+
+  Worked for 1s · done 7:37 PM
+ ╭────────────────────────────────────────────────────────────────────╮
+ │ >                                                                  │
+ ╰────────────────────────────────────────────────────────────────────╯
+ fixture-model  /work/shop
+                                             context: 23% (22.1k/97.7k)

@@ -10,25 +10,18 @@ import Foundation
 /// Read-only access to Kimi Code's data folder (`~/.kimi-code`, or the host's own `KIMI_CODE_HOME`).
 /// Everything in it is untrusted: reads are capped and never follow a symlink below the folder.
 struct KimiStore: Sendable {
-  /// A session a running Kimi process is writing, from `locks/sessions/<session id>.lock`.
-  struct Lock: Equatable, Sendable {
-    let session: String
-    let pid: Int32
-    let hostname: String
-    let startedAt: Date
-  }
+  /// A session a Kimi process has open, from `sessions/<workspace>/<session id>/presence/<pid>-<uuid>.json`.
+  struct Open: Equatable, Sendable {
+    let marker: String
+    let openedAt: Date
 
-  /// Changes whenever a lock file is added or removed.
-  struct Stamp: Equatable, Sendable {
-    let inode: ino_t
-    let modified: [Int]
-  }
+    var directory: String {
+      ((marker as NSString).deletingLastPathComponent as NSString).deletingLastPathComponent
+    }
 
-  struct Locks: Sendable {
-    var held: [Lock] = []
-    var stamp: Stamp?
-    /// False when a lock could not be read, so a missing one proves nothing.
-    var isComplete = true
+    var session: String {
+      (directory as NSString).lastPathComponent
+    }
   }
 
   struct State: Equatable, Sendable {
@@ -36,11 +29,12 @@ struct KimiStore: Sendable {
     var cwd: String?
   }
 
-  /// Kimi leaves a lock behind when it is killed, so old ones pile up slowly.
-  static let maxLockFiles = 4096
-  static let maxLockBytes = 4096
+  static let maxMarkerBytes = 4096
   static let maxStateBytes = 1024 * 1024
-  static let maxBuckets = 4096
+  /// Workspaces and sessions looked through for one process.
+  static let maxEntries = 32768
+  /// Kimi writes when its process started, which the kernel also knows.
+  static let clockTolerance: TimeInterval = 5
 
   let root: String
 
@@ -56,104 +50,72 @@ struct KimiStore: Sendable {
     return path.hasPrefix("/") && !path.utf8.contains(0) ? Self(path) : nil
   }
 
-  static let hostname: String = {
-    var name = [CChar](repeating: 0, count: 256)
-    guard gethostname(&name, name.count - 1) == 0 else { return "" }
-    return String(bytes: name.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), encoding: .utf8) ?? ""
-  }()
+  // MARK: Open sessions
 
-  // MARK: Locks
+  /// Every session one of `processes` (pid and start time) has open. Kimi 2.9 and later keep a marker in a session for
+  /// as long as they have it open, also while idle and when it is open read-only (`sessionPresenceService.ts`).
+  /// Nil when not all sessions could be looked through.
+  func openSessions(of processes: [Int32: Date]) -> [Open]? {
+    guard let earliest = processes.values.min() else { return [] }
+    let since = earliest.timeIntervalSince1970 - Self.clockTolerance
+    var folders: [String] = []
+    var left = Self.maxEntries
+    let sessions = root + "/sessions"
+    guard let workspaces = names(in: sessions, left: &left) else { return nil }
+    for workspace in workspaces {
+      guard let found = names(in: sessions + "/" + workspace, left: &left, where: { fd, session in
+        // Adding a marker touches its folder, so most sessions need no more than this look.
+        var info = stat()
+        return KimiParsers.isSessionID(session)
+          && fstatat(fd, session + "/presence", &info, AT_SYMLINK_NOFOLLOW) == 0 && info.st_mode & S_IFMT == S_IFDIR
+          && Double(PlatformStat.modifiedTimestamp(info).seconds) >= since
+      }) else { return nil }
+      folders += found.map { [sessions, workspace, $0, "presence"].joined(separator: "/") }
+    }
+    var open: [Open] = []
+    for folder in folders {
+      guard let markers = names(in: folder, left: &left) else { return nil }
+      open += markers.compactMap { marker(folder + "/" + $0, processes: processes) }
+    }
+    return open
+  }
 
-  /// Kimi holds a session's lock while it works in it and for three seconds afterwards (`sessionRunGateService.ts`).
-  /// Returns `previous` when no lock was added or removed since it was read.
-  func locks(unchangedFrom previous: Locks? = nil) -> Locks {
-    var result = Locks()
-    let folder = root + "/locks/sessions"
+  /// Nil unless the marker is there and names one of `processes`, and not an earlier one with the same pid.
+  func marker(_ path: String, processes: [Int32: Date]) -> Open? {
+    let name = (path as NSString).lastPathComponent
+    guard name.hasSuffix(".json"), let pid = name.split(separator: "-").first.flatMap({ Int32($0) }),
+          let started = processes[pid] else { return nil }
+    return BoundedFile.open(path, io: KimiFileIO()) { file -> Open? in
+      guard let object = file.whole(maxBytes: Self.maxMarkerBytes).flatMap(JSONLines.object),
+            (object["version"] as? NSNumber)?.intValue == 1, (object["pid"] as? NSNumber)?.int32Value == pid,
+            let startedAt = ISODate.fromMilliseconds(object["startedAt"]),
+            abs(startedAt.timeIntervalSince(started)) <= Self.clockTolerance else { return nil }
+      return Open(marker: path, openedAt: file.stat.modified)
+    }
+  }
+
+  /// The names in a folder that pass `include`. Nil when it cannot be read or the budget is spent. A folder that is
+  /// gone, or is a file, has none.
+  private func names(
+    in folder: String, left: inout Int, where include: (Int32, String) -> Bool = { _, _ in true }
+  ) -> [String]? {
     let fd = PlatformFile.openNoFollowAny(folder, flags: O_RDONLY | O_DIRECTORY | O_CLOEXEC)
-    guard fd >= 0 else {
-      result.isComplete = errno == ENOENT
-      return result
-    }
-    var info = stat()
-    guard fstat(fd, &info) == 0, info.st_uid == geteuid(), let directory = fdopendir(fd) else {
-      close(fd)
-      result.isComplete = false
-      return result
-    }
-    defer { closedir(directory) }
-    let modified = PlatformStat.modifiedTimestamp(info)
-    result.stamp = Stamp(inode: info.st_ino, modified: [modified.seconds, modified.nanoseconds])
-    if let previous, previous.isComplete, previous.stamp == result.stamp {
-      return previous
-    }
-    read(directory, fd: fd, folder: folder, into: &result)
-    return result
-  }
-
-  private func read(_ directory: PlatformDirent.Directory, fd: Int32, folder: String, into result: inout Locks) {
-    var info = stat()
-    var scanned = 0
-    while let entry = readdir(directory) {
-      guard let name = PlatformDirent.name(entry), name.hasSuffix(".lock") else { continue }
-      let session = String(name.dropLast(".lock".count))
-      // Kimi writes its locks as the user and small. Anything else is not from one of the user's processes.
-      guard KimiParsers.isSessionID(session), fstatat(fd, name, &info, AT_SYMLINK_NOFOLLOW) == 0,
-            info.st_mode & S_IFMT == S_IFREG, info.st_uid == geteuid(), info.st_size <= Self.maxLockBytes
-      else { continue }
-      scanned += 1
-      guard scanned <= Self.maxLockFiles else {
-        result.isComplete = false
-        return
-      }
-      if let data = read(folder + "/" + name, maxBytes: Self.maxLockBytes) {
-        result.held += [Self.lock(data, session: session)].compactMap(\.self)
-      } else if fstatat(fd, name, &info, AT_SYMLINK_NOFOLLOW) == 0 || errno != ENOENT {
-        // Not just released since the folder was listed.
-        result.isComplete = false
-      }
-    }
-  }
-
-  /// `SessionLockHolder` in `persistence/interface/sessionLock.ts`, for the terminal client only. A `kimi web`
-  /// server holds the locks of browser sessions, which no terminal shows.
-  static func lock(_ data: Data, session: String) -> Lock? {
-    guard let object = JSONLines.object(data), (object["version"] as? NSNumber)?.intValue == 1,
-          let pid = (object["pid"] as? NSNumber)?.int32Value, pid > 0,
-          let token = object["token"] as? String, token.hasPrefix("\(pid):"),
-          let hostname = object["hostname"] as? String,
-          let startedAt = ISODate.fromMilliseconds(object["startedAt"]),
-          object["clientIdentity"] as? String == "kimi_code_cli",
-          object["clientDisplayName"] as? String != "Kimi Code Web"
-    else { return nil }
-    return Lock(session: session, pid: pid, hostname: hostname, startedAt: startedAt)
-  }
-
-  // MARK: Sessions
-
-  /// `sessions/<workspace>/<session id>`; nil unless exactly one workspace has the session.
-  func sessionDirectory(_ session: String) -> String? {
-    guard KimiParsers.isSessionID(session) else { return nil }
-    let folder = root + "/sessions"
-    let fd = PlatformFile.openNoFollowAny(folder, flags: O_RDONLY | O_DIRECTORY | O_CLOEXEC)
-    guard fd >= 0 else { return nil }
+    guard fd >= 0 else { return [ENOENT, ENOTDIR, ELOOP].contains(errno) ? [] : nil }
     guard let directory = fdopendir(fd) else {
       close(fd)
       return nil
     }
     defer { closedir(directory) }
-    var matches: [String] = []
-    var scanned = 0
+    var names: [String] = []
     while let entry = readdir(directory) {
       guard let name = PlatformDirent.name(entry), !name.hasPrefix(".") else { continue }
-      scanned += 1
-      guard scanned <= Self.maxBuckets else { return nil }
-      var info = stat()
-      guard fstatat(fd, name, &info, AT_SYMLINK_NOFOLLOW) == 0, info.st_mode & S_IFMT == S_IFDIR,
-            fstatat(fd, name + "/" + session, &info, AT_SYMLINK_NOFOLLOW) == 0, info.st_mode & S_IFMT == S_IFDIR
-      else { continue }
-      matches.append(folder + "/" + name + "/" + session)
+      left -= 1
+      guard left >= 0 else { return nil }
+      if include(fd, name) {
+        names.append(name)
+      }
     }
-    return matches.count == 1 ? matches[0] : nil
+    return names
   }
 
   /// `state.json` (`SessionMeta`); nil when it belongs to another session or cannot be read.

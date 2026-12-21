@@ -42,24 +42,13 @@ struct KeeperIdentity: Sendable {
   }
 
   /// Per session id, what runs under its keeper process. A keeper whose program has exited finds nothing.
-  /// `resume` is the command the session's program reported for resuming itself; Kimi names its session there.
-  func scan(
-    keepers: [String: Int32], resume: (String) -> KeeperResumeRecord? = { _ in nil }
-  ) async -> [String: Found] {
+  func scan(keepers: [String: Int32]) async -> [String: Found] {
     guard !keepers.isEmpty else { return [:] }
     let table = await scanner.inspector.snapshot()
     let startedEntries = keepers.compactMapValues { Self.programEntry(of: $0, in: table) }
     let ids = startedEntries.keys.sorted()
     guard !ids.isEmpty else { return [:] }
-    var kimiSessions: [Int32: String] = [:]
-    if table.entries.values.contains(where: { $0.command.contains(KimiParsers.binary) }) {
-      for record in ids.compactMap(resume) {
-        kimiSessions[record.pid] = KimiParsers.resumedSession(record.argv)
-      }
-    }
-    let result = await scanner.scan(
-      table: table, roots: ids.compactMap { startedEntries[$0]?.pid }, kimiSessions: kimiSessions
-    )
+    let result = await scanner.scan(table: table, roots: ids.compactMap { startedEntries[$0]?.pid })
     var found: [String: Found] = [:]
     for (id, match) in zip(ids, result.matches) {
       let entry = startedEntries[id]

@@ -1,0 +1,27 @@
+{
+  "id": "session_b363b7ba-1ebe-457b-aad6-8f19b5507002",
+  "version": 2,
+  "cwd": "/work/shop",
+  "archived": false,
+  "agents": {
+    "main": {
+      "homedir": "/work/kimi/sessions/wd_shop/session_b363b7ba-1ebe-457b-aad6-8f19b5507002/agents/main",
+      "type": "main"
+    }
+  },
+  "custom": {},
+  "clientKind": "cli",
+  "visibility": [
+    "cli"
+  ],
+  "title": "plain hello",
+  "titleKind": "replaceable",
+  "snapshot": {
+    "organizationInstructions": null
+  },
+  "lastPrompt": "slow answer",
+  "lastTurnReason": "cancelled",
+  "createdAt": 1797874640964,
+  "updatedAt": 1797874661738,
+  "isCustomTitle": false
+}

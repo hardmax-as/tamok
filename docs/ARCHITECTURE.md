@@ -47,14 +47,15 @@
     3. agent state files (`~/.claude/sessions/<pid>.json` `status`);
     4. transcript heuristics, last and flagged as such.
   - Every transition is an event with a monotonic sequence number.
-  - Kimi Code: the process sets its title to `kimi-code`, which hides its arguments, so the host counts it as the
-    TUI only once its terminal has been in raw mode (`KimiProcessTests`). It is matched to a session by pid, never
-    by folder: the lock file it holds in `~/.kimi-code/locks/sessions` while it works, or the `kimi -r <session>`
-    command it reports to rosta (OSC 7577, `KimiRostaTests`). The locks are sampled every second while a Kimi runs.
-    An idle process keeps the session it was last seen in while it cannot have changed unseen; otherwise the row
-    has no chat until its next turn (`KimiEnricherTests`). The title comes from `state.json`; state, model and chat
-    come from `agents/main/wire.jsonl` (`KimiWireTests`). The fixtures are written from Kimi's source, not recorded
-    from a real session.
+  - Kimi Code (2.9 and later): the process sets its title to `kimi-code`, which hides its arguments, so the host
+    counts it as the TUI only once its terminal has been in raw mode (`KimiProcessTests`). It is matched to a
+    session by the marker it keeps there while the session is open, also when idle:
+    `~/.kimi-code/sessions/<workspace>/<session>/presence/<pid>-<uuid>.json`, with the pid and start time. The
+    folder is never used, and markers in two sessions give no chat (`KimiEnricherTests`). The title comes from
+    `state.json`; state, model and chat come from `agents/main/wire.jsonl` (`KimiWireTests`). In rosta, Kimi's own
+    OSC 7501 report gives the state; it sends none in tmux or Zellij. Tamok types only while Kimi's input box is on
+    the screen, because every panel replaces it (`KimiPromptTests`). `KimiLiveTests` runs all of this against the
+    real program with a scripted model.
   - Subagents: the main agent can end its turn while subagents (Claude Code's Agent tool, often in the
     background) still run. The host counts them from `SubagentStart`/`SubagentStop`, the subagents' own hook
     events and the running `background_tasks` of a main `Stop`, and sends the count as the optional

@@ -72,39 +72,11 @@ enum KimiParsers {
   static func isSessionID(_ value: String) -> Bool {
     value.utf8.count <= 128 && value.wholeMatch(of: /session_[A-Za-z0-9._\-]+/) != nil
   }
-
-  /// The session in the command Kimi reports for resuming itself (OSC 7577): `kimi -r <session id>`.
-  static func resumedSession(_ argv: [String]) -> String? {
-    guard argv.count == 3, (argv[0] as NSString).lastPathComponent == binary, argv[1] == "-r",
-          isSessionID(argv[2]) else { return nil }
-    return argv[2]
-  }
 }
 
 /// Whether a Kimi process is the TUI. Its command line cannot say so (see `KimiParsers`), but the TUI puts its
 /// terminal in raw mode, while `kimi web`, `kimi -p` and the other commands leave it in line mode.
 enum KimiTerminal {
-  // How far the time below can lag behind the real last input. Linux only updates it every eight seconds.
-  #if os(Linux)
-    static let inputTimeLag: TimeInterval = 8
-  #else
-    static let inputTimeLag: TimeInterval = 0
-  #endif
-
-  /// When the process's terminal was last read from, which is when the user (or Tamok) last typed in it.
-  static func lastInput(_ pid: Int32) -> Date? {
-    guard let info = HookProgramTerminal.foreground(pid), let path = ZmxScreenSizeReader.path(for: info.ttyDevice)
-    else { return nil }
-    var file = stat()
-    guard lstat(path, &file) == 0, file.st_mode & S_IFMT == S_IFCHR, file.st_rdev == info.ttyDevice else { return nil }
-    #if canImport(Darwin)
-      let time = file.st_atimespec
-    #else
-      let time = file.st_atim
-    #endif
-    return Date(timeIntervalSince1970: Double(time.tv_sec) + Double(time.tv_nsec) / 1e9)
-  }
-
   /// Processes once seen in raw mode, by pid with their start time. The TUI returns to line mode while the user
   /// writes in an external editor (Ctrl-G), and is still the TUI.
   private static let known = Mutex<[Int32: UInt64]>([:])
@@ -143,21 +115,15 @@ enum KimiTerminal {
 }
 
 extension ScreenDialog {
-  /// Key hints of Kimi Code's panels and pickers (`apps/kimi-code/src/tui/components/dialogs`). Text typed into one
-  /// answers it or fills a search field. Question options look like `→ [1] Label`, which `parse` does not read.
-  /// "Esc cancel" without "to" is Kimi's own wording. The first parts matter too: a narrow terminal cuts the end off.
-  private static let kimiHints = [
-    "↑↓ navigate", "↑↓ select  ", "↑/↓ select · ", "↑↓ reorder · ", "↑↓ to switch", "←→ switch · ", "←→ choose · ",
-    "Tab switch · ", "Tab next field · ", "Tab toggle provider · ", "Type feedback · ", "type answer  ",
-    "Enter to submit  ·  ", "Enter submit · ", "Enter select", "esc back to ", "Esc cancel", "esc cancel", "Esc exit",
-    "Apply ↵",
-  ]
-
-  /// Only for a Kimi session's screen: another agent can print these words in an answer. A panel is at the bottom,
-  /// with at most its border, the status line and queued messages below the hint.
-  static func showsKimiPanel(_ screen: String) -> Bool {
-    screen.split(whereSeparator: \.isNewline).filter { !$0.allSatisfy(\.isWhitespace) }.suffix(8).contains { line in
-      kimiHints.contains { line.contains($0) }
-    }
+  /// Whether Kimi Code's screen takes ordinary text: its input box is there (`│ > `). Every panel, picker and prompt
+  /// replaces that box, and many of them answer to a digit or take text as a search. In shell mode the box starts
+  /// with `!` instead, and a message would run as a command. The welcome box and old messages are above the box;
+  /// only its completion list and the status line are below. A panel starts with a full-width rule.
+  static func takesKimiInput(_ screen: String) -> Bool {
+    let lines = screen.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+    guard let top = lines.lastIndex(where: { $0.hasPrefix("╭") }), top + 1 < lines.count,
+          lines[top + 1].hasPrefix("│ >"),
+          let bottom = lines[top...].firstIndex(where: { $0.hasPrefix("╰") }) else { return false }
+    return !lines[bottom...].contains { $0.count >= 12 && $0.allSatisfy { $0 == "─" } }
   }
 }

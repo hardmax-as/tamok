@@ -58,11 +58,8 @@ struct TerminalAgentScan: Sendable {
     return await scan(table: inspector.snapshot(), roots: roots, mode: mode)
   }
 
-  /// The same walk on a snapshot the caller already took (Zellij finds its roots in it). `kimiSessions` are the
-  /// sessions Kimi processes reported to a keeper, by pid.
-  func scan(
-    table: ProcessTable, roots: [Int32], mode: CodexDiscoveryMode = .standard, kimiSessions: [Int32: String] = [:]
-  ) async -> Result {
+  /// The same walk on a snapshot the caller already took (Zellij finds its roots in it).
+  func scan(table: ProcessTable, roots: [Int32], mode: CodexDiscoveryMode = .standard) async -> Result {
     if roots.contains(where: { table.entries[$0] == nil }) {
       DiscoveryCoverage.incomplete()
     }
@@ -78,7 +75,7 @@ struct TerminalAgentScan: Sendable {
     let piEnrichments = await scanPi(matches: matches, table: table, cwds: cwds)
     enrichments.merge(piEnrichments) { _, new in new }
     let kimiProcesses = matches.compactMap {
-      KimiProcess(match: $0, table: table, cwd: cwds[$0.agentPid ?? $0.shellPid], reported: kimiSessions)
+      KimiProcess(match: $0, table: table, cwd: cwds[$0.agentPid ?? $0.shellPid])
     }
     await enrichments.merge(kimi.enrich(processes: kimiProcesses)) { _, new in new }
     for pid in claudePids {

@@ -41,7 +41,13 @@ struct KeeperRecovery {
   }
 
   private func record(_ pane: Int32) -> KeeperResumeRecord? {
-    guard geteuid() != 0, let record = KeeperResumeRecord.read(in: pane),
+    let fd = openat(pane, "resume.v1", O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+    guard fd >= 0 else { return nil }
+    let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    var info = stat()
+    guard geteuid() != 0, fstat(fd, &info) == 0, info.st_mode & (S_IFMT | 0o777) == S_IFREG | 0o600,
+          info.st_uid == geteuid(), info.st_size <= 16384,
+          let bytes = try? handle.read(upToCount: 16385), let record = KeeperResumeRecord(bytes),
           record.ownerIsGone, KeeperDirectory(path: record.home).isAvailable,
           URL(fileURLWithPath: record.home).deletingLastPathComponent().path == directory.path
     else { return nil }
