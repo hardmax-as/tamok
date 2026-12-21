@@ -83,9 +83,17 @@ class NetcatPeer:
         with relay:
             nc = subprocess.Popen(["/usr/bin/nc", "-U", self.endpoint], stdin=relay, stdout=relay)
         self.addCleanup(shell.stop_process, nc)
+        self.relays = getattr(self, "relays", {})
+        self.relays[client.fileno()] = nc
         client.settimeout(8)
         client.sendall(request)
         return client
+
+    def hang_up(self, connection):
+        # nc keeps its keeper connection open after its stdin closes, so end nc itself.
+        nc = self.relays.pop(connection.fileno())
+        connection.close()
+        shell.stop_process(nc)
 
 
 class ManagedShell(NetcatPeer, shell.Shell):

@@ -351,7 +351,7 @@ int accept_viewer(void) {
 // Each fd waits for one direction. Rotate the first slot examined so a
 // continuously readable PTY cannot starve a writable viewer (or vice versa).
 static int poll_from(const int *fds, int count, unsigned write_mask, int timeout_ms, unsigned *first) {
-    struct pollfd p[9];
+    struct pollfd p[10];
     if (count < 1 || count > (int)(sizeof(p) / sizeof(p[0]))) return -1;
     for (int i = 0; i < count; i++)
         p[i] = (struct pollfd){fds[i], (write_mask & (1u << i)) ? POLLOUT : POLLIN, 0};
