@@ -163,6 +163,7 @@ struct KeeperPairedTests {
   func session(
     _ client: WSClient,
     state: SessionState,
+    source: StatusSource = .programStatus,
     deltaOnly: Bool = false
   ) async throws -> SessionSummary {
     try await client.receive { frame in
@@ -172,7 +173,7 @@ struct KeeperPairedTests {
       case let .sessionUpdated(_, row): rows = [row]
       default: return nil
       }
-      return rows.first { $0.id == "keeper:demo" && $0.state == state && $0.statusSource == .programStatus }
+      return rows.first { $0.id == "keeper:demo" && $0.state == state && $0.statusSource == source }
     }
   }
 }
@@ -330,7 +331,7 @@ extension KeeperPairedTests {
   private func observe(_ host: FixtureHost, device: PairResponse) async throws -> WSClient {
     let client = try await host.connect(device)
     do {
-      let row = try await session(client, state: .unknown)
+      let row = try await session(client, state: .idle, source: .heuristic)
       guard row.capabilities == [.readScreen, .readTerminalHistory, .park]
       else { throw RecoveryFailure("read-only capabilities") }
       try await client.send(.sendText(requestId: "refusal", sessionId: row.id, text: "unused"))

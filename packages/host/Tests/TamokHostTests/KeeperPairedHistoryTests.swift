@@ -19,8 +19,10 @@ extension KeeperPairedTests {
     }
     let client = try await fixture.connect(device)
     defer { client.close() }
-    let row = try await session(client, state: .unknown)
+    // A plain shell reports no program status, so the host shows it idle by its shell heuristic (KeeperIdentityTests).
+    let row = try await session(client, state: .idle, source: .heuristic)
     #expect(row.capabilities == [.readScreen, .readTerminalHistory, .park])
+    #expect(row.agent == "shell")
     let page = try await historyPage(client, session: row.id)
     #expect(page.text.contains("history-row-400") && page.text.contains("shell-\(keeper)"))
     let cursor = try #require(page.older)
@@ -30,7 +32,7 @@ extension KeeperPairedTests {
     let replacement = try await FixtureHost.start(host, directory: directory, data: data)
     do {
       let returning = try await replacement.connect(device)
-      _ = try await session(returning, state: .unknown)
+      _ = try await session(returning, state: .idle, source: .heuristic)
       let older = try await historyPage(returning, session: row.id, before: cursor)
       #expect(older.older == nil && older.text.contains("history-only"))
       let rows = (older.text + page.text).split(separator: "\n").filter { $0.hasPrefix("history-row-") }
@@ -53,7 +55,14 @@ extension KeeperPairedTests {
     let device = try await original.pair(code: code)
     let client = try await original.connect(device)
     defer { client.close() }
-    let row = try await session(client, state: .unknown)
+    // Whether that older host already shows a plain shell as idle is not known here, so any state will do.
+    let row: SessionSummary = try await client.receive { frame in
+      switch frame {
+      case let .snapshot(_, sessions): sessions.first { $0.id == "keeper:demo" }
+      case let .sessionUpdated(_, row) where row.id == "keeper:demo": row
+      default: nil
+      }
+    }
     #expect(row.capabilities == [.readScreen])
     return device
   }
