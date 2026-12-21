@@ -242,7 +242,12 @@ final class AppModel {
     }
   }
 
-  /// Pull to refresh and Retry: every machine reconnects and sends a full snapshot, side by side.
+  /// Retry for every machine, with an answer on screen for each (`ConnectionRetry`).
+  func retryAll() {
+    hosts.forEach { $0.retry.tap() }
+  }
+
+  /// Pull to refresh: every machine reconnects and sends a full snapshot, side by side.
   func refreshAll() async {
     await withTaskGroup(of: Void.self) { group in
       for host in hosts {

@@ -34,6 +34,9 @@ public actor HostConnection {
   var forceSnapshot = false
   var attempt = 0
   private var failedSince: Date?
+  private(set) var lastFailure: String?
+  /// When the attempt that is waiting for its first frame started; nil while none is.
+  private(set) var attemptStartedAt: Date?
   var lastFrameAt = Date.distantPast
   /// Ping state for the round trip shown in the connection pill (HostConnection+Latency.swift).
   var nonce: UInt64 = 0
@@ -93,6 +96,7 @@ public actor HostConnection {
     generation += 1
     attempt = 0
     failedSince = nil
+    lastFailure = nil
     monitorPath()
     launchLoop()
   }
@@ -122,7 +126,7 @@ public actor HostConnection {
     if path.latest == .unavailable {
       let since = failedSince ?? now()
       failedSince = since
-      await store.setConnection(.offline(since: since, reason: "Network unavailable"))
+      await store.setConnection(.offline(since: since, reason: "Network unavailable"), attempt: .noNetwork)
       return
     }
     if failedSince == nil {
@@ -130,15 +134,6 @@ public actor HostConnection {
     }
     guard current == generation, running else { return }
     launchLoop()
-  }
-
-  /// Waits until the connection is live, up to `timeout`. Returns whether it is.
-  public func waitUntilLive(timeout: Duration) async -> Bool {
-    let deadline = ContinuousClock.now.advanced(by: timeout)
-    while !isLive, ContinuousClock.now < deadline, running, !Task.isCancelled {
-      try? await Task.sleep(for: .milliseconds(50))
-    }
-    return isLive
   }
 
   // MARK: - Subscriptions
@@ -179,8 +174,12 @@ extension HostConnection {
       let transport = makeTransport()
       self.transport = transport
       path.beginHandshake(on: transport, timeout: configuration.staleAfter)
+      attemptStartedAt = now()
+      let underWay = ConnectionAttempt.running(since: attemptStartedAt ?? now(), lastFailure: lastFailure)
       if failedSince == nil {
-        await store.setConnection(.connecting)
+        await store.setConnection(.connecting, attempt: underWay)
+      } else {
+        await store.setAttempt(underWay)
       }
       do {
         try ensureCurrent(current)
@@ -208,7 +207,9 @@ extension HostConnection {
           : .reconnecting(since: since, attempt: attempt)
         let delay = configuration.backoff(attempt: attempt)
         path.retryDeadline = .now + delay
-        await store.setConnection(state)
+        lastFailure = error.message
+        let next = now().addingTimeInterval(delay / .seconds(1))
+        await store.setConnection(state, attempt: .waiting(until: next, reason: error.message))
         do {
           try await sleeper(delay)
         } catch {
@@ -257,6 +258,8 @@ extension HostConnection {
         isLive = true
         attempt = 0
         failedSince = nil
+        lastFailure = nil
+        attemptStartedAt = nil
         liveID = UUID()
         await store.setConnection(.live, liveID: liveID)
         try ensureCurrent(current)
@@ -292,6 +295,7 @@ extension HostConnection {
   }
 
   private func dropTransport(failing error: ConnectionError) async {
+    attemptStartedAt = nil
     path.cancelHandshakeDeadline()
     heartbeatTask?.cancel()
     heartbeatTask = nil
