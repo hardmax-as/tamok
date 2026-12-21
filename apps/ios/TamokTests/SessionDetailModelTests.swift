@@ -14,7 +14,6 @@ final class FakeHostClient: HostClient {
     case interrupt(String, String)
     case paste(String, String)
     case receipt(String)
-    case guarded(UUID)
     case refresh
     case reconnect
     case readSubagent(String, String)
@@ -54,9 +53,38 @@ final class FakeHostClient: HostClient {
     }
   }
 
-  func sendToPrompt(_: String, sessionId _: String, revision: UUID, requestId _: String) async throws(ConnectionError) {
-    calls.append(.guarded(revision))
-    throw .server(WireError(code: .stalePrompt, message: "Needs attention", noSessionInput: true))
+  /// The conversation each text was bound to; nil for one sent while the app stayed in front.
+  private(set) var recipients: [TextRecipient?] = []
+
+  func sendText(
+    _ text: String, sessionId: String, request: ComposerRequest
+  ) async throws(ConnectionError) {
+    recipients.append(request.recipient)
+    requestIds.append(request.id)
+    try await sendText(text, sessionId: sessionId)
+  }
+
+  /// Paths the host deleted since it stored them.
+  var deletedFiles: Set<String> = []
+  private(set) var fileChecks: [String] = []
+
+  /// Errors for the file checks, in order.
+  var fileCheckErrors: [ConnectionError] = []
+
+  func hasAttachment(_ file: StoredAttachment) async throws(ConnectionError) -> Bool {
+    fileChecks.append(file.path)
+    if !fileCheckErrors.isEmpty {
+      throw fileCheckErrors.removeFirst()
+    }
+    return !deletedFiles.contains(file.path)
+  }
+
+  /// Runs when a send waits for a dropped connection.
+  var whileWaiting: (() -> Void)?
+
+  func waitUntilLive() async -> Bool {
+    whileWaiting?()
+    return true
   }
 
   func subscribe(sessionId: String) async {
@@ -73,22 +101,19 @@ final class FakeHostClient: HostClient {
     try failIfNeeded()
   }
 
-  func sendText(_ text: String, sessionId: String, requestId: String) async throws(ConnectionError) {
-    requestIds.append(requestId)
-    try await sendText(text, sessionId: sessionId)
-  }
-
   func interruptAndSend(
-    _ text: String, sessionId: String, terminalInstance: UUID?, requestId: String
+    _ text: String, sessionId: String, terminalInstance: UUID?, request: ComposerRequest
   ) async throws(ConnectionError) {
-    requestIds.append(requestId)
+    recipients.append(request.recipient)
+    requestIds.append(request.id)
     try await interruptAndSend(text, sessionId: sessionId, terminalInstance: terminalInstance)
   }
 
   func submitLiveDraft(
-    _ draft: LiveDraft, typed: Bool, interrupt: Bool, sessionId: String, requestId: String
+    _ draft: LiveDraft, typed: Bool, interrupt: Bool, sessionId: String, request: ComposerRequest
   ) async throws(ConnectionError) {
-    requestIds.append(requestId)
+    recipients.append(request.recipient)
+    requestIds.append(request.id)
     beforeTextReceipt?(draft.text)
     try await submitLiveDraft(draft, typed: typed, interrupt: interrupt, sessionId: sessionId)
   }
@@ -279,13 +304,14 @@ struct SessionDetailModelTests {
     #expect(!model.canAnswer && !model.canCompose)
   }
 
-  @Test func failedSendKeepsTheDraftAndExplains() async {
+  @Test func failedSendKeepsTheTextInItsBubbleAndExplains() async {
     let (model, client) = make(permission: nil)
     client.nextError = .notConnected
     model.draft = "important"
     await model.send()
-    #expect(model.draft == "important")
-    #expect(model.errorMessage == ConnectionError.notConnected.message)
+    #expect(model.outbox.first?.draft == "important" && model.outbox.first?.canRetry == true)
+    #expect(model.undecidedMessage?.receiptRefusal == ConnectionError.notConnected.message)
+    #expect(model.draft.isEmpty && model.errorMessage == nil, "the bubble is the one place that says so")
   }
 
   @Test func aPendingQuestionKeepsTheDraftAndRejectsComposerInput() async {

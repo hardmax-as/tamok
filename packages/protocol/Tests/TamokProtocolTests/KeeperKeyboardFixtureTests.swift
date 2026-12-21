@@ -25,7 +25,7 @@ struct KeeperKeyboardFixtureTests {
     var checked = 0
     for frame in frames {
       switch frame {
-      case let .sendKey(_, _, _, instance), let .interruptAndSend(_, _, _, instance), let .paste(_, _, _, instance):
+      case let .sendKey(_, _, _, instance), let .interruptAndSend(_, _, _, instance, _), let .paste(_, _, _, instance):
         #expect(instance == nil)
         checked += 1
       default: continue

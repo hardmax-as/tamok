@@ -14,15 +14,13 @@ struct LiveTypingModelTests {
     capabilities: SessionCapabilities = [.sendText, .sendKeys, .readScreen, .liveDraft],
     permission: PermissionRequest? = nil,
     live: Bool = true,
-    draftStore: ComposerDraftStore? = nil,
-    promptRevision: UUID? = nil
+    draftStore: ComposerDraftStore? = nil
   ) -> (SessionDetailModel, FakeHostClient) {
     var session = SessionSummary(
       id: "s1", title: "Session", agent: "claude", source: "zmx", cwd: nil, state: state, statusSource: .hook,
       updatedAt: Date(), capabilities: capabilities, pendingPermission: permission
     )
     session.terminalInstance = Self.terminal
-    session.broadcastRevision = promptRevision
     let store = HostStore()
     store.apply(.snapshot(seq: 1, sessions: [session]))
     store.setConnection(live ? .live : .reconnecting(since: Date(), attempt: 1))
@@ -181,20 +179,51 @@ struct LiveTypingModelTests {
     #expect(model.liveTypingStatus == .live)
   }
 
-  /// The host lost track of what it typed: Send is refused without input, the draft stays, live typing stops for
-  /// it, and the next Send delivers it as one message.
-  @Test func aLostDraftIsRefusedOnceThenSentAsOneMessage() async {
+  /// The host lost track of what it typed: Send is refused without input, live typing stops for the draft, and Retry
+  /// delivers it as one message.
+  @Test func aLostDraftIsRefusedOnceThenSentAsOneMessage() async throws {
     let (model, client) = make()
     model.editDraft("Deploy")
     await model.settleLiveTyping()
     let lost = WireError(code: .stalePrompt, message: "Tamok lost track.", noSessionInput: true)
     client.nextError = .server(lost)
     await model.send()
-    #expect(model.draft == "Deploy", "a refused Send keeps the draft")
-    #expect(model.errorMessage != nil)
+    let item = try #require(model.outbox.first)
+    #expect(item.canRetry && item.draft == "Deploy")
+    #expect(model.undecidedMessage?
+      .receiptRefusal == "The session changed before this was sent. Check it, then tap Retry.")
     #expect(model.liveTypingStatus == .stopped("Tamok lost track."))
-    await model.send()
+    await model.retry(item.id)
     #expect(client.calls.last == .text("Deploy", "s1"))
+    #expect(model.liveTypingStatus == .live, "the next draft is mirrored again")
+  }
+
+  /// The refused text is still in the terminal's input line. Whatever goes out next replaces it there; pasting after it
+  /// would give the agent both.
+  @Test func retryAndANewMessageReplaceTheTextLeftInTheTerminal() async throws {
+    let refusal = ConnectionError.server(WireError(code: .refused, message: "Busy", noSessionInput: true))
+    for startsOver in [false, true] {
+      let (model, client) = make()
+      model.editDraft("First")
+      await model.settleLiveTyping()
+      client.nextError = refusal
+      await model.send()
+      let item = try #require(model.outbox.first)
+      #expect(item.canRetry && model.draft.isEmpty)
+      if startsOver {
+        model.dismissOutgoing(item.id)
+        model.draft = "Second"
+        await model.send()
+      } else {
+        await model.retry(item.id)
+      }
+      guard case let .submitLive(submitted, typed, _, _)? = client.calls.last else {
+        Issue.record("The host must replace the input line")
+        return
+      }
+      #expect(submitted.text == (startsOver ? "Second" : "First") && typed)
+      #expect(model.liveDraft.instance == nil)
+    }
   }
 
   @Test func stopAndSendSubmitsWithInterrupt() async {

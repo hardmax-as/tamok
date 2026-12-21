@@ -25,6 +25,28 @@ struct KeeperIdentityTests {
     #expect(row.model == reported.model && row.subagents == reported.subagents)
   }
 
+  /// Rows reuse a process scan for two seconds. A message's recipient is checked against what runs there now.
+  @Test func aMessageIsCheckedAgainstTheConversationRunningNow() async throws {
+    let keeper = try await OneKeeper()
+    defer { keeper.close() }
+    let registry = SessionRegistry()
+    await registry.register(keeper.source)
+    await registry.refreshAll()
+    let recipient = try TextRecipient(#require(await registry.session("keeper:build")))
+    #expect(recipient.agentSessionID == AgentHome.sessionID)
+    let state = keeper.home.claudeDirectory.appending(path: "sessions/\(AgentHome.claudePid).json")
+    let next = try String(contentsOf: state, encoding: .utf8)
+      .replacingOccurrences(of: AgentHome.sessionID, with: "99999999-2222-4333-8444-555555555555")
+    try next.write(to: state, atomically: true, encoding: .utf8)
+    await registry.refreshAll()
+    #expect(await registry.session("keeper:build")?.agentSessionID == AgentHome.sessionID, "the row is a moment old")
+    var typed = false
+    await #expect(throws: TextRecipient.replaced) {
+      try await registry.whileOpen(recipient, in: "keeper:build") { typed = true }
+    }
+    #expect(!typed)
+  }
+
   /// A keeper's directory name and its app label are the user's to choose; only the native id the host found in
   /// the process tree under the keeper identifies the agent there.
   @Test func hooksReachAKeeperRowOnlyThroughTheNativeIDTheScanFound() async {

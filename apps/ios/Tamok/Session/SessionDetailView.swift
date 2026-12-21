@@ -251,7 +251,7 @@ extension SessionDetailView {
   }
 
   private func showsControls(_ session: SessionSummary) -> Bool {
-    session.codexConversationScope == nil && (model.mode != .changes || model.errorMessage != nil)
+    session.codexConversationScope == nil && (model.mode != .changes || model.hasNotice)
   }
 
   private func controlsInset(_ session: SessionSummary) -> CGFloat {
@@ -380,6 +380,7 @@ extension SessionDetailView {
       if let error = model.errorMessage {
         SessionDetailErrorBanner(error: error, dismiss: model.dismissError)
       }
+      UnsentMessageBar(model: model)
       DismissedMessageBar(model: model)
       SessionDialogControls(session: session, model: model)
       if model.mode == .terminal, model.canSendQueuedNow {

@@ -31,7 +31,7 @@ struct ConversationTests {
 
 extension ConversationTests {
   @Test(arguments: [true, false])
-  func refusedSendRestoresTheDraftAndShowsTheReason(revoked: Bool) async {
+  func refusedSendKeepsTheTextInItsBubbleWithTheReason(revoked: Bool) async {
     let (model, client) = SessionDetailModelTests().make(permission: nil)
     model.draft = "first\nsecond"
     let reason = "The keeper did not grant control. Your text was not sent."
@@ -39,9 +39,10 @@ extension ConversationTests {
       ? WireError(code: .unauthorized, message: reason)
       : WireError(code: .refused, message: reason, noSessionInput: true))
     await model.send()
-    #expect(model.draft == "first\nsecond")
-    #expect(model.outbox.first?.state == .failed)
-    #expect(model.errorMessage == (revoked ? "The host no longer accepts this device. Pair again." : reason))
+    #expect(model.draft.isEmpty && model.errorMessage == nil)
+    #expect(model.outbox.first?.state == .failed && model.outbox.first?.draft == "first\nsecond")
+    #expect(model.undecidedMessage?
+      .receiptRefusal == (revoked ? "The host no longer accepts this device. Pair again." : reason))
     #expect(client.calls == [.text("first\nsecond", "s1")])
   }
 

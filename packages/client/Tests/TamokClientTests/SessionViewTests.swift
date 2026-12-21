@@ -225,7 +225,7 @@ struct SessionViewConnectionTests {
         switch frame {
         case .hello: [.snapshot(seq: 1, sessions: [Fixtures.session("a", .working)])]
         case let .ping(nonce): [.pong(nonce: nonce)]
-        case let .interruptAndSend(id, _, _, _), let .paste(id, _, _, _): [.writeResult(requestId: id, error: nil)]
+        case let .interruptAndSend(id, _, _, _, _), let .paste(id, _, _, _): [.writeResult(requestId: id, error: nil)]
         default: []
         }
       })
@@ -241,7 +241,7 @@ struct SessionViewConnectionTests {
     let transport = try #require(factory.all.first)
     let writes = await transport.sent.compactMap { frame -> String? in
       switch frame {
-      case let .interruptAndSend(_, session, text, _): "interrupt \(session) \(text)"
+      case let .interruptAndSend(_, session, text, _, _): "interrupt \(session) \(text)"
       case let .paste(_, session, text, _): "paste \(session) \(text)"
       case .sendText, .sendKey: "unexpected"
       default: nil

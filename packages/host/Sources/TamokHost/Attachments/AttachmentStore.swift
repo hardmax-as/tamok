@@ -7,22 +7,33 @@ import Foundation
 import TamokProtocol
 
 /// Files the user attached on the phone (TAM-25), kept in the host's own data directory: one folder per session
-/// under `attachments/` (0700), each file 0600, never inside the user's repository. Chunks arrive in order; the
-/// last one is checked (size, type by magic bytes, allow-list) before the file gets its final name. Files older
+/// under `attachments/` (0700), each file 0600, never inside the user's repository. Chunks arrive in order, over one
+/// connection or several: a phone that lost its connection continues where it stopped. The last chunk is checked (size,
+/// type by magic bytes, allow-list) before the file gets its final name. Files older
 /// than the retention setting are deleted (`purge`; default 7 days, 0 keeps them).
 public actor AttachmentStore {
   public static let defaultRetentionDays = 7
   /// The phone's choices for the retention setting, in days; 0 keeps attachments until deleted on the Mac.
   public static let retentionChoices = [1, 7, 30, 0]
   static let maxOpenUploads = 8
+  /// How long an unfinished upload waits for its next chunk.
   static let staleUpload: TimeInterval = 600
+  static let maxRememberedUploads = 64
 
   public nonisolated let directory: URL
   public private(set) var retentionDays: Int
   private let now: @Sendable () -> Date
   private var uploads: [String: Upload] = [:]
+  /// Finished uploads, oldest first, for a phone that repeats the last chunk because its answer was lost.
+  private var finished: [Finished] = []
   /// Finished repository saves, for a retry after a lost reply (AttachmentStore+RepositorySaves.swift).
   var repositorySaves = RepositorySaves()
+
+  private struct Finished {
+    let key: String
+    let sessionId: String
+    let file: StoredFile
+  }
 
   struct Upload {
     var sessionId: String
@@ -30,7 +41,7 @@ public actor AttachmentStore {
     var totalBytes: Int
     var written: Int
     var file: URL
-    var startedAt: Date
+    var lastChunkAt: Date
   }
 
   public init(
@@ -75,6 +86,8 @@ public actor AttachmentStore {
     public var contentType: String
     /// Digest of the bytes written by a completed repository save.
     var repositoryDigest: Data?
+    /// The answer to a repeated last chunk: this file was stored, and audited, before.
+    var isRepeat = false
   }
 
   private func accept(_ chunk: AttachmentChunk, key: String, sessionId: String) throws -> StoredFile? {
@@ -86,18 +99,38 @@ public actor AttachmentStore {
     guard chunk.data.count <= WireLimits.attachmentChunkBytes else {
       throw WireError(code: .tooLarge, message: "Chunk too large")
     }
+    if let stored = finishedUpload(chunk, key: key, sessionId: sessionId) {
+      return stored
+    }
     if chunk.offset == 0, uploads[key] == nil {
       try begin(chunk, key: key, sessionId: sessionId)
     }
     guard var upload = uploads[key], upload.sessionId == sessionId, upload.totalBytes == chunk.totalBytes,
-          upload.written == chunk.offset, chunk.offset + chunk.data.count <= upload.totalBytes
+          chunk.offset >= 0, chunk.offset <= upload.written,
+          chunk.offset + chunk.data.count <= upload.totalBytes
     else { throw Self.refused("Upload chunks arrived out of order") }
-    try append(chunk.data, to: upload.file)
-    upload.written += chunk.data.count
+    // A chunk whose answer was lost comes again. Its bytes are in the file already.
+    let repeated = chunk.offset < upload.written
+    guard !repeated || chunk.offset + chunk.data.count <= upload.written else {
+      throw Self.refused("Upload chunks arrived out of order")
+    }
+    if !repeated {
+      try append(chunk.data, to: upload.file)
+      upload.written += chunk.data.count
+    }
+    upload.lastChunkAt = now()
     uploads[key] = upload
     guard chunk.isLast else { return nil }
     guard upload.written == upload.totalBytes else { throw Self.refused("The upload is incomplete") }
     return try finish(upload, key: key)
+  }
+
+  private func finishedUpload(_ chunk: AttachmentChunk, key: String, sessionId: String) -> StoredFile? {
+    guard chunk.isLast, uploads[key] == nil,
+          var stored = finished.last(where: { $0.key == key && $0.sessionId == sessionId })?.file,
+          stored.byteCount == chunk.totalBytes, FileManager.default.fileExists(atPath: stored.path) else { return nil }
+    stored.isRepeat = true
+    return stored
   }
 
   private func begin(_ chunk: AttachmentChunk, key: String, sessionId: String) throws {
@@ -112,7 +145,7 @@ public actor AttachmentStore {
     else { throw Self.refused("Could not store the attachment") }
     let name = String(chunk.name.prefix(WireLimits.maxAttachmentNameCharacters))
     uploads[key] = Upload(
-      sessionId: sessionId, name: name, totalBytes: chunk.totalBytes, written: 0, file: file, startedAt: now()
+      sessionId: sessionId, name: name, totalBytes: chunk.totalBytes, written: 0, file: file, lastChunkAt: now()
     )
   }
 
@@ -147,10 +180,13 @@ public actor AttachmentStore {
     try FileManager.default.moveItem(at: upload.file, to: target)
     try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: target.path)
     uploads[key] = nil
-    return StoredFile(
+    let stored = StoredFile(
       name: target.lastPathComponent, path: target.path, byteCount: upload.totalBytes, kind: type.kind,
       contentType: type.contentType
     )
+    finished.append(Finished(key: key, sessionId: upload.sessionId, file: stored))
+    finished.removeFirst(max(0, finished.count - Self.maxRememberedUploads))
+    return stored
   }
 
   private func discard(_ key: String) {
@@ -161,7 +197,7 @@ public actor AttachmentStore {
 
   private func dropStale() {
     let cutoff = now().addingTimeInterval(-Self.staleUpload)
-    for (key, upload) in uploads where upload.startedAt < cutoff {
+    for (key, upload) in uploads where upload.lastChunkAt < cutoff {
       discard(key)
     }
   }

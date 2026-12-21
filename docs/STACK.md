@@ -72,6 +72,16 @@ shown on the Lock Screen. The phone supplies a Mac display name or “Mac”. Wi
     types with a Swift host.
   - **Flutter:** same problems, plus a new language.
 
+### Sends that outlive the app: `BGContinuedProcessingTask` (2026-12-21)
+
+- **Choice:** a message with files asks for a `BGContinuedProcessingTask` at the Send tap and keeps uploading over the
+  existing connection. `beginBackgroundTask` (about 30 seconds) covers every other send and is the fallback.
+- **What it buys:** minutes in the background on a slow network, with the system's own progress view and stop button.
+- **What it costs:** one Info.plist key (`BGTaskSchedulerPermittedIdentifiers`, a wildcard under the bundle ID), no new
+  background mode, and no guarantee: iOS may refuse or end it, and the Simulator does not run it.
+- **Rejected:** a background `URLSession`. It survives suspension, but needs an HTTP upload endpoint on the host with the
+  same device authentication, and the text would still have to wait for the app to run again.
+
 ## Language and concurrency: Swift 6 mode, default MainActor, Approachable Concurrency
 
 - **Settings:** `SWIFT_VERSION = 6`, `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`, and

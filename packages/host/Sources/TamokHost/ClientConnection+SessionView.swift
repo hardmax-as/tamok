@@ -19,11 +19,13 @@ extension ClientConnection {
       await broadcast(requestId: requestId, sessionId: sessionId, revision: revision, text: text)
     case let .setModel(requestId, sessionId, change):
       await setModel(requestId: requestId, sessionId: sessionId, change: change)
-    case let .interruptAndSend(requestId, sessionId, text, terminalInstance):
+    case let .interruptAndSend(requestId, sessionId, text, terminalInstance, recipient):
       await write(requestId: requestId, sessionId: sessionId, kind: .sendText, byteCount: text.utf8.count) {
         try Self.checkComposer(text)
         try await self.checkKeyboardGrant(sessionId)
-        try await self.interruptThenSend(text, sessionId: sessionId, instance: terminalInstance)
+        try await self.server.registry.whileOpen(recipient, in: sessionId) {
+          try await self.interruptThenSend(text, sessionId: sessionId, instance: terminalInstance)
+        }
       }
     case .sendQueuedNow, .deliverReviewedQueue:
       await handleQueue(frame)
@@ -40,13 +42,23 @@ extension ClientConnection {
       await TerminalInputCheck.$current.withValue(check) {
         await liveDraftEdit(requestId: requestId, sessionId: sessionId, draft: draft)
       }
-    case let .submitLiveDraft(requestId, sessionId, draft, typed, interrupt):
+    case let .submitLiveDraft(requestId, sessionId, draft, typed, interrupt, recipient):
       await submitLiveDraft(
-        requestId: requestId, sessionId: sessionId, draft: draft, typed: typed, interrupt: interrupt
+        requestId: requestId, sessionId: sessionId, draft: draft, typed: typed, interrupt: interrupt,
+        recipient: recipient
       )
     default:
       // Attachments and file previews (TAM-25, ClientConnection+Attachments.swift).
       await handleAttachments(frame)
+    }
+  }
+
+  func sendText(_ text: String, requestId: String, sessionId: String, recipient: TextRecipient?) async {
+    await write(requestId: requestId, sessionId: sessionId, kind: .sendText, byteCount: text.utf8.count) {
+      try Self.checkComposer(text)
+      try await self.server.registry.whileOpen(recipient, in: sessionId) {
+        try await self.server.registry.send(text: text, sessionID: sessionId, forReceipt: true)
+      }
     }
   }
 

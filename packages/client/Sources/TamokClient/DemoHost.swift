@@ -147,7 +147,7 @@ public actor DemoHost {
       subscribed.remove(sessionId)
     case let .broadcastText(requestId, _, _, _):
       await refuse(requestId, message: "No offer")
-    case let .sendText(requestId, sessionId, text):
+    case let .sendText(requestId, sessionId, text, _):
       await handleText(requestId: requestId, sessionId: sessionId, text: text)
     case .sendKey, .sheetInput, .paste:
       await handleKeyboard(frame)

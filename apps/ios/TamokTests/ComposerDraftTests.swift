@@ -43,7 +43,7 @@ struct ComposerDraftTests {
     #expect(afterSend.draft.isEmpty && afterSend.attachments.isEmpty)
   }
 
-  @Test func failedUploadKeepsBytesAndRemovingTheDraftDeletesThem() async throws {
+  @Test func failedUploadKeepsItsBytesUntilTheMessageIsDismissed() async throws {
     let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }
     let disk = storage(root)
@@ -53,13 +53,11 @@ struct ComposerDraftTests {
     client.nextError = .notConnected
     await first.send()
     let (reopened, _) = SessionDetailModelTests().make(permission: nil, draftStore: storage(root))
-    #expect(reopened.draft == "Try once more")
-    #expect(reopened.outbox.first?.state == .failed)
-    #expect(reopened.outbox.first?.canRetry == true)
-    let attachment = try #require(reopened.attachments.first)
-    #expect(attachment.data == Data([1, 2, 3, 4]))
-    reopened.removeAttachment(attachment.id)
-    reopened.draft = ""
+    let item = try #require(reopened.outbox.first)
+    #expect(item.state == .failed && item.canRetry && item.draft == "Try once more")
+    #expect(item.files.first?.data == Data([1, 2, 3, 4]))
+    #expect(reopened.draft.isEmpty && reopened.attachments.isEmpty)
+    reopened.dismissOutgoing(item.id)
     #expect(!FileManager.default.fileExists(atPath: disk.directory.path))
   }
 
@@ -72,8 +70,10 @@ struct ComposerDraftTests {
     first.attach(name: "photo.png", data: photo)
     client.beforeUpload = { _ in
       let (relaunch, _) = SessionDetailModelTests().make(permission: nil, draftStore: storage(root))
-      #expect(relaunch.draft == "First photo")
-      #expect(relaunch.attachments.first?.data == photo)
+      let interrupted = relaunch.outbox.first
+      #expect(interrupted?.canRetry == true && interrupted?.draft == "First photo")
+      #expect(interrupted?.files.first?.data == photo)
+      #expect(interrupted?.receiptRefusal == OutgoingMessage.closedMessage)
     }
     client.beforeTextReceipt = { _ in client.nextError = .timeout }
     await first.send()
@@ -160,13 +160,14 @@ extension ComposerDraftTests {
     let (reopened, _) = SessionDetailModelTests().make(permission: nil, draftStore: storage(root))
     let failed = try #require(reopened.outbox.first)
     #expect(failed.state == .failed && failed.canRetry)
-    #expect(failed.files == [first])
+    #expect(failed.files.map(\.id) == [first.id] && failed.files.first?.data == first.data)
     #expect(reopened.draft == "Look" && reopened.attachments == [second])
     #expect(first.id != second.id)
     #expect(failed.receiptRefusal == "Nothing was sent")
+    #expect(failed.files.first?.stored?.file.path == "/host/attachments/same.png", "the host already has it")
   }
 
-  @Test func needsAttentionAndUncheckableReceiptRemainExplicitAfterRelaunch() async throws {
+  @Test func refusedAndUncheckableMessagesRemainExplicitAfterRelaunch() async throws {
     let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }
     let (model, client) = SessionDetailModelTests().make(permission: nil, draftStore: storage(root))
@@ -174,7 +175,7 @@ extension ComposerDraftTests {
     client.nextError = .server(.init(code: .stalePrompt, message: "Prompt changed", noSessionInput: true))
     await model.send()
     let first = try #require(model.outbox.first)
-    #expect(first.state == .needsAttention)
+    #expect(first.state == .failed)
     model.draft = "Another question"
     client.nextError = .server(.init(code: .adapterFailed, message: "May have been sent", noSessionInput: false))
     await model.send()
@@ -182,17 +183,16 @@ extension ComposerDraftTests {
 
     let (reopened, _) = SessionDetailModelTests().make(permission: nil, draftStore: storage(root))
     #expect(reopened.outbox.map(\.id) == [first.id, second.id])
-    #expect(reopened.outbox.map(\.state) == [.needsAttention, .unconfirmed])
-    #expect(reopened.outbox.allSatisfy { !$0.canRetry && !$0.canCheckReceipt })
+    #expect(reopened.outbox.map(\.state) == [.failed, .unconfirmed])
+    #expect(reopened.outbox.map(\.canRetry) == [true, false] && reopened.outbox.allSatisfy { !$0.canCheckReceipt })
     #expect(second.receiptRefusal == "The host could not deliver it to the terminal.")
     #expect(reopened.outbox.last?.receiptRefusal == second.receiptRefusal)
   }
 
-  @Test func lostLiveTypingReceiptRetainsPromptAndRequestIdentityWithoutResubmitting() async throws {
+  @Test func lostLiveTypingReceiptRetainsRequestIdentityWithoutResubmitting() async throws {
     let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }
-    let prompt = UUID()
-    let (model, client) = LiveTypingModelTests().make(draftStore: storage(root), promptRevision: prompt)
+    let (model, client) = LiveTypingModelTests().make(draftStore: storage(root))
     model.editDraft("A live draft")
     await model.settleLiveTyping()
     let mirroredID = model.liveDraft.id
@@ -201,11 +201,8 @@ extension ComposerDraftTests {
     let original = try #require(model.outbox.first)
     #expect(original.liveDraftID == mirroredID)
     #expect(original.state == .unconfirmed)
-    let (reopened, receiptClient) = LiveTypingModelTests().make(
-      draftStore: storage(root), promptRevision: UUID()
-    )
+    let (reopened, receiptClient) = LiveTypingModelTests().make(draftStore: storage(root))
     let restored = try #require(reopened.outbox.first)
-    #expect(restored.promptRevision == prompt)
     #expect(restored.requestId == original.requestId)
     #expect(restored.liveDraftID == mirroredID && reopened.liveDraft.id == mirroredID)
     #expect(restored.awaitsReceipt && !restored.canRetry)
@@ -213,6 +210,38 @@ extension ComposerDraftTests {
     await reopened.lookUpReceipt(restored)
     #expect(receiptClient.calls == [.receipt(original.requestId)])
     #expect(restored.state == .delivered && reopened.liveDraft.instance == nil)
+  }
+
+  /// An earlier version kept an unsent message in the composer as well as in its bubble, and had a state of its own for
+  /// a changed prompt.
+  @Test func aDraftFromAnEarlierVersionShowsAnUnsentMessageOnce() async throws {
+    for edited in [false, true] {
+      let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+      defer { try? FileManager.default.removeItem(at: root) }
+      let disk = storage(root)
+      let (model, client) = SessionDetailModelTests().make(permission: nil, draftStore: disk)
+      model.draft = "Look"
+      model.attach(name: "a.png", data: Data([1, 2]))
+      client.nextError = .notConnected
+      await model.send()
+      let manifest = disk.directory.appending(path: "draft.plist")
+      var record = try #require(
+        PropertyListSerialization.propertyList(from: Data(contentsOf: manifest), format: nil) as? [String: Any]
+      )
+      var sending = try #require(record["sending"] as? [[String: Any]])
+      sending[0]["state"] = "needsAttention"
+      sending[0]["promptRevision"] = UUID().uuidString
+      record["restoredDraftID"] = sending[0]["id"]
+      record["text"] = edited ? "Look here" : "Look"
+      record["files"] = sending[0]["files"]
+      record["sending"] = sending
+      try PropertyListSerialization.data(fromPropertyList: record, format: .binary, options: 0).write(to: manifest)
+
+      let (reopened, _) = SessionDetailModelTests().make(permission: nil, draftStore: storage(root))
+      #expect(reopened.outbox.first?.canRetry == true && reopened.outbox.first?.draft == "Look")
+      #expect(reopened.draft == (edited ? "Look here" : ""))
+      #expect(reopened.attachments.count == (edited ? 1 : 0))
+    }
   }
 
   @Test func attachmentSaveFailureRemainsVisible() throws {
@@ -245,10 +274,9 @@ extension ComposerDraftTests {
     }
     await model.send()
     let unresolved = try #require(model.outbox.first)
-    let state: OutgoingMessage.State = uncheckable ? .unconfirmed : .needsAttention
+    let state: OutgoingMessage.State = uncheckable ? .unconfirmed : .failed
     #expect(unresolved.state == state && !unresolved.canCheckReceipt)
     client.beforeTextReceipt = nil
-    model.attachments.removeAll()
     for index in 1 ... 3 {
       model.deliveryNow = { minute.addingTimeInterval(Double(index)) }
       model.draft = "Later message \(index)"
@@ -267,11 +295,11 @@ extension ComposerDraftTests {
     #expect(reopened.outbox.map(\.id) == [unresolved.id])
     let restored = try #require(reopened.outbox.first)
     #expect(restored.state == state)
-    #expect(!restored.canCheckReceipt && !restored.canRetry)
+    #expect(!restored.canCheckReceipt && restored.canRetry == !uncheckable)
     #expect(restored.requestId == unresolved.requestId)
     #expect(restored.submittedText == unresolved.submittedText)
     #expect(restored.receiptRefusal == unresolved.receiptRefusal)
-    #expect(restored.files.first?.data == (uncheckable ? nil : Data([1, 2, 3])))
+    #expect(restored.files.first?.data == Data([1, 2, 3]))
     #expect(reopened.deliveredOrder == model.deliveredOrder)
   }
 

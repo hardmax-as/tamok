@@ -4,10 +4,13 @@ import TamokProtocol
 /// The session view's writes (TAM-17, TAM-33). Only ever called from a user's tap.
 public extension HostConnection {
   /// `requestId`: the caller's ID for this message, kept across its attempts (TAM-182); a new one when nil.
-  func sendText(_ text: String, sessionId: String, requestId: String? = nil) async throws(ConnectionError) {
+  /// `recipient`: the conversation the user saw, when the message may go out after they left the app.
+  func sendText(
+    _ text: String, sessionId: String, requestId: String? = nil, recipient: TextRecipient? = nil
+  ) async throws(ConnectionError) {
     let id = requestId ?? Self.requestId()
     try await write(
-      .sendText(requestId: id, sessionId: sessionId, text: text),
+      .sendText(requestId: id, sessionId: sessionId, text: text, recipient: recipient),
       pending: PendingWrite(id: id, sessionId: sessionId, kind: .text, startedAt: now())
     )
   }
@@ -54,11 +57,14 @@ public extension HostConnection {
   /// The stop button (TAM-17): the host presses Esc, waits until the agent stops (at most 5 s), then sends
   /// `text` and Enter. One write; the timeout allows for the host's wait.
   func interruptAndSend(
-    _ text: String, sessionId: String, terminalInstance: UUID? = nil, requestId: String? = nil
+    _ text: String, sessionId: String, terminalInstance: UUID? = nil, requestId: String? = nil,
+    recipient: TextRecipient? = nil
   ) async throws(ConnectionError) {
     let id = requestId ?? Self.requestId()
     try await write(
-      .interruptAndSend(requestId: id, sessionId: sessionId, text: text, terminalInstance: terminalInstance),
+      .interruptAndSend(
+        requestId: id, sessionId: sessionId, text: text, terminalInstance: terminalInstance, recipient: recipient
+      ),
       id: id,
       pending: PendingWrite(id: id, sessionId: sessionId, kind: .interruptAndSend, startedAt: now()),
       extraTimeout: Self.interruptAllowance
