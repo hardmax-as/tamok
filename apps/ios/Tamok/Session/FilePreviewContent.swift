@@ -1,4 +1,5 @@
 import SwiftUI
+import TamokClient
 import TamokProtocol
 
 /// One previewed file, read-only: an image (pinch to zoom, double-tap to zoom in and back), a PDF, text or Markdown.
