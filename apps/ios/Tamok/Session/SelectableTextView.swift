@@ -117,11 +117,14 @@ struct SelectableTextView: UIViewRepresentable {
       coordinator.lastAttributedText = attributedText
     }
     view.accessibilityTraits = isHeader ? [.staticText, .header] : [.staticText]
-    // A text view speaks its text as its value. The message rows replace that value with the time, so without a label
-    // VoiceOver would read only when a message was sent, never what it says (`SelectableTextAccessibilityTests`).
+    // The label is what VoiceOver reads; the value adds the time (`SelectableTextAccessibilityTests`).
     view.accessibilityLabel = attributedText.string
     view.accessibilityIdentifier = accessibilityIdentifierValue
-    view.accessibilityValue = accessibilityValueText
+    // Only a change is written, so an update never clears a time that a row set with SwiftUI's `accessibilityValue`.
+    if coordinator.lastAccessibilityValue != accessibilityValueText {
+      view.accessibilityValue = accessibilityValueText
+      coordinator.lastAccessibilityValue = accessibilityValueText
+    }
   }
 
   /// Styles markdown runs (bold, italic, strikethrough, inline code and safe links) for a trait collection.
@@ -193,6 +196,7 @@ struct SelectableTextView: UIViewRepresentable {
 
   final class Coordinator: NSObject, UITextViewDelegate {
     var lastAttributedText: NSAttributedString?
+    var lastAccessibilityValue: String?
 
     func textView(
       _: UITextView,
@@ -208,6 +212,15 @@ struct SelectableTextView: UIViewRepresentable {
 }
 
 final class ReadOnlySelectableTextView: UITextView {
+  private var spokenValue: String?
+
+  /// `UITextView` can speak its text as its value. The text is already the label, so a view without a time answers
+  /// with an empty value and never asks `super`: VoiceOver would read the text twice.
+  override var accessibilityValue: String? {
+    get { spokenValue ?? "" }
+    set { spokenValue = newValue }
+  }
+
   override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
     if action == #selector(UIResponderStandardEditActions.paste(_:))
       || action == #selector(UIResponderStandardEditActions.cut(_:))
