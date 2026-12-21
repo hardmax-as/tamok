@@ -19,13 +19,7 @@ final class FixtureHostModelE2EUITests: TimedUITestCase {
       "-TamokE2EPairingCode", host.code,
     ]
     app.launch()
-    XCTAssertTrue(element(app, "inbox").waitForExistence(timeout: 20))
-    let row = element(app, "session-fixture:docs")
-    XCTAssertTrue(row.waitForExistence(timeout: 10))
-    for _ in 0 ..< 5 where !row.isHittable {
-      element(app, "inbox").swipeUp()
-    }
-    row.tap()
+    InboxUITestNavigation.openSession(app, "fixture:docs")
     let chip = element(app, "session-model-chip")
     XCTAssertTrue(chip.waitForExistence(timeout: 5))
     XCTAssertEqual(chip.value as? String, "GPT-6 Astra · high")
@@ -71,12 +65,7 @@ final class FixtureHostModelE2EUITests: TimedUITestCase {
       "-TamokE2EPairingCode", host.code,
     ]
     app.launch()
-    let row = element(app, "session-fixture:auth")
-    XCTAssertTrue(row.waitForExistence(timeout: 20))
-    for _ in 0 ..< 5 where !row.isHittable {
-      element(app, "inbox").swipeUp()
-    }
-    row.tap()
+    InboxUITestNavigation.openSession(app, "fixture:auth")
     let chip = element(app, "session-model-chip")
     XCTAssertTrue(chip.waitForExistence(timeout: 5))
     XCTAssertEqual(chip.value as? String, "Opus 5.5 · high")

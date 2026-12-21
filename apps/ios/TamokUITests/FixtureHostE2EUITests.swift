@@ -169,13 +169,13 @@ final class FixtureHostE2EUITests: TimedUITestCase {
   /// a choice is tapped, and then only that choice's digit.
   func testScreenParsedDialogShowsAsACardAndATapTypesOnlyTheDigit() async throws {
     let app = launchPaired()
-    XCTAssertTrue(element(app, "session-fixture-herdr:pick").waitForExistence(timeout: 15))
+    InboxUITestNavigation.revealSession(app, "fixture-herdr:pick")
     XCTAssertTrue(element(app, "uncertain-fixture-herdr:pick").exists, "a screen-parsed status is uncertain")
     open(app, "fixture-herdr:pick")
     XCTAssertTrue(element(app, "approval-card").waitForExistence(timeout: 10))
     XCTAssertTrue(app.staticTexts["$ cargo test -p core"].exists, "the question shows above the choices")
-    XCTAssertFalse(element(app, "approval-choice-0").isEnabled)
-    XCTAssertFalse(element(app, "approval-choice-1").isEnabled)
+    XCTAssertTrue(element(app, "approval-choice-0").isEnabled, "the whole command shows, so a one-time yes is allowed")
+    XCTAssertFalse(element(app, "approval-choice-1").isEnabled, "a standing permission is never given from the phone")
     let choice = element(app, "approval-choice-2")
     XCTAssertTrue(choice.isEnabled)
     XCTAssertEqual(choice.label, "3. No, and tell Codex what to do differently (esc)")
@@ -198,7 +198,6 @@ final class FixtureHostE2EUITests: TimedUITestCase {
   func testReconnectsAfterHostRestartAndBackgroundWithoutDuplicates() async throws {
     let app = launchPaired()
     let banner = element(app, "connection-banner")
-    XCTAssertTrue(element(app, "session-fixture:docs").waitForExistence(timeout: 15))
     XCTAssertTrue(waitForLive(banner))
 
     open(app, "fixture:docs")
@@ -253,7 +252,8 @@ final class FixtureHostE2EUITests: TimedUITestCase {
     XCTAssertTrue(dot.waitForExistence(timeout: 15))
     dot.tap()
     XCTAssertTrue(element(app, "earnings-card").waitForExistence(timeout: 15))
-    XCTAssertTrue(element(app, "session-fixture:auth").waitForExistence(timeout: 5))
+    InboxUITestNavigation.revealSession(app, "fixture:auth")
+    XCTAssertTrue(InboxUITestNavigation.reveal(element(app, "earnings-today"), in: app, startingWith: .towardHeader))
     let today = element(app, "earnings-today")
     let first = today.value as? String
     XCTAssertNotNil(first)
@@ -349,13 +349,7 @@ extension FixtureHostE2EUITests {
   }
 
   func open(_ app: XCUIApplication, _ sessionId: String) {
-    let row = element(app, "session-\(sessionId)")
-    XCTAssertTrue(row.waitForExistence(timeout: 15))
-    for _ in 0 ..< 4 where !row.isHittable {
-      element(app, "inbox").swipeUp()
-    }
-    row.tap()
-    XCTAssertTrue(element(app, "session-status").waitForExistence(timeout: 10))
+    InboxUITestNavigation.openSession(app, sessionId)
   }
 
   private func count(_ app: XCUIApplication, _ label: String) -> Int {

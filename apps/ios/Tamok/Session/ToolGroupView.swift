@@ -242,10 +242,12 @@ struct ToolGroupView: View {
 
   private func collapse() {
     visibleLimit = Self.initialVisibleLimit
-    if headerPinned || row.entries.count > Self.animationEntryThreshold || reduceMotion {
+    // Read before collapsing: a collapsed group is never pinned.
+    let wasPinned = headerPinned
+    if wasPinned || row.entries.count > Self.animationEntryThreshold || reduceMotion {
       // At once: large groups or a pinned header would animate against the scroll-back or stall main thread.
       expanded = false
-      if headerPinned {
+      if wasPinned {
         reveal(row.id)
       }
     } else {

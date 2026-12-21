@@ -159,7 +159,10 @@ extension InboxView {
   }
 
   private var compactHeader: some View {
-    let reveal: (() -> Void)? = headerScroll.searchAboveViewport ? { revealSearch() } : nil
+    // With Broadcast in the toolbar there is no room for another button: at large text sizes it spilled under the
+    // trailing items, where it showed but took no taps. The toolbar's own magnifying glass brings the field back.
+    let offersReveal = headerScroll.searchAboveViewport && !canBroadcast
+    let reveal: (() -> Void)? = offersReveal ? { revealSearch() } : nil
     return InboxHeaderProgress(scroll: headerScroll) { progress in
       InboxHeaderBar(
         status: InboxHeaderStatus(connections: hosts.map { host in
@@ -179,7 +182,7 @@ extension InboxView {
       )
     }
     // Reserve space on both sides for the native toolbar controls, including long machine names.
-    .frame(maxWidth: max(0, pageWidth - (headerScroll.searchAboveViewport && !canBroadcast ? 72 : 128)))
+    .frame(maxWidth: max(0, pageWidth - (offersReveal ? 72 : 128)))
   }
 
   @ViewBuilder private func content(_ merged: MergedInbox) -> some View {
@@ -311,8 +314,9 @@ extension InboxView {
     searchFocusRequest = UUID()
   }
 
+  /// Closes an empty search field that is on screen. One that has scrolled away comes back instead.
   private func toggleSearchField() {
-    if showsSearchField, query.isEmpty {
+    if showsSearchField, query.isEmpty, !headerScroll.searchAboveViewport {
       closeSearchField()
     } else {
       revealSearch()

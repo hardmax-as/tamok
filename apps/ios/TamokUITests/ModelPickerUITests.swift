@@ -7,12 +7,7 @@ final class ModelPickerUITests: TimedUITestCase {
     let app = XCUIApplication()
     app.launchArguments = ["-TamokDemo", "YES"] + InboxLaunch.reset
     app.launch()
-    let row = element(app, "session-demo-ci")
-    XCTAssertTrue(row.waitForExistence(timeout: 15))
-    for _ in 0 ..< 4 where !row.isHittable {
-      element(app, "inbox").swipeUp()
-    }
-    row.tap()
+    InboxUITestNavigation.openSession(app, "demo-ci")
     let chip = element(app, "session-model-chip")
     XCTAssertTrue(chip.waitForExistence(timeout: 5))
     chip.tap()

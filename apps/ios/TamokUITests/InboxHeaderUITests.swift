@@ -10,7 +10,7 @@ final class InboxHeaderUITests: TimedUITestCase {
     app.launch()
     element(app, "connection-pills").tapWhenReady()
     element(app, "local-models-demo-mbp").tapWhenReady()
-    XCTAssertTrue(app.staticTexts["No local model inventory available."].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["qwen3-coder:30b"].waitForExistence(timeout: 10), "the demo Mac's local models")
   }
 
   func testCompactHeaderShowsTheWorstMachineStateAndOpensDetails() {
@@ -80,7 +80,7 @@ final class InboxHeaderUITests: TimedUITestCase {
     XCTAssertEqual(XCTWaiter().wait(for: [visible], timeout: 5), .completed)
     XCTAssertTrue(picker.buttons["Agents"].isSelected)
     XCTAssertFalse(menu.isHittable)
-    XCTAssertTrue(element(app, "inbox-search").isHittable)
+    XCTAssertTrue(element(app, "inbox-search-toggle").isHittable)
     XCTAssertTrue(element(app, "inbox-sort-menu").isHittable)
   }
 
@@ -96,7 +96,7 @@ final class InboxHeaderUITests: TimedUITestCase {
     XCTAssertTrue(wordmark.isHittable)
     XCTAssertTrue(banner.isHittable)
     XCTAssertLessThan(wordmark.frame.maxY, banner.frame.minY)
-    XCTAssertLessThan(banner.frame.maxY, element(app, "today-card").frame.minY)
+    XCTAssertLessThan(banner.frame.maxY, element(app, "today-disclosure").frame.minY)
 
     let expandedFrame = wordmark.frame.union(banner.frame)
     scrollInbox(app, upward: true)
