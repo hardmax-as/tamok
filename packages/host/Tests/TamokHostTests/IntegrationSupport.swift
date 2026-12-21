@@ -267,15 +267,22 @@ struct WSClient {
       try await send(.hello(Hello(deviceId: deviceId, lastSeq: lastSeq)))
     }
 
-    /// The next frame, or an error after `timeout` (the socket is cancelled then).
+    /// The next frame, or `TimeoutError` after `timeout` (the socket is cancelled then).
     func receive(timeout: Duration = .seconds(5)) async throws -> ServerFrame {
       let task = task
+      let deadline = ContinuousClock.now + timeout
       let watchdog = Task {
-        try await Task.sleep(for: timeout)
+        try await Task.sleep(until: deadline, clock: .continuous)
         task.cancel(with: .goingAway, reason: nil)
       }
       defer { watchdog.cancel() }
-      let message = try await task.receive()
+      let message: URLSessionWebSocketTask.Message
+      do {
+        message = try await task.receive()
+      } catch where ContinuousClock.now >= deadline {
+        // The watchdog's cancel fails the receive with "Socket is not connected", which reads like a dropped host.
+        throw TimeoutError()
+      }
       guard case let .string(text) = message else { throw TimeoutError() }
       return try WireCoding.decoder().decode(ServerFrame.self, from: Data(text.utf8))
     }
