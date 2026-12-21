@@ -228,6 +228,8 @@ struct HostHookAndAuthTests {
     // The close may already have reached the client.
     try? await client.send(.sendText(requestId: "w", sessionId: "fixture:docs", text: "hi"))
     await client.expectServerClose()
+    // Whether the write or the host's own check came first, the client learns that it was refused, not just closed.
+    #expect(client.closeCodeRaw == 1008)
     #expect(await host.fixture.recordedWrites.isEmpty)
   }
 

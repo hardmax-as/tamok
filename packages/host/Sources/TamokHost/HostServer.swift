@@ -285,11 +285,16 @@ public struct HostServer: Sendable {
         while await devices.contains(id: deviceId) {
           do { try await Task.sleep(for: .seconds(1)) } catch { return }
         }
-        try? await outbound.close(.policyViolation, reason: "device unpaired")
+        try? await outbound.close(.policyViolation, reason: ConnectionCloseReason.unpaired)
       }
       _ = await group.next()
       outbox.finish() // `ended()` ignores cancellation; a client gone before `hello` never ends the outbox.
       group.cancelAll()
+    }
+    // A frame from a device that was just unpaired ends the connection before the check above has noticed. Say why
+    // here too; after that check has closed the socket this does nothing.
+    if await !devices.contains(id: deviceId) {
+      try? await outbound.close(.policyViolation, reason: ConnectionCloseReason.unpaired)
     }
     await sockets.closed(socket)
     await liveClients.closed()

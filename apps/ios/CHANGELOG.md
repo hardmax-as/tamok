@@ -8,6 +8,7 @@
 - Collapsing a long tool group from its pinned header brings you back to that group again, instead of leaving it hidden behind the session header or further up.
 - Fixed Search at large text sizes when the Broadcast button is shown: the second magnifying glass had no room and took no taps. The one in the toolbar now brings a scrolled-away search field back.
 - **Retry** now answers: on the "Can't reach" screen and on a dropped machine's banner it turns into **Connecting…** while the attempt runs, then says why it failed and when Tamok tries again. Tapping again no longer restarts an attempt that is under way, so a slow mobile connection gets the time it needs. Connecting that takes long says so and offers Retry, and a phone without a network says that instead. The wordmark and machine pill stay at the left edge in every state, and search is off while there is nothing to search.
+- When the phone is unpaired from a Mac while connected, it asks you to pair again at once. Before, a message or tap in progress could end with "Connection problem: closed (1008: device unpaired)".
 
 ## 1.0.7
 

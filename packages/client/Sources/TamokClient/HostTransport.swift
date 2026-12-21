@@ -138,6 +138,9 @@ public actor WebSocketTransport: HostTransport {
     if closedByClient {
       return .closed
     }
+    if closeCode == .policyViolation, closeReason == Data(ConnectionCloseReason.unpaired.utf8) {
+      return .unauthorized
+    }
     if let reason = abnormalCloseReason(code: closeCode, reason: closeReason) {
       return .transport(reason)
     }

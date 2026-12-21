@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Model and effort switches from the phone are refused when the terminal's input line already has text in it, instead of sending the command as a message. This covers Claude Code and Codex. Codex sessions in cmux can no longer switch from the phone, because cmux does not show whether the line is empty; switch in the terminal there.
+- When this Mac is unpaired from a host it is connected to, Workspace asks you to pair again at once. Before, an action in progress could end with "Connection problem: closed (1008: device unpaired)".
 
 ## 0.3.5
 
