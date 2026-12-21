@@ -1,16 +1,16 @@
 ---
 title: Supported Coding Agents
-description: First-class integration for Claude Code, Codex, Google Antigravity (agy), OpenCode, Pi, and Kimi Code — plus automatic recognition for 25 additional agent CLIs.
+description: First-class integration for Claude Code, Codex, Google Antigravity (agy), OpenCode, and Pi — plus automatic recognition for 25 additional agent CLIs.
 section: agents
 order: 1
 popular: true
-popularDesc: First-class support for 6 coding agents, 25+ recognized CLIs, hooks, and live model switching.
-keywords: [claude code, codex, gemini, antigravity, agy, opencode, pi, kimi, kimi code, aider, goose, hooks, agents]
+popularDesc: First-class support for 5 coding agents, 25+ recognized CLIs, hooks, and live model switching.
+keywords: [claude code, codex, gemini, antigravity, agy, opencode, pi, aider, goose, hooks, agents]
 ---
 
 Tamok is **agent-agnostic by design**. Every agent adapter sits behind one interface with isolated parsers and fixtures so you can switch models or run multiple different coding agents side by side without changing your setup.
 
-## First-class agents (6)
+## First-class agents (5)
 
 | Agent | Live status &amp; icons | Structured Chat &amp; Tool Calls | Official Approvals | Live Usage Quotas | Unified Resume (`⇧⌘R`) | Live Model / Effort Switch |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -19,17 +19,6 @@ Tamok is **agent-agnostic by design**. Every agent adapter sits behind one inter
 | **Google Antigravity** (`agy` / Gemini) | Yes | Yes | Guided | Yes | Yes | Yes |
 | **OpenCode** (`opencode` 2.x) | Yes | Yes | Yes (TOCTOU-verified) | — | Yes (`--session`) | — |
 | **Pi** (`pi` 1.10+) | Yes | Yes | Guided | — | Yes | — |
-| **Kimi Code** (`kimi` 2.x) | Yes | Yes | In the live terminal | — | — | — |
-
-### Kimi Code
-
-Run `kimi` in rosta, `tmux`, `zmx`, Zellij, WezTerm, kitty, cmux, Rex or a plain terminal, and it shows up with its title, model, state and chat. You can reply and interrupt from the phone wherever Tamok can type, so not in a plain terminal. In `herdr` it shows what herdr itself reports.
-
-- **Approvals and questions:** Tamok tells you Kimi is waiting and refuses to type into the prompt. Answer it in the live terminal.
-- **Chat appears once Tamok knows the session.** Tamok matches a Kimi process to its session by the lock Kimi holds while it works, and in rosta also by the session Kimi reports. If Kimi was already idle when `tamok-host` started, the chat may stay empty until its next turn. Tamok never picks a session by folder. Outside rosta, the chat also goes empty until the next turn if you type in an idle Kimi while another Kimi works in the same project, because you could have opened the other one's session.
-- **A Kimi subagent waiting for approval** is reported only where Tamok reads Kimi's own terminal status (rosta and `tmux`). Elsewhere the session says it is working.
-- **Not supported yet:** starting or resuming Kimi from Tamok, usage limits, subagents and model switching. A custom `KIMI_CODE_HOME` works only if `tamok-host` has the same setting, and `KIMI_CODE_SESSION_LOCK=false` turns the matching off outside rosta.
-- The older Python `kimi-cli` is not supported.
 
 ### Non-destructive coexistence
 Tamok **never** hijacks or redirects `~/.claude`, `CLAUDE_CONFIG_DIR`, `~/.codex`, or `CODEX_HOME`. Any hooks Tamok installs for Claude Code or Codex are strictly additive, backed up before editing, previewed as a full diff, and cleanly removable.

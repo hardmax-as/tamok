@@ -62,7 +62,7 @@ scripts/test-linux
 - **Data directory:** Stored in `$TAMOK_DATA_DIR`, else `$XDG_DATA_HOME/tamok`, else `~/.local/share/tamok` (mode `0700`). Push preview keys are written to `preview-keys.json` with mode `0600`.
 - **Authenticated local hook socket (`SO_PEERCRED`):** Enforces `cred.uid == geteuid()` and verifies `/proc/<pid>/exe` matches `/proc/self/exe`, maintaining full parity with macOS `LOCAL_PEERTOKEN`.
 - **Process &amp; power inspection:** Reads bounded `/proc/<pid>/*` entries and `/sys/class/power_supply/*` with strict size and entry caps.
-- **Adapters on Linux:** `tmux`, `zmx`, `herdr`, Claude Code, Codex, OpenCode, Pi, and Kimi Code adapters all run natively on Linux and WSL2.
+- **Adapters on Linux:** `tmux`, `zmx`, `herdr`, Claude Code, Codex, OpenCode, and Pi adapters all run natively on Linux and WSL2.
 - **Cryptography:** Uses `swift-crypto` cleanly under `#if canImport(CryptoKit)` without altering macOS or iOS builds.
 
 ## Known limitations vs. macOS

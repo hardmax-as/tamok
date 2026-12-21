@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Added **Kimi Code** (`kimi`): sessions in rosta, tmux, zmx, Zellij, WezTerm, kitty, cmux, Rex or a plain terminal show as Kimi with title, model, state and chat. The phone can reply and interrupt wherever Tamok can type, so not in a plain terminal. Approvals and questions are answered in the live terminal. Tamok does not start or resume Kimi yet.
+- Added a preview of **Kimi Code** (`kimi`) support, built from its source and not yet tried with a real Kimi: sessions in rosta, tmux, zmx, Zellij, WezTerm, kitty, cmux, Rex or a plain terminal show as Kimi with title, model, state and chat. The phone can reply and interrupt wherever Tamok can type, so not in a plain terminal. Approvals and questions are answered in the live terminal. Tamok does not start or resume Kimi yet.
 
 ## 0.3.6
 

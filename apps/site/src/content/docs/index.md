@@ -9,7 +9,7 @@ keywords: [overview, intro, tamokdalen, rostadalen, open source, apache]
 media: pair
 ---
 
-**Tamok** is a free, open-source (**Apache-2.0**) cockpit for CLI coding agents — **Claude Code**, **Codex**, **Google Antigravity (`agy` / Gemini)**, **OpenCode**, **Pi**, **Kimi Code**, and 25+ additional agent CLIs — running on your own Macs and Linux machines.
+**Tamok** is a free, open-source (**Apache-2.0**) cockpit for CLI coding agents — **Claude Code**, **Codex**, **Google Antigravity (`agy` / Gemini)**, **OpenCode**, **Pi**, and 25+ additional agent CLIs — running on your own Macs and Linux machines.
 
 It is named after **Tamokdalen**, and its built-in terminal keeper **rosta** is named after **Rostadalen** — two valleys in Troms whose rivers meet in Målselv, Northern Norway.
 

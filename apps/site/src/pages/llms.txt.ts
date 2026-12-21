@@ -9,7 +9,7 @@ export const GET: APIRoute = async () => {
   const lines: string[] = [
     "# Tamok",
     "",
-    "> Your agents, your machines, your network: native macOS Workspace, iPhone companion app, `tamok-host`, and rosta (Zig) for watching and steering Claude Code, Codex, Google Antigravity (`agy`), OpenCode, Pi, and Kimi Code over your own Tailscale network. Free and Apache-2.0.",
+    "> Your agents, your machines, your network: native macOS Workspace, iPhone companion app, `tamok-host`, and rosta (Zig) for watching and steering Claude Code, Codex, Google Antigravity (`agy`), OpenCode, and Pi over your own Tailscale network. Free and Apache-2.0.",
     "",
     "- Full documentation bundle: https://tamok.dev/llms-full.txt",
     "- Changelog RSS: https://tamok.dev/changelog.xml",
