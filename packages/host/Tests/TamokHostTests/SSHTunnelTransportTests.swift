@@ -78,7 +78,7 @@ struct SSHTunnelTransportTests {
     }
   }
 
-  @Test func printModeOutputsCommandWithoutLaunchingSSH() throws {
+  @Test func printModeOutputsCommandWithoutLaunchingSSH() async throws {
     let command = try TamokCommandLine.parseSSHTunnel([
       "alice@box.local", "--local-port", "47802", "--remote-port", "47800",
       "--ssh-port", "2222", "--identity", "/Users/alice/.ssh/id_ed25519", "--print",
@@ -86,7 +86,7 @@ struct SSHTunnelTransportTests {
     #expect(command.printOnly)
     var printed: [String] = []
     var launched = false
-    let code = try SSHTunnelRunner.run(
+    let code = try await SSHTunnelRunner.run(
       command,
       output: { printed.append($0) },
       launch: { _, _ in

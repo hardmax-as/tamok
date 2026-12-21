@@ -116,10 +116,10 @@
       let app = "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
       let named = TailscaleCLI(environment: ["TAMOK_TAILSCALE_CLI": app])
       #expect(named.executable == app && named.prefix.isEmpty)
-      let process = named.process(["serve", "status", "--json"])
-      #expect(process.arguments == ["serve", "status", "--json"] && process.environment?["TAILSCALE_BE_CLI"] == "1")
+      let request = named.request(["serve", "status", "--json"])
+      #expect(request.arguments == ["serve", "status", "--json"] && request.environment["TAILSCALE_BE_CLI"] == "1")
       let path = TailscaleCLI(environment: [:])
-      #expect(path.executable == "/usr/bin/env" && path.process(["status", "--json"]).arguments
+      #expect(path.executable == "/usr/bin/env" && path.request(["status", "--json"]).arguments
         == ["tailscale", "status", "--json"])
       // Only an absolute path is taken; anything else falls back to PATH.
       #expect(TailscaleCLI(environment: ["TAMOK_TAILSCALE_CLI": "tailscale"]) == path)
