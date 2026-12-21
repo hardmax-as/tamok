@@ -74,6 +74,8 @@ public nonisolated struct ConnectionPill: Equatable, Sendable {
   public var keepAwakeActive = false
   public var note: String?
   public var showsRetry: Bool
+  /// An attempt runs and is not slow yet: Retry shows "Connecting…" instead.
+  public var isConnecting = false
 
   /// Removes mDNS collision suffixes such as `" (5)"` from displayed machine names without altering host IDs.
   public static func cleanedHostName(_ raw: String) -> String {
@@ -98,7 +100,9 @@ public nonisolated struct ConnectionPill: Equatable, Sendable {
     hostStatus: HostStatus?,
     latency: Duration?,
     isDemo: Bool,
-    quality: HostLinkQuality = .unknown
+    quality: HostLinkQuality = .unknown,
+    attempt: ConnectionAttempt = .none,
+    now: Date = Date()
   ) -> ConnectionPill {
     let rawTitle = hostStatus?.hostName.isEmpty == false ? hostStatus?.hostName ?? pairedName : pairedName
     let title = cleanedHostName(rawTitle)
@@ -106,6 +110,10 @@ public nonisolated struct ConnectionPill: Equatable, Sendable {
       tone: .connecting, title: title, status: "", latency: nil, power: nil, powerSymbol: nil,
       compactPower: nil, compactPowerSymbol: nil, note: nil, showsRetry: false
     )
+    pill.isConnecting = attempt.isRunning && !attempt.isSlow(at: now)
+    let progress = attempt.nextStep(at: now).map { next in
+      [attempt.failure, next].compactMap(\.self).joined(separator: " ")
+    }
     switch state {
     case .live:
       pill.quality = quality
@@ -118,21 +126,26 @@ public nonisolated struct ConnectionPill: Equatable, Sendable {
       pill.note = isDemo ? "Simulated host on this phone. Nothing is sent anywhere." : nil
     case .connecting:
       pill.status = "Connecting…"
+      if attempt.isSlow(at: now) {
+        pill.note = progress
+        pill.showsRetry = true
+      }
     case .idle:
       pill.tone = .dropped
       pill.status = "Not connected"
       pill.showsRetry = true
     case .reconnecting:
       pill.tone = .dropped
-      pill.status = "Reconnecting…"
-      pill.note = "Showing the last known state."
-      pill.showsRetry = true
+      // "Reconnecting…" only while it is true; between two attempts the machine is out of reach.
+      pill.status = attempt.isWaiting ? "Can't reach" : "Reconnecting…"
+      pill.note = progress ?? "Showing the last known state."
+      pill.showsRetry = attempt != .noNetwork
     case let .offline(since, reason):
       pill.tone = .dropped
       pill.status = "Lost since \(since.formatted(date: .omitted, time: .shortened))"
       let sentence = reason.hasSuffix(".") || reason.isEmpty ? reason : reason + "."
-      pill.note = "\(sentence) Showing the last known state.".trimmingCharacters(in: .whitespaces)
-      pill.showsRetry = true
+      pill.note = progress ?? "\(sentence) Showing the last known state.".trimmingCharacters(in: .whitespaces)
+      pill.showsRetry = attempt != .noNetwork
     case .unauthorized:
       pill.tone = .dropped
       pill.status = "Not paired"

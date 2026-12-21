@@ -212,13 +212,16 @@ struct SectionTitle: View {
 /// and optional actions. Replaces `ContentUnavailableView`, whose fonts can't be changed.
 struct EmptyStateView<Actions: View>: View {
   let title: String
-  let symbol: String
+  /// Nil shows a spinner: something is on its way.
+  let symbol: String?
+  /// Empty leaves the line out.
   let message: String
   @ViewBuilder let actions: Actions
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     VStack(spacing: 14) {
-      Image(systemName: symbol)
+      mark
         .font(.system(size: 26, weight: .semibold))
         .foregroundStyle(Palette.ink)
         .frame(width: 64, height: 64)
@@ -229,17 +232,29 @@ struct EmptyStateView<Actions: View>: View {
         .font(.hanken(.title2, weight: .bold))
         .foregroundStyle(Palette.ink)
         .multilineTextAlignment(.center)
-      Text(verbatim: message)
-        .font(.hanken(.callout))
-        .foregroundStyle(Palette.inkSecondary)
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
+      if !message.isEmpty {
+        Text(verbatim: message)
+          .font(.hanken(.callout))
+          .foregroundStyle(Palette.inkSecondary)
+          .multilineTextAlignment(.center)
+          .fixedSize(horizontal: false, vertical: true)
+      }
       actions
         .padding(.top, 8)
     }
     .padding(.horizontal, 24)
     .frame(maxWidth: .infinity)
     .accessibilityElement(children: .contain)
+  }
+
+  @ViewBuilder private var mark: some View {
+    if let symbol {
+      Image(systemName: symbol)
+    } else if reduceMotion {
+      Image(systemName: "arrow.triangle.2.circlepath")
+    } else {
+      ProgressView().tint(Palette.ink)
+    }
   }
 }
 

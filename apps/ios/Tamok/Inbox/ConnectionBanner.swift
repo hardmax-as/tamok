@@ -12,40 +12,29 @@ struct ConnectionBanner: View {
   var hostStatus: HostStatus?
   var latency: Duration?
   var quality: HostLinkQuality = .unknown
+  var attempt: ConnectionAttempt = .none
   /// "connection-banner" for the one machine's pill; per machine in the machines sheet (TAM-55).
   var identifier = "connection-banner"
   let retry: () -> Void
-
-  private var pill: ConnectionPill {
-    ConnectionPill.make(
-      state: state, pairedName: hostName, hostStatus: hostStatus, latency: latency, isDemo: isDemo, quality: quality
-    )
-  }
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
-    let pill = pill
-    HStack(spacing: 10) {
-      indicator(pill)
-      VStack(alignment: .leading, spacing: 2) {
-        Text(verbatim: pill.title)
-          .font(.hanken(.footnote, weight: .semibold))
-          .foregroundStyle(Palette.ink)
-          .lineLimit(1)
-        details(pill)
-        if let note = pill.note {
-          Text(note)
-            .font(.hanken(.caption))
-            .foregroundStyle(Palette.inkSecondary)
-            .lineLimit(2)
-        }
-      }
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(pill.accessibilityLabel)
-      .accessibilityValue(Self.toneName(pill.tone))
-      .accessibilityIdentifier(identifier)
-      Spacer(minLength: 0)
+    ConnectionClock(ticking: attempt.nextStep(at: .now) != nil) { now in
+      surface(ConnectionPill.make(
+        state: state, pairedName: hostName, hostStatus: hostStatus, latency: latency, isDemo: isDemo,
+        quality: quality, attempt: attempt, now: now
+      ))
+    }
+  }
+
+  private func surface(_ pill: ConnectionPill) -> some View {
+    // At the accessibility sizes the button goes below the text, which needs the whole width.
+    let layout = typeSize.isAccessibilitySize && pill.showsRetry
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+    return layout {
+      text(pill)
       if pill.showsRetry {
-        Button("Retry", action: retry)
+        ConnectionRetryButton(isConnecting: pill.isConnecting, action: retry)
           .buttonStyle(.chip)
           .accessibilityIdentifier(identifier == "connection-banner" ? "banner-retry" : "\(identifier)-retry")
       }
@@ -64,6 +53,31 @@ struct ConnectionBanner: View {
         RoundedRectangle(cornerRadius: 18, style: .continuous)
           .strokeBorder(Palette.failed.opacity(0.55), lineWidth: 1.5)
       }
+    }
+  }
+
+  private func text(_ pill: ConnectionPill) -> some View {
+    HStack(spacing: 10) {
+      indicator(pill)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(verbatim: pill.title)
+          .font(.hanken(.footnote, weight: .semibold))
+          .foregroundStyle(Palette.ink)
+          .lineLimit(1)
+        details(pill)
+        if let note = pill.note {
+          Text(note)
+            .font(.hanken(.caption))
+            .foregroundStyle(Palette.inkSecondary)
+            .monospacedDigit()
+            .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+        }
+      }
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(pill.accessibilityLabel)
+      .accessibilityValue(Self.toneName(pill.tone))
+      .accessibilityIdentifier(identifier)
+      Spacer(minLength: 0)
     }
   }
 

@@ -83,7 +83,7 @@ struct ComposerDraftTests {
     #expect(reopened.draft.isEmpty)
     #expect(item.files.first?.data == photo)
     receiptClient.receiptKnown = true
-    await reopened.retry(item.id)
+    await reopened.lookUpReceipt(item)
     #expect(receiptClient.calls == [.receipt(item.requestId)])
     #expect(item.state == .delivered)
   }
@@ -119,7 +119,7 @@ struct ComposerDraftTests {
 
     // The earlier receipt resolves only after the later message has echoed.
     client.receiptKnown = true
-    await model.retry(first.id)
+    await model.lookUpReceipt(first)
     #expect(first.state == .delivered)
     #expect(model.transcript.map(\.id) == [first.id, "later"])
     let (reopened, _) = SessionDetailModelTests().make(permission: nil, draftStore: storage(root))
@@ -155,7 +155,7 @@ extension ComposerDraftTests {
     model.attach(name: "same.png", data: Data([3, 4]))
     let second = try #require(model.attachments.first)
     client.nextError = .server(.init(code: .refused, message: "Nothing was sent", noSessionInput: true))
-    await model.retry(item.id)
+    await model.lookUpReceipt(item)
 
     let (reopened, _) = SessionDetailModelTests().make(permission: nil, draftStore: storage(root))
     let failed = try #require(reopened.outbox.first)
@@ -208,9 +208,9 @@ extension ComposerDraftTests {
     #expect(restored.promptRevision == prompt)
     #expect(restored.requestId == original.requestId)
     #expect(restored.liveDraftID == mirroredID && reopened.liveDraft.id == mirroredID)
-    #expect(restored.canCheckReceipt && restored.canRetry)
+    #expect(restored.awaitsReceipt && !restored.canRetry)
     receiptClient.receiptKnown = true
-    await reopened.retry(restored.id)
+    await reopened.lookUpReceipt(restored)
     #expect(receiptClient.calls == [.receipt(original.requestId)])
     #expect(restored.state == .delivered && reopened.liveDraft.instance == nil)
   }

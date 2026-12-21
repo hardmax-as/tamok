@@ -58,6 +58,8 @@ final class ComposerDraftStore {
     let expired: Bool
     let liveDraftID: UUID?
     let followedByHostID: String?
+    let unknownSince: Date?
+    let earlierAttempt: OutgoingMessage.EarlierAttempt?
 
     @MainActor init(_ item: OutgoingMessage) {
       id = item.id
@@ -78,6 +80,8 @@ final class ComposerDraftStore {
       expired = item.expired
       liveDraftID = item.liveDraftID
       followedByHostID = item.followedByHostID
+      unknownSince = item.unknownSince
+      earlierAttempt = item.earlierAttempt
     }
 
     @MainActor func restore(files: [PendingAttachment]) -> OutgoingMessage {
@@ -98,6 +102,11 @@ final class ComposerDraftStore {
       item.expired = expired
       item.liveDraftID = liveDraftID
       item.followedByHostID = followedByHostID
+      item.unknownSince = unknownSince
+      item.earlierAttempt = earlierAttempt
+      if state == .sending, submittedText == nil {
+        item.returnToEarlierAttempt(at: .now)
+      }
       return item
     }
   }

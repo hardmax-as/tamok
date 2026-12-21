@@ -15,6 +15,7 @@ final class HostLink: Identifiable {
   let store: HostStore
   @ObservationIgnored let connection: HostConnection
   @ObservationIgnored let client: ConnectionHostClient
+  @ObservationIgnored let retry: ConnectionRetry
 
   init(id: String, record: HostRecord?, demoProfile: DemoProfile?, store: HostStore, connection: HostConnection) {
     self.id = id
@@ -23,6 +24,7 @@ final class HostLink: Identifiable {
     self.store = store
     self.connection = connection
     client = ConnectionHostClient(connection: connection)
+    retry = ConnectionRetry(store: store) { await connection.retryNow(forceSnapshot: true) }
   }
 
   var isDemo: Bool {

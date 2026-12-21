@@ -42,9 +42,12 @@ final class FakeHostClient: HostClient {
   private(set) var requestIds: [String] = []
 
   var receiptKnown = false
+  /// Runs while a receipt lookup is in flight, before its answer.
+  var beforeReceipt: (() -> Void)?
 
   func checkSendReceipt(originalId: String) async throws(ConnectionError) {
     calls.append(.receipt(originalId))
+    beforeReceipt?()
     try failIfNeeded()
     if !receiptKnown {
       throw .server(WireError(code: .adapterFailed, message: "Unknown"))

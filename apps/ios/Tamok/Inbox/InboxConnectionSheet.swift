@@ -4,7 +4,7 @@ import SwiftUI
 struct InboxConnectionSheet: View {
   let hosts: [HostLink]
   let isDemo: Bool
-  let refreshAll: () -> Void
+  let retryAll: () -> Void
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
@@ -18,12 +18,9 @@ struct InboxConnectionSheet: View {
                 hostName: host.name,
                 isDemo: isDemo,
                 hostStatus: host.store.hostStatus,
-                latency: host.store.latency, quality: host.store.linkQuality,
-                identifier: "connection-banner-\(host.id)"
-              ) {
-                let client = host.client
-                Task { await client.refresh() }
-              }
+                latency: host.store.latency, quality: host.store.linkQuality, attempt: host.retry.attempt,
+                identifier: "connection-banner-\(host.id)", retry: host.retry.tap
+              )
               LocalModelsLink(host: host)
                 .font(.subheadline)
                 .padding(.horizontal, 12)
@@ -43,7 +40,7 @@ struct InboxConnectionSheet: View {
             .accessibilityIdentifier("connection-sheet-done")
         }
         ToolbarItem(placement: .topBarLeading) {
-          Button("Retry all", action: refreshAll)
+          Button("Retry all", action: retryAll)
             .accessibilityIdentifier("connection-retry-all")
         }
       }
