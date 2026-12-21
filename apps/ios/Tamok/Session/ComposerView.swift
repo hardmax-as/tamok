@@ -135,7 +135,8 @@ struct ComposerView: View {
     ComposerInputLayout(
       expanded: expanded,
       modelOnOwnRow: typeSize.isAccessibilitySize,
-      placeholderWidth: ComposerInputLayout.lineWidth(of: model.composerPlaceholder, fontSize: bodyFontSize)
+      placeholderWidth: ComposerInputLayout.lineWidth(of: model.composerPlaceholder, fontSize: bodyFontSize),
+      compactButtonsWidth: model.canInterrupt ? 88 : 44
     ) {
       draftField
         .accessibilitySortPriority(1)
@@ -147,8 +148,11 @@ struct ComposerView: View {
       HStack(spacing: 0) {
         modelChip
       }
-      // A button that joins while the composer opens rides along with the row instead of waiting where the row ends.
-      buttons.geometryGroup()
+      // What joins while the composer opens moves with its group instead of waiting where the group ends up.
+      .geometryGroup()
+      buttons
+        .frame(width: ComposerInputLayout.buttonsWidth, alignment: .trailing)
+        .geometryGroup()
     }
   }
 

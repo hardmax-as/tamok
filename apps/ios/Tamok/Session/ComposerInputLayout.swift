@@ -21,8 +21,11 @@ nonisolated struct ComposerInputLayout: Layout {
   var modelOnOwnRow = false
   /// The width the placeholder needs in the compact row.
   var placeholderWidth: CGFloat = 0
+  /// The part of `buttonsWidth` that has buttons in it in the compact row. The rest belongs to the field.
+  var compactButtonsWidth: CGFloat = 44
 
-  /// Room for Stop, the keyboard button and Send, whether or not all three show.
+  /// Stop, the keyboard button and Send. The group is this wide in both layouts and whether or not all three show, so
+  /// it only ever moves up and down, and a button that joins is in its place from the start.
   static let buttonsWidth: CGFloat = 132
   static let fieldInset: CGFloat = 12
   private static let rowHeight: CGFloat = 44
@@ -35,25 +38,25 @@ nonisolated struct ComposerInputLayout: Layout {
   }
 
   /// The widest the model may be. Expanded, it does not depend on which buttons show.
-  func modelWidth(total: CGFloat, attach: CGFloat, buttons: CGFloat) -> CGFloat {
+  func modelWidth(total: CGFloat, attach: CGFloat) -> CGFloat {
     if modelOnOwnRow {
       return max(0, total - Self.fieldInset)
     }
-    let taken = expanded ? Self.buttonsWidth : buttons + placeholderWidth + Self.fieldInset
+    let taken = expanded ? Self.buttonsWidth : compactButtonsWidth + placeholderWidth + Self.fieldInset
     return max(0, total - attach - taken)
   }
 
   /// The field's place across the composer, known before its height.
-  func fieldSpan(total: CGFloat, attach: CGFloat, model: CGFloat, buttons: CGFloat) -> (x: CGFloat, width: CGFloat) {
+  func fieldSpan(total: CGFloat, attach: CGFloat, model: CGFloat) -> (x: CGFloat, width: CGFloat) {
     if expanded {
       return (Self.fieldInset, max(0, total - 2 * Self.fieldInset))
     }
     let x = attach + model > 0 ? attach + model + 2 : 14
-    return (x, max(0, total - x - buttons - 2))
+    return (x, max(0, total - x - compactButtonsWidth - 2))
   }
 
   func placement(total: CGFloat, field: CGFloat, attach: CGSize, model: CGSize, buttons: CGSize) -> Placement {
-    let span = fieldSpan(total: total, attach: attach.width, model: model.width, buttons: buttons.width)
+    let span = fieldSpan(total: total, attach: attach.width, model: model.width)
     let ownRow = expanded && modelOnOwnRow
     let modelRow = ownRow ? model.height : 0
     let controls = max(Self.rowHeight, attach.height, buttons.height, ownRow ? 0 : model.height)
@@ -115,10 +118,10 @@ nonisolated struct ComposerInputLayout: Layout {
     }
     let attach = subviews[1].sizeThatFits(.unspecified)
     let buttons = subviews[3].sizeThatFits(.unspecified)
-    let modelWidth = modelWidth(total: width, attach: attach.width, buttons: buttons.width)
+    let modelWidth = modelWidth(total: width, attach: attach.width)
     var model = subviews[2].sizeThatFits(ProposedViewSize(width: modelWidth, height: nil))
     model.width = min(model.width, max(modelWidth, Self.rowHeight))
-    let span = fieldSpan(total: width, attach: attach.width, model: model.width, buttons: buttons.width)
+    let span = fieldSpan(total: width, attach: attach.width, model: model.width)
     let field = subviews[0].sizeThatFits(ProposedViewSize(width: span.width, height: nil)).height
     return placement(total: width, field: field, attach: attach, model: model, buttons: buttons)
   }
