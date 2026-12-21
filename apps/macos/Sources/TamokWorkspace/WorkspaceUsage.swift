@@ -53,6 +53,12 @@ struct WorkspaceUsage {
       }
     }
 
+    /// The status bar's value: a quiet "…" instead of "Unknown" until the launch's first probe has answered, so
+    /// "Unknown" only shows once a probe answered without a reading.
+    func statusValue(locale: Locale, firstProbePending: Bool) -> String {
+      firstProbePending && observation == .unknown ? "…" : value(locale: locale)
+    }
+
     private static func percent(_ value: Double, locale: Locale) -> String {
       (value / 100).formatted(.percent.locale(locale).precision(.fractionLength(0)))
     }

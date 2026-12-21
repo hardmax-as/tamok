@@ -14,11 +14,12 @@ extension LocalShell {
     agent: StartAgent? = nil,
     customTitle: String? = nil,
     socket: SocketIdentity,
-    externalRostaSession: String
+    externalRostaSession: String,
+    rostaDirectory: String? = nil
   ) {
     self.init(
       id: id, folder: folder, socket: socket, agent: agent, customTitle: customTitle,
-      backend: .rosta, rostaSession: externalRostaSession
+      backend: .rosta, rostaSession: externalRostaSession, rostaDirectory: rostaDirectory
     )
   }
 }
@@ -71,6 +72,12 @@ nonisolated enum LocalRostaExternalDiscovery {
     let agent: StartAgent?
   }
 
+  struct Scan: Sendable {
+    var sessions: [ExternalSession] = []
+    /// Session folders whose keeper has not bound `keeper.v1` yet. A dead session's stale socket is not one.
+    var awaitingKeeper: Set<String> = []
+  }
+
   private struct SessionMetaRecord: Decodable {
     let cwd: String?
     let command: String?
@@ -88,9 +95,9 @@ nonisolated enum LocalRostaExternalDiscovery {
   @concurrent static func discover(
     in sessionsDirectory: URL,
     knownNames: Set<String>
-  ) async -> [ExternalSession] {
+  ) async -> Scan {
     let rootFD = open(sessionsDirectory.path, O_DIRECTORY | O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
-    guard rootFD >= 0 else { return [] }
+    guard rootFD >= 0 else { return Scan() }
     var rootInfo = stat()
     guard fstat(rootFD, &rootInfo) == 0,
           rootInfo.st_uid == getuid(),
@@ -98,22 +105,30 @@ nonisolated enum LocalRostaExternalDiscovery {
           let dir = fdopendir(rootFD)
     else {
       close(rootFD)
-      return []
+      return Scan()
     }
     defer { closedir(dir) }
-    var discovered: [ExternalSession] = []
+    var scan = Scan()
     var inspected = 0
-    while inspected < 128, discovered.count < 64, let entry = readdir(dir) {
+    while inspected < 128, scan.sessions.count < 64, let entry = readdir(dir) {
       inspected += 1
       let name = withUnsafeBytes(of: entry.pointee.d_name) {
         String(bytes: $0.prefix(Int(entry.pointee.d_namlen)), encoding: .utf8)
       }
       guard let name, isValidSessionName(name), !knownNames.contains(name) else { continue }
       if let found = inspect(name: name, rootFD: rootFD, sessionsDirectory: sessionsDirectory) {
-        discovered.append(found)
+        scan.sessions.append(found)
+      } else if awaitsKeeper(name: name, rootFD: rootFD) {
+        scan.awaitingKeeper.insert(name)
       }
     }
-    return discovered.sorted { $0.name < $1.name }
+    scan.sessions.sort { $0.name < $1.name }
+    return scan
+  }
+
+  private static func awaitsKeeper(name: String, rootFD: Int32) -> Bool {
+    var info = stat()
+    return fstatat(rootFD, name + "/keeper.v1", &info, AT_SYMLINK_NOFOLLOW) != 0 && errno == ENOENT
   }
 
   private static func inspect(name: String, rootFD: Int32, sessionsDirectory: URL) -> ExternalSession? {
@@ -206,9 +221,8 @@ nonisolated enum LocalRostaExternalDiscovery {
     let count = Int(proc_listchildpids(keeperPID, &children, Int32(children.count * MemoryLayout<pid_t>.stride)))
     guard count > 0 else { return nil }
     for child in children.prefix(min(count, children.count)) where child > 0 {
-      var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
-      guard proc_pidpath(child, &path, UInt32(path.count)) > 0, let end = path.firstIndex(of: 0),
-            let exe = String(bytes: path[..<end].map(UInt8.init(bitPattern:)), encoding: .utf8),
+      // The exec path when the agent replaced its binary in place since it started (`agy` updating itself).
+      guard let exe = LocalTitleProcess.executableIdentity(of: child),
             let matched = agentFromProgramName(URL(filePath: exe).lastPathComponent)
       else { continue }
       return matched
@@ -267,31 +281,43 @@ nonisolated enum LocalRostaExternalDiscovery {
 }
 
 extension LocalWorkspace {
-  /// Discovers live Rosta sessions created outside Workspace whose cwd belongs to a tracked repo/worktree
-  /// and surfaces them as attachable `.rosta` tabs without duplicating existing tabs or stealing keyboard focus.
+  /// Discovers live Rosta sessions created outside Workspace, in its own session folder and the companion one, whose
+  /// cwd belongs to a tracked repo/worktree, and surfaces them as attachable `.rosta` tabs without duplicating
+  /// existing tabs or stealing keyboard focus. Session folders whose keeper has not bound its socket yet stay watched
+  /// until it does.
   func syncExternalRostaSessions(expectedRevision: Int) async {
     guard let rosta else { return }
-    let knownNames = Set(sessions.filter { $0.effectiveBackend == .rosta }.map(\.name))
-    let external = await LocalRostaExternalDiscovery.discover(in: rosta.sessionsDirectory, knownNames: knownNames)
-    guard revision == expectedRevision, !external.isEmpty else { return }
+    let tabbed = rostaSessionNames(of: rosta)
+    var found: [(folder: URL, session: LocalRostaExternalDiscovery.ExternalSession)] = []
+    var starting: [String] = []
+    for folder in rosta.watchedDirectories {
+      let scan = await LocalRostaExternalDiscovery.discover(in: folder, knownNames: tabbed[folder.path] ?? [])
+      found += scan.sessions.map { (folder, $0) }
+      starting += scan.awaitingKeeper.map { folder.appending(path: $0, directoryHint: .isDirectory).path }
+    }
+    guard revision == expectedRevision else { return }
+    rostaState.watch?.follow(sessionFolders: Array(starting.sorted().prefix(LocalRostaFolderWatch.sessionFolderLimit)))
     let worktreePaths = trackedWorktreePaths()
-    guard !worktreePaths.isEmpty else { return }
-    let currentNames = Set(sessions.filter { $0.effectiveBackend == .rosta }.map(\.name))
+    guard !found.isEmpty, !worktreePaths.isEmpty else { return }
+    let current = rostaSessionNames(of: rosta)
     var addedShells: [LocalShell] = []
-    for session in external where !currentNames.contains(session.name) {
+    for (folder, session) in found where current[folder.path]?.contains(session.name) != true {
       guard let matchedFolder = LocalRostaExternalDiscovery.matchingFolder(for: session.cwd, among: worktreePaths)
       else { continue }
       addedShells.append(LocalShell(
-        folder: matchedFolder,
-        agent: session.agent,
-        customTitle: session.title,
-        socket: session.socket,
-        externalRostaSession: session.name
+        folder: matchedFolder, agent: session.agent, customTitle: session.title, socket: session.socket,
+        externalRostaSession: session.name, rostaDirectory: folder.path
       ))
     }
     guard !addedShells.isEmpty else { return }
     addImported(addedShells)
     onExternalRostaDiscovered?(addedShells)
+  }
+
+  /// The rosta sessions Workspace already has a tab for, by session folder path.
+  private func rostaSessionNames(of rosta: RostaInstallation) -> [String: Set<String>] {
+    sessions.filter { $0.effectiveBackend == .rosta }
+      .reduce(into: [:]) { names, shell in names[rosta.directoryPath(of: shell), default: []].insert(shell.name) }
   }
 
   private func trackedWorktreePaths() -> [String] {

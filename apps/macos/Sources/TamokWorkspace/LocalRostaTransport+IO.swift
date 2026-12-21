@@ -350,6 +350,7 @@ extension LocalWorkspace {
       let path = rosta.socketPath(for: shell.name)
       view.startRostaDirect(socketPath: path, expectedIdentity: identity, after: delay) { [weak self, weak view] in
         guard let self, let view, attachments[shell.id] === view else { return }
+        view.directAttachRefused = true
         startRostaSubprocess(on: view, shell: shell, rosta: rosta)
       } onEnded: { [weak self, weak view] reason in
         guard let self, let view, attachments[shell.id] === view else { return }

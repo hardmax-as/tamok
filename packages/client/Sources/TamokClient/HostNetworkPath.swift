@@ -81,6 +81,8 @@ extension HostConnection {
     var monitoring: Task<Void, Never>?
     var debounce: Task<Void, Never>?
     var latest: HostNetworkPath.Route?
+    /// The route the current socket was opened on (`beginHandshake`, `restartConnection`). Its first frame leaves
+    /// it alone: that frame can arrive on the old route while a route change waits out its debounce.
     var connectedRoute: HostNetworkPath.Route?
     // One reachable route change can interrupt backoff until a socket receives its first frame.
     var usedHandoff = false
@@ -112,9 +114,6 @@ extension HostConnection {
       cancelHandshakeDeadline()
       usedHandoff = false
       retryDeadline = nil
-      if latest != .unavailable {
-        connectedRoute = latest
-      }
     }
 
     mutating func cancel() {

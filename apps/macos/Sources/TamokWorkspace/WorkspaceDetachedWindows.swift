@@ -293,29 +293,39 @@ extension SplitTabBar {
   func handleTabDragSession(_ session: DragSession, paneID: UUID, anchor: TabBarWindowAnchorBox) {
     switch session.phase {
     case .initial:
-      if workspace.lastAcceptedTabDropID == paneID {
-        workspace.lastAcceptedTabDropID = nil
-      }
+      tabDragBegan(paneID)
     case let .ended(operation):
-      let acceptedByOperation = operation != .cancel && operation != .forbidden
-      let acceptedByDrop = workspace.lastAcceptedTabDropID == paneID
-      if acceptedByDrop {
-        workspace.lastAcceptedTabDropID = nil
-      }
-      guard let frames = anchor.frames else { return }
-      let dropPoint = NSEvent.mouseLocation
-      if TabTearOffGeometry.shouldDetach(
-        dropScreenPoint: dropPoint,
-        sourceWindowFrame: frames.window,
-        tabBarScreenFrame: frames.tabBar,
-        acceptedInsideApp: acceptedByOperation || acceptedByDrop
-      ) {
-        workspace.moveTabToNewWindow(paneID, at: dropPoint)
-      }
+      tabDragEnded(paneID, acceptedByOperation: operation != .cancel && operation != .forbidden, anchor: anchor)
     case .active, .dataTransferCompleted:
       break
     @unknown default:
       break
+    }
+  }
+
+  /// A tab drag began, from the tab's SwiftUI `.draggable` or from its AppKit title.
+  func tabDragBegan(_ paneID: UUID) {
+    if workspace.lastAcceptedTabDropID == paneID {
+      workspace.lastAcceptedTabDropID = nil
+    }
+  }
+
+  /// A tab drag ended. One that no tab bar or other destination took, dropped outside the window or well below
+  /// the tab bar, tears the tab off into its own window.
+  func tabDragEnded(_ paneID: UUID, acceptedByOperation: Bool, anchor: TabBarWindowAnchorBox) {
+    let acceptedByDrop = workspace.lastAcceptedTabDropID == paneID
+    if acceptedByDrop {
+      workspace.lastAcceptedTabDropID = nil
+    }
+    guard let frames = anchor.frames else { return }
+    let dropPoint = NSEvent.mouseLocation
+    if TabTearOffGeometry.shouldDetach(
+      dropScreenPoint: dropPoint,
+      sourceWindowFrame: frames.window,
+      tabBarScreenFrame: frames.tabBar,
+      acceptedInsideApp: acceptedByOperation || acceptedByDrop
+    ) {
+      workspace.moveTabToNewWindow(paneID, at: dropPoint)
     }
   }
 }

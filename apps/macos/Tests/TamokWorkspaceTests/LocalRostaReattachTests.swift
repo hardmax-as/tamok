@@ -148,8 +148,9 @@ struct LocalRostaReattachTests {
     #expect(keeper.claims == 1 + LocalRostaReattach.delays.count)
   }
 
-  /// A keeper that refuses Workspace's direct attach gets the `rosta attach` fallback. When that ends, the tab shows
-  /// the disconnected state instead of reattaching, which would only cycle through the same refusal.
+  /// A keeper that refuses Workspace's direct attach gets the `rosta attach` fallback. When that ends while the keeper
+  /// still runs, the tab says rosta refused and names `rosta attach` instead of reattaching, which would only cycle
+  /// through the same refusal.
   @Test func refusedAttachWhoseFallbackEndsDoesNotReattach() async throws {
     let defaults = try #require(UserDefaults(suiteName: domain))
     defer { cleanUp(defaults) }
@@ -161,7 +162,9 @@ struct LocalRostaReattachTests {
     await tab.local.refresh()
     tab.local.display(visible: [tab.shell.id], focused: tab.shell.id)
 
-    #expect(await eventually { tab.local.message == Self.disconnected })
+    #expect(await eventually { tab.local.message?.hasPrefix("rosta refused to attach this session") == true })
+    #expect(tab.local.message?.hasSuffix("rosta attach \(tab.shell.name).") == true)
+    #expect(tab.local.waitingForResume.contains(tab.shell.id))
     try await Task.sleep(for: .milliseconds(300))
     #expect(keeper.claims == 2)
   }
