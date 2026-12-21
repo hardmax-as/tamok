@@ -54,6 +54,7 @@ lib.screen_new.restype = ptr
 lib.screen_cursor.argtypes = [ptr]
 lib.screen_free.argtypes = [ptr]
 lib.screen_write.argtypes = [ptr, ptr, C.c_size_t]
+lib.screen_resize.argtypes = [ptr, C.c_uint, C.c_uint]
 lib.screen_text.argtypes = [ptr, ptr, C.c_size_t]
 lib.footprint.argtypes = [C.c_int]
 lib.footprint.restype = C.c_uint64
@@ -214,6 +215,11 @@ class Viewer:
         assert cursor >= 0
         return self.text(), cursor
 
+    def resized(self):
+        """Reads the repaint a keeper sends when a resize has settled: it shows earlier replies again."""
+        time.sleep(.2)
+        self.snapshot()
+
     def close(self):
         self.sock.close()
         self.proc.wait(timeout=30)
@@ -365,11 +371,12 @@ def preflight(mode, session, first, identity):
     two.until(b" END")
     retained = b"SIZE 40 120 END" in one.text()
     one.command("R", 100, 32)
-    time.sleep(.1)
+    one.resized()
     one.key("D")
     one.until(b" END")
     controlled = b"SIZE 32 100 END" in one.text()
     one.command("R", 120, 40)
+    one.resized()
     two.close()
     one.key("D")
     one.until(b" END")

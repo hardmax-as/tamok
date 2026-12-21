@@ -119,6 +119,11 @@ int capture_active_grid(uint8_t *buf, int cap, uint8_t *cols, uint8_t *rows) {
     return active_grid(live.grid, live.fmt, buf, cap, cols, rows);
 }
 
+int capture_repaint(uint8_t *buf, int cap, bool wraps) { return repaint_grid(live.grid, live.fmt, buf, cap, wraps); }
+int sim_reference_repaint(uint8_t *buf, int cap, bool wraps) { return repaint_grid(reference.grid, reference.fmt, buf, cap, wraps); }
+unsigned grid_size(void) { return grid_dimensions(live.grid); }
+unsigned sim_reference_size(void) { return grid_dimensions(reference.grid); }
+
 int capture_history_screen(uint8_t *buf, int cap, uint8_t *columns) {
     uint8_t rows;
     return active_grid(live.grid, history_formatter(), buf, cap, columns, &rows);

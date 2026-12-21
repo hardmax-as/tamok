@@ -38,6 +38,15 @@ pub const Peer = struct {
     noticed: bool = false,
     wants_notice: bool = false,
     should_close: bool = false,
+    /// A resize owes this screen viewer the whole grid again from this time, after the bytes already owed to it.
+    repaint_at: ?i64 = null,
+    /// The end in `expected` of the last repaint.
+    repaint_end: usize = 0,
+    repaint_begin: usize = 0,
+    repaint_cut: bool = false,
+    repaint_update: bool = false,
+    /// The viewer named the grid's width as its own, below the limit.
+    same_width: bool = false,
     read_at: i64 = 0,
     write_at: i64 = 0,
     // The script.
@@ -76,6 +85,23 @@ pub const Peer = struct {
         std.debug.assert(bytes.len <= p.expected.len - p.end);
         @memcpy(p.expected[p.end..][0..bytes.len], bytes);
         p.end += bytes.len;
+    }
+
+    /// The program's output for a screen viewer. When it does not fit behind a repaint, it replaces what is left of
+    /// that repaint, and a new one is owed at `again`.
+    pub fn stream(p: *Peer, bytes: []const u8, fifo: usize, cut_repaint: []const u8, longest: usize, again: i64) void {
+        const sent = p.received + p.filled;
+        if (p.backlog() + bytes.len > fifo and p.repaint_end > sent + longest) {
+            const rest = p.end - p.repaint_end;
+            const cut = if (sent > p.repaint_begin) cut_repaint else "";
+            std.mem.copyForwards(u8, p.expected[sent + cut.len ..][0..rest], p.expected[p.repaint_end..p.end]);
+            @memcpy(p.expected[sent..][0..cut.len], cut);
+            if (cut.len != 0) p.repaint_cut = true;
+            p.end = sent + cut.len + rest;
+            p.repaint_end = 0;
+            p.repaint_at = again;
+        }
+        p.append(bytes);
     }
 
     /// Bytes the keeper owes this viewer that have not reached its socket: its FIFO's content.

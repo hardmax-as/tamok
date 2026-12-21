@@ -36,6 +36,20 @@ const scrollback_max_rows: usize = 128;
 // Watches, a keyboard grant, a size grant, a phone change watch and one-shot reads share these.
 const viewer_count = 6;
 
+// A repaint is drawn when the sizes have been still for this long. A terminal being dragged is another size again
+// before the bytes arrive, and the program's own redraw for the new size has mostly passed by then.
+pub const repaint_ms = 100;
+// Ends a repaint that is cut short: CAN for a sequence left open, the width mode the repaint had saved, and the
+// synchronized update when the repaint began one.
+pub const cut_repaint = "\x18\x1b[?2027r\x1b[?2026l";
+pub const begin_update = "\x1b[?2026h";
+pub const end_update = "\x1b[?2026l";
+
+pub fn cutRepaint(begun: bool, update: bool) []const u8 {
+    if (!begun) return "";
+    return if (update) cut_repaint else cut_repaint[0 .. cut_repaint.len - end_update.len];
+}
+
 pub const Viewer = struct {
     fd: c_int = -1,
     mode: enum { connecting, history_high, history_low, wide_attach, wide_resize, screen, status, input, raw_input, display_print, keyboard, size, watch, verifying } = .connecting,
@@ -82,15 +96,29 @@ pub const Viewer = struct {
     // `rosta detach` released this screen viewer: it only drains the trailer, until `release_deadline`.
     releasing: bool = false,
     release_deadline: i64 = 0,
+    // The viewer's terminal or the grid changed size, so output drawn for one width may have reached the other:
+    // wrapped at the wrong column, cut, or reflowed differently. The grid is drawn again at this time, once the
+    // viewer has the bytes queued before it.
+    repaint_at: ?i64 = null,
+    // The end of a repaint in the queue. Until it is sent, the program's output may take its place.
+    repaint_end: usize = 0,
+    // Whether its first bytes have left, and whether output has taken the place of the rest since a whole one was sent.
+    repaint_begun: bool = false,
+    repaint_update: bool = false,
+    repaint_cut: bool = false,
+    // The terminal is as wide as the grid: its own size, below the limit where a client sends the limit instead.
+    same_width: bool = false,
 
     fn flush(v: *Viewer) bool {
         const bytes = v.output[v.begin..v.end];
         const n = c.write_viewer(v.fd, bytes.ptr, @intCast(bytes.len));
         if (n < 0) return false;
+        if (n > 0 and v.repaint_end != 0) v.repaint_begun = true;
         v.begin += @intCast(n);
         if (v.begin == v.end) {
             v.begin = 0;
             v.end = 0;
+            v.repaint_end = 0;
         }
         return true;
     }
@@ -100,13 +128,54 @@ pub const Viewer = struct {
     fn release(v: *Viewer, slot: usize, controller: *?usize) void {
         if (controller.* == slot) controller.* = null;
         const now = milliseconds() orelse return v.detach(slot, controller);
-        if (v.mode != .screen or v.progressive) return v.detach(slot, controller);
+        if (!v.live() or v.progressive) return v.detach(slot, controller);
         @memcpy(v.output[0..released_trailer.len], released_trailer);
         v.begin = 0;
         v.end = released_trailer.len;
+        v.repaint_end = 0;
         v.releasing = true;
         v.release_deadline = now + release_ms;
         if (!v.flush() or v.end == 0) v.detach(slot, controller);
+    }
+
+    /// Streams the session's output. Between the two halves of a wide resize it still does.
+    fn live(v: *const Viewer) bool {
+        return v.mode == .screen or v.mode == .wide_resize;
+    }
+
+    // A progressive stream is framed for a client that reads it as a log (`rosta tail`) and gets no repaint.
+    fn oweRepaint(v: *Viewer) void {
+        if (v.progressive) return;
+        v.repaint_at = (milliseconds() orelse 0) + repaint_ms;
+    }
+
+    fn sendRepaint(v: *Viewer) bool {
+        std.debug.assert(v.live() and !v.progressive and v.end == 0);
+        const n = c.capture_repaint(v.output, v.output.len, v.same_width);
+        if (n == c.repaint_later) return true;
+        v.repaint_at = null;
+        // A screen too dense for the queue cannot be attached to either. Half of a repaint must not be the last word.
+        if (n < 0) return !v.repaint_cut;
+        v.repaint_cut = false;
+        v.repaint_begun = false;
+        v.end = @intCast(n);
+        v.repaint_update = std.mem.startsWith(u8, v.output[0..v.end], begin_update);
+        v.repaint_end = v.end;
+        return v.flush();
+    }
+
+    /// Makes room for the program's output, which must not cost the viewer its connection. The next repaint draws
+    /// over what the output then does to the half-drawn screen.
+    fn dropRepaint(v: *Viewer) void {
+        const rest = v.end - v.repaint_end;
+        const cut = cutRepaint(v.repaint_begun, v.repaint_update);
+        std.mem.copyForwards(u8, v.output[cut.len..][0..rest], v.output[v.repaint_end..v.end]);
+        @memcpy(v.output[0..cut.len], cut);
+        if (v.repaint_begun) v.repaint_cut = true;
+        v.begin = 0;
+        v.end = cut.len + rest;
+        v.repaint_end = 0;
+        v.oweRepaint();
     }
 
     fn sendSnapshot(v: *Viewer) bool {
@@ -123,10 +192,12 @@ pub const Viewer = struct {
             if (n < 0) return false;
             tail = bytes[@intCast(n)..];
         }
+        if (tail.len > v.output.len - (v.end - v.begin) and v.repaint_end > v.begin + cut_repaint.len) v.dropRepaint();
         const pending = v.end - v.begin;
         if (tail.len > v.output.len - pending) return false;
         if (tail.len > v.output.len - v.end) {
             std.mem.copyForwards(u8, v.output[0..pending], v.output[v.begin..v.end]);
+            v.repaint_end -|= v.begin;
             v.begin = 0;
             v.end = pending;
         }
@@ -266,6 +337,7 @@ pub const Viewer = struct {
             if (c.resize_grid_ext(cols, rows) == 0) return false;
             controller.* = slot;
             v.mode = .screen;
+            v.same_width = cols < 500;
             var cap_cols: u8 = undefined;
             var cap_rows: u8 = undefined;
             const n = c.capture_active_grid(v.output[4..].ptr, v.output.len - 4, &cap_cols, &cap_rows);
@@ -279,7 +351,8 @@ pub const Viewer = struct {
             const rows = std.mem.readInt(u16, frame[2..4], .big);
             v.mode = .screen;
             if (controller.* == slot) {
-                _ = c.resize_grid_ext(cols, rows);
+                v.same_width = c.resize_grid_ext(cols, rows) != 0 and cols < 500;
+                v.oweRepaint();
             }
             return true;
         }
@@ -302,6 +375,7 @@ pub const Viewer = struct {
                     if (c.resize_grid(frame[2], frame[3]) == 0) return false;
                     controller.* = slot;
                     v.mode = .screen;
+                    v.same_width = frame[2] < 160;
                     // Queue the receipt and active grid together. Retained rows belong to H.
                     var cols: u8 = undefined;
                     var rows: u8 = undefined;
@@ -478,8 +552,10 @@ pub const Viewer = struct {
                     controller.* = slot;
                 }
             },
+            // The controller sends this when its own terminal changed, even if that ended at the grid's size.
             'R' => if (controller.* == slot) {
-                _ = c.resize_grid(frame[2], frame[3]);
+                v.same_width = c.resize_grid(frame[2], frame[3]) != 0 and frame[2] < 160;
+                v.oweRepaint();
             },
             'Q' => {
                 if (frame[2] != 0 or frame[3] != 0) return false;
@@ -690,6 +766,7 @@ pub fn runObserved(launch: Launch, comptime Observer: type) !void {
     var pending_reply: []const u8 = "";
     var idle = false;
     var rest = Rest{ .ms = rest_ms };
+    var size = c.grid_size();
     while (true) {
         if (Observer != void) try Observer.check(&viewers, controller);
         // Hold at most one fixed reply and one PTY chunk. Resume the parser at
@@ -744,6 +821,15 @@ pub fn runObserved(launch: Launch, comptime Observer: type) !void {
         var delay_ms = c.resume_timeout(history.flushForPoll());
         var pending_scrollback = false;
         for (&viewers, 2.., 0..) |*v, i, slot| {
+            if (v.repaint_at) |at| if (v.end == 0 and !v.releasing) {
+                const left = at - (milliseconds() orelse at);
+                if (left > 0) {
+                    if (delay_ms < 0 or left < delay_ms) delay_ms = @intCast(left);
+                } else if (!v.sendRepaint()) {
+                    v.detach(slot, &controller);
+                    continue;
+                }
+            };
             if (v.mode == .verifying) {
                 // Keep serving the PTY and admitted viewers until the check answers or expires.
                 const left = v.check.deadline - (milliseconds() orelse v.check.deadline);
@@ -826,7 +912,7 @@ pub fn runObserved(launch: Launch, comptime Observer: type) !void {
                 if (n <= 0) break;
                 unread = output[0..@intCast(n)];
                 for (&viewers, 0..) |*v, i| {
-                    if (v.mode == .screen and !v.releasing) {
+                    if (v.live() and !v.releasing) {
                         const ok = if (v.progressive) v.appendFramedOutput(unread) else v.appendOutput(unread);
                         if (!ok) v.detach(i, &controller);
                     }
@@ -863,14 +949,24 @@ pub fn runObserved(launch: Launch, comptime Observer: type) !void {
                     continue;
                 }
                 const size_busy = for (&viewers, 0..) |v, slot| {
-                    if (v.mode == .size or (v.mode == .screen and controller == slot)) break true;
+                    if (v.mode == .size or (v.live() and controller == slot)) break true;
                 } else false;
-                const resizer = viewers[i].mode == .size or viewers[i].mode == .screen;
+                const resizer = viewers[i].mode == .size or viewers[i].live();
                 const kept = viewers[i].command(i, &controller, &record, launch, size_busy);
+                if (c.grid_size() != size) {
+                    size = c.grid_size();
+                    // The sender asked for its own repaint, or got the new grid with its grant.
+                    for (&viewers, 0..) |*other, slot| {
+                        if (slot != i and other.live()) {
+                            other.same_width = false;
+                            other.oweRepaint();
+                        }
+                    }
+                }
                 if (viewers[i].injected_len > 0) {
                     const injected = viewers[i].output[0..viewers[i].injected_len];
                     for (&viewers, 0..) |*other, slot| {
-                        if (slot != i and other.mode == .screen and !other.releasing) {
+                        if (slot != i and other.live() and !other.releasing) {
                             const ok = if (other.progressive) other.appendFramedOutput(injected) else other.appendOutput(injected);
                             if (!ok) other.detach(slot, &controller);
                         }

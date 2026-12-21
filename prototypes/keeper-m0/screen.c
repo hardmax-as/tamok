@@ -24,6 +24,10 @@ void screen_write(struct screen *s, const uint8_t *data, size_t n) {
     ghostty_terminal_vt_write(s->vt, data, n);
 }
 
+void screen_resize(struct screen *s, unsigned cols, unsigned rows) {
+    if (ghostty_terminal_resize(s->vt, cols, rows, 8, 16)) abort();
+}
+
 int screen_text(struct screen *s, uint8_t *buf, size_t cap) {
     size_t len;
     if (ghostty_formatter_format_buf(s->fmt, buf, cap, &len)) return -1;

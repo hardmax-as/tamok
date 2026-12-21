@@ -451,6 +451,10 @@ int capture_active_grid(uint8_t *buf, int cap, uint8_t *cols, uint8_t *rows) {
     return active_grid(grid, formatter, buf, cap, cols, rows);
 }
 
+int capture_repaint(uint8_t *buf, int cap, bool wraps) { return repaint_grid(grid, formatter, buf, cap, wraps); }
+
+unsigned grid_size(void) { return grid_dimensions(grid); }
+
 int capture_history_screen(uint8_t *buf, int cap, uint8_t *columns) {
     GhosttyTerminalScreen screen;
     if (ghostty_terminal_get(grid, GHOSTTY_TERMINAL_DATA_ACTIVE_SCREEN, &screen)) return -1;

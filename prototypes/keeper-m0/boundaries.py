@@ -43,11 +43,13 @@ def check(mode):
             assert invalid.recv(1) == b""
         healthy.command("G")
         healthy.command("R", 255, 255)
+        healthy.resized()
         healthy.key("D")
         healthy.until(b" END")
         assert b"SIZE 40 120 END" in healthy.text()
         before = usage(session.proc.pid)
         healthy.command("R", 160, 64)
+        healthy.resized()
         healthy.key("D")
         healthy.until(b" END")
         assert b"SIZE 64 160 END" in healthy.text()
@@ -55,14 +57,17 @@ def check(mode):
         if mode == "zig":
             # P0-10: extended u16 wide resize ('Q') up to 500x200; verify 220x70 and reject 501x70.
             healthy.sock.sendall(bytes((1, ord("Q"), 0, 0, 0, 220, 0, 70)))
+            healthy.resized()
             healthy.key("D")
             healthy.until(b" END")
             assert b"SIZE 70 220 END" in healthy.text()
             healthy.sock.sendall(bytes((1, ord("Q"), 0, 0, 1, 245, 0, 70)))  # 501x70 rejected
+            healthy.resized()
             healthy.key("D")
             healthy.until(b" END")
             assert b"SIZE 70 220 END" in healthy.text()
         healthy.command("R", 120, 40)
+        healthy.resized()
         with connect(session) as slow:
             slow.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
             slow.sendall(bytes((1, ord("A"), 80, 24)))

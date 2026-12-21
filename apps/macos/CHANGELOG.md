@@ -1,5 +1,9 @@
 # Workspace Changelog
 
+## Unreleased
+
+- Resizing a window with a rosta session, in Workspace or through `rosta attach`, no longer leaves stray letters from other lines at the start of rows. Sessions that were already running get this after they are restarted.
+
 ## 0.3.7
 
 - Added **Kimi Code** (`kimi` 2.9 and later): sessions in rosta, tmux, zmx, Zellij, WezTerm, kitty, cmux, Rex or a plain terminal show as Kimi with title, model, state and chat. The phone can reply and interrupt wherever Tamok can type, so not in a plain terminal. Tamok does not type while one of Kimi's prompts or panels is open; answer those in the terminal. It does not start or resume Kimi yet. Tested with Kimi 2.10.2 and a stand-in for the model, not with a Kimi account.

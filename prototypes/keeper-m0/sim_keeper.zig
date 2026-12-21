@@ -19,6 +19,8 @@ extern fn sim_feed([*]const u8, c_int) void;
 extern fn sim_reference_feed([*]const u8, c_int) void;
 extern fn sim_reference_resize(c_int, c_int) void;
 extern fn sim_reference_snapshot([*]u8, c_int) c_int;
+extern fn sim_reference_repaint([*]u8, c_int, bool) c_int;
+extern fn sim_reference_size() c_uint;
 extern fn sim_reference_grid([*]u8, c_int, *u8, *u8) c_int;
 
 /// A screen viewer whose backlog passes this is detached (keeper.zig `appendOutput`).
@@ -136,6 +138,39 @@ fn activeGrid(p: *Peer) void {
     p.append(scratch[0..@intCast(n)]);
 }
 
+/// Resizes the reference. Every other screen viewer is owed a repaint when that changed the grid.
+fn resize(id: usize, cols: u8, rows: u8) void {
+    const before = sim_reference_size();
+    sim_reference_resize(cols, rows);
+    if (sim_reference_size() == before) return;
+    for (state.peers[0..state.scenario.peer_count], 0..) |*p, other| {
+        if (other != id and p.mode == .screen and !p.closed) {
+            p.repaint_at = state.now + keeper.repaint_ms;
+            p.same_width = false;
+        }
+    }
+}
+
+/// Before each poll the keeper repaints the viewers whose time has come and that have nothing queued.
+fn repaints() void {
+    if (state.eof) return;
+    for (state.peers[0..state.scenario.peer_count]) |*p| {
+        if (state.now < p.repaint_at orelse never or p.closed or p.backlog() != 0) continue;
+        const n = sim_reference_repaint(&scratch, fifo_bytes, p.same_width);
+        if (n == io.repaint_later) continue;
+        p.repaint_at = null;
+        if (n < 0) {
+            if (p.repaint_cut) close(p);
+            continue;
+        }
+        p.repaint_cut = false;
+        p.repaint_begin = p.end;
+        p.repaint_update = std.mem.startsWith(u8, scratch[0..@intCast(n)], keeper.begin_update);
+        p.append(scratch[0..@intCast(n)]);
+        p.repaint_end = p.end;
+    }
+}
+
 // Model the documented operations at the instant the last request byte crosses the bus.
 fn command(id: usize, bytes: []const u8) void {
     const p = &state.peers[id];
@@ -177,9 +212,10 @@ fn connecting(id: usize, p: *Peer, bytes: []const u8) void {
                 return close(p);
             }
             if (!validSize(bytes[2], bytes[3])) return close(p);
-            sim_reference_resize(bytes[2], bytes[3]);
+            resize(id, bytes[2], bytes[3]);
             state.owner = id;
             p.mode = .screen;
+            p.same_width = bytes[2] < 160;
             p.append(&.{ 1, 'G', 0, 0 });
             activeGrid(p);
             // A command from the controlling screen viewer notifies watchers, as a resize does.
@@ -236,7 +272,11 @@ fn screen(id: usize, p: *Peer, bytes: []const u8) void {
                 state.owner = id;
             }
         },
-        'R' => if (state.owner == id and validSize(bytes[2], bytes[3])) sim_reference_resize(bytes[2], bytes[3]),
+        'R' => if (state.owner == id) {
+            p.same_width = validSize(bytes[2], bytes[3]) and bytes[2] < 160;
+            if (validSize(bytes[2], bytes[3])) resize(id, bytes[2], bytes[3]);
+            p.repaint_at = state.now + keeper.repaint_ms;
+        },
         'I' => {
             if (state.owner != id or bytes[3] != 0) return close(p);
             state.input = bytes[2..3];
@@ -432,6 +472,8 @@ fn drain(p: *Peer, n: usize) void {
     if (p.received > p.expected.len / 2) {
         std.mem.copyForwards(u8, p.expected[0 .. p.end - p.received], p.expected[p.received..p.end]);
         p.end -= p.received;
+        p.repaint_end -|= p.received;
+        p.repaint_begin -|= p.received;
         p.received = 0;
     }
     p.read_by = if (p.filled == 0) never else state.now + readDelay(p);
@@ -485,7 +527,7 @@ export fn read_output(bytes: [*]u8, cap: c_int) c_int {
     @memcpy(bytes[0..n], tail[0..n]);
     sim_feed(bytes, @intCast(n));
     for (state.peers[0..s.peer_count]) |*p| {
-        if (p.mode == .screen and !p.closed) p.append(tail[0..n]);
+        if (p.mode == .screen and !p.closed) p.stream(tail[0..n], fifo_bytes, keeper.cutRepaint(true, p.repaint_update), keeper.cut_repaint.len, state.now + keeper.repaint_ms);
     }
     const consumed = chunk.start + state.chunk_offset + n;
     while (state.queries_seen < s.query_count and s.query_ends[state.queries_seen] <= consumed) {
@@ -571,6 +613,7 @@ const Choice = struct {
 export fn poll_ready(fds: [*]const c_int, count: c_int, mask: c_uint, timeout: c_int) c_int {
     const deadline = if (timeout < 0) never else state.now + timeout;
     const s = &state.scenario;
+    repaints();
     while (true) {
         state.steps += 1;
         if (state.steps > 200_000 or state.now > sched.final_opens + 2000) state.fail(error.NoProgress);

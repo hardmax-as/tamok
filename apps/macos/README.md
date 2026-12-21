@@ -109,6 +109,8 @@ TAMOK_ALLOW_FOREGROUND_TESTS=1 TAMOK_TEST_LOCAL_BUNDLE="$PWD/apps/macos/.build/T
   --filter installedWorkspaceCreatesAndSelectsLocalWorktree
 ```
 
+`LocalRostaRepaintTests` compares SwiftTerm with a real keeper's grid after a resize. Build a keeper with `prototypes/keeper-m0/build.sh zig` and set `TAMOK_TEST_KEEPER` to its `rosta`; without it the test is skipped.
+
 `LocalTerminalTests` uses a disposable repository, a linked worktree and private zmx sockets. To include a reader paired before the shell starts, point `TAMOK_TEST_LOCAL_ZMX_HOST` at a host build with the `TAMOK_ZMX_ONLY` test configuration. The test uses the phone’s Swift client on macOS.
 
 On a reserved desktop, set `TAMOK_ALLOW_FOREGROUND_TESTS=1`, `TAMOK_TEST_LOCAL_BUNDLE` to the installed development app and `TAMOK_TEST_LOCAL_ZMX_HOST` to that host binary. Run the test below to check first-responder focus, real keyboard events, the paired reader, quit and reopen. The test isolates preferences, Keychain and zmx sessions. The iPhone app check requires a simulator or a physical phone.
