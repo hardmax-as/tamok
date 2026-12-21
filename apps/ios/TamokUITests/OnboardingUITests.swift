@@ -155,7 +155,7 @@ final class OnboardingUITests: TimedUITestCase {
     app.launchArguments = [
       "-TamokOnboarding", "YES", "-TamokOnboardingDemo", "YES", "-TamokDemo", "NO",
       "-TamokAppearance", appearance,
-      // "Not now" on the Njunis step is remembered, so without this the step is missing the next time on this Simulator.
+      // "Not now" on the Njunis step is remembered, and would hide the step the next time on this Simulator.
       "-njunisInvitationHidden", "NO",
     ] + InboxLaunch.reset + extra
     app.launch()
