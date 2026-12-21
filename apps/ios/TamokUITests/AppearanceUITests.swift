@@ -44,7 +44,8 @@ final class AppearanceUITests: TimedUITestCase {
     // No -TamokAppearance here: it would pin the mood over the setting.
     app.launchArguments = ["-TamokDemo", "YES"] + InboxLaunch.reset
     app.launch()
-    XCTAssertTrue(element(app, "today-card").waitForExistence(timeout: 15))
+    // The glass scene is the Today card's, which starts collapsed.
+    app.expandTodayIfNeeded()
     return app
   }
 

@@ -56,10 +56,7 @@ extension FixtureHostStartE2EUITests {
     let host = try await templateFixture()
     let before = try await host.state()
     let app = launch(host)
-    let row = element(app, "session-fixture:docs")
-    XCTAssertTrue(row.waitForExistence(timeout: 20))
-    reveal(row, in: element(app, "inbox"))
-    row.tap()
+    InboxUITestNavigation.openSession(app, "fixture:docs")
     let field = element(app, "composer-field")
     field.tap()
     let original = "Keep this\nsecond line"

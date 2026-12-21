@@ -100,9 +100,12 @@ final class FixtureHostViewsE2EUITests: TimedUITestCase {
     let picker = app.otherElements["inbox-mode-picker"]
     let session = element(app, "session-fixture:auth")
     let identity = "Claude · claude-opus-5-5"
-    for mode in ["Status", "Folders", "Recent", "Hosts", "Agents"] {
+    XCTAssertTrue(picker.waitForExistence(timeout: 15))
+    XCTAssertFalse(picker.buttons["Hosts"].exists, "one machine needs no grouping by machine")
+    for mode in ["Status", "Folders", "Recent", "Agents"] {
+      XCTAssertTrue(InboxUITestNavigation.reveal(picker.buttons[mode], in: app, startingWith: .towardHeader), mode)
       picker.buttons[mode].tap()
-      XCTAssertTrue(session.waitForExistence(timeout: 10), mode)
+      InboxUITestNavigation.revealSession(app, "fixture:auth")
       XCTAssertTrue(session.label.contains(identity), mode)
       XCTAssertEqual(session.label.ranges(of: "claude-opus-5-5").count, 1, mode)
     }
