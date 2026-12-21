@@ -20,6 +20,22 @@ final nonisolated class LocalRostaTransport: Sendable {
     case closed
   }
 
+  /// Why an attached stream ended.
+  enum Disconnect: Equatable {
+    /// The keeper or the socket dropped the viewer, such as one that fell a full output queue behind.
+    case dropped
+    /// Another viewer holds keyboard or size control.
+    case busy
+    /// `rosta detach` released the controller on purpose: the stream ended with `releasedTrailer`.
+    case released
+    /// Input waiting for the keeper passed `maxPendingWriteBytes` and was dropped, as when the program reads none.
+    case inputOverflow
+  }
+
+  /// keeper.zig `released_trailer`: an OSC that terminals ignore, sent right before the keeper closes a terminal
+  /// attach that `rosta detach` released.
+  static let releasedTrailer = Array("\u{1B}]7502;released\u{07}".utf8)
+
   enum ReadStep {
     case stream([UInt8])
     case needMore
@@ -44,13 +60,16 @@ final nonisolated class LocalRostaTransport: Sendable {
     var usingWideProtocol = true
     var fallbackAttempted = false
     var active = false
+    /// The stream's last bytes, as many as `releasedTrailer` has.
+    var tail: [UInt8] = []
+    var inputOverflowed = false
   }
 
   let socketPath: String
   let expectedIdentity: SocketIdentity
   let onOutput: @MainActor @Sendable ([UInt8]) -> Void
   let onRefused: @MainActor @Sendable () -> Void
-  let onDisconnect: @MainActor @Sendable (Bool) -> Void
+  let onDisconnect: @MainActor @Sendable (Disconnect) -> Void
   let io = Mutex(IOState())
 
   var isActive: Bool {
@@ -62,7 +81,7 @@ final nonisolated class LocalRostaTransport: Sendable {
     expectedIdentity: SocketIdentity,
     onOutput: @escaping @MainActor @Sendable ([UInt8]) -> Void,
     onRefused: @escaping @MainActor @Sendable () -> Void,
-    onDisconnect: @escaping @MainActor @Sendable (Bool) -> Void
+    onDisconnect: @escaping @MainActor @Sendable (Disconnect) -> Void
   ) {
     self.socketPath = socketPath
     self.expectedIdentity = expectedIdentity
@@ -71,28 +90,36 @@ final nonisolated class LocalRostaTransport: Sendable {
     self.onDisconnect = onDisconnect
   }
 
-  func start(columns: Int, rows: Int) {
+  /// Connects after `delay`. Input sent meanwhile waits with the handshake's and arrives after the grant.
+  func start(columns: Int, rows: Int, after delay: Duration = .zero) {
     let cols = Self.clampColumns(columns)
     let rows = Self.clampRows(rows)
     io.withLock { state in state.active = true }
-    Self.ioQueue.async { [self] in connectOnQueue(cols: cols, rows: rows) }
+    let nanoseconds = Int(delay.components.seconds) * 1_000_000_000 + Int(delay.components.attoseconds / 1_000_000_000)
+    Self.ioQueue.asyncAfter(deadline: .now() + .nanoseconds(nanoseconds)) { [self] in
+      connectOnQueue(cols: cols, rows: rows)
+    }
   }
 
   func send(_ bytes: [UInt8]) {
     guard !bytes.isEmpty else { return }
     Self.ioQueue.async { [self] in
-      let ready: Bool = io.withLock { state in
+      let ready: Bool? = io.withLock { state in
         guard state.phase != .closed else { return false }
         if state.phase == .handshaking {
-          if state.queuedInput.count + bytes.count <= Self.maxPendingWriteBytes / 4 {
-            state.queuedInput.append(contentsOf: bytes)
+          guard state.queuedInput.count + bytes.count <= Self.maxPendingWriteBytes / 4 else {
+            state.inputOverflowed = true
+            return nil
           }
+          state.queuedInput.append(contentsOf: bytes)
           return false
         }
         return true
       }
-      if ready {
-        sendInputFramesOnQueue(bytes)
+      switch ready {
+      case true: sendInputFramesOnQueue(bytes)
+      case nil: finishOnQueue(refused: false, busy: false)
+      default: break
       }
     }
   }
@@ -210,7 +237,8 @@ nonisolated extension LocalRostaTransport {
     let descriptor = io.withLock { state in state.phase == .closed ? Int32(-1) : state.fd }
     guard descriptor >= 0 else { return }
     var buffer = [UInt8](repeating: 0, count: 16384)
-    while true {
+    // At most 8 reads per event, so one flooding tab cannot hold the queue every tab shares.
+    for _ in 0 ..< 8 {
       let phase = io.withLock { state in state.phase }
       guard phase != .closed else { return }
       let count = Darwin.read(descriptor, &buffer, buffer.count)
@@ -231,6 +259,7 @@ nonisolated extension LocalRostaTransport {
   func consumeReadBytesOnQueue(_ chunk: [UInt8]) {
     let step: ReadStep = io.withLock { state in
       if state.phase == .attached {
+        Self.keepTail(&state.tail, of: chunk[...])
         return .stream(chunk)
       }
       let take = min(max(0, 4 - state.receipt.count), chunk.count)
@@ -245,8 +274,18 @@ nonisolated extension LocalRostaTransport {
     dispatchReadStepOnQueue(step)
   }
 
+  /// Keeps the stream's last `releasedTrailer.count` bytes without copying the whole chunk.
+  static func keepTail(_ tail: inout [UInt8], of bytes: ArraySlice<UInt8>) {
+    let count = releasedTrailer.count
+    tail.append(contentsOf: bytes.suffix(count))
+    if tail.count > count {
+      tail.removeFirst(tail.count - count)
+    }
+  }
+
   private static func transitionToAttached(_ state: inout IOState, tail: [UInt8]) -> ReadStep {
     state.phase = .attached
+    keepTail(&state.tail, of: tail[...])
     var initial = Array("\u{1B}[2J\u{1B}[H".utf8)
     initial.append(contentsOf: tail)
     var pendingResize: (UInt16, UInt16)?

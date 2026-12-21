@@ -32,6 +32,8 @@ nonisolated struct RostaInstallation: Equatable, Sendable {
   let rostaExecutable: String
   let usesSubcommand: Bool
   let sessionsDirectory: URL
+  /// The other rosta session folder Workspace also watches (`LocalRosta.companionSessionsDirectories`).
+  var companionDirectories: [URL] = []
 
   func sessionDirectory(for name: String) -> URL {
     sessionsDirectory.appending(path: name, directoryHint: .isDirectory)
@@ -76,7 +78,10 @@ nonisolated enum LocalRosta {
     let usesSubcommand = URL(fileURLWithPath: rosta).lastPathComponent != "rosta"
     return RostaInstallation(
       keeperExecutable: keeper, rostaExecutable: rosta,
-      usesSubcommand: usesSubcommand, sessionsDirectory: sessionsDirectory
+      usesSubcommand: usesSubcommand, sessionsDirectory: sessionsDirectory,
+      companionDirectories: companionSessionsDirectories(
+        hostConfigDirectory: hostConfigDirectory, environment: environment
+      )
     )
   }
 
@@ -134,7 +139,7 @@ nonisolated enum LocalRosta {
   /// a symlink at the target path itself, so `KeeperDirectory` (`O_NOFOLLOW` per component) accepts it while a
   /// symlinked
   /// leaf is caught.
-  private static func canonicalParentURL(for url: URL) -> URL {
+  static func canonicalParentURL(for url: URL) -> URL {
     let standardized = url.standardizedFileURL
     let leaf = standardized.lastPathComponent
     let parent = standardized.deletingLastPathComponent()
@@ -375,7 +380,7 @@ extension LocalWorkspace {
 
   func attachRosta(_ shell: LocalShell, show: Bool) {
     guard attachmentChecks[shell.id] == nil else { return }
-    guard let rosta, let identity = shell.socket else {
+    guard let rosta = rosta?.serving(shell), let identity = shell.socket else {
       markEnded(shell.id); return
     }
     let socketPath = rosta.socketPath(for: shell.name)
