@@ -49,6 +49,8 @@ Fifty balanced alternating-order rounds (**500 measurements total, 0 failures**,
 | Daintree `0.54.0` *(clean `--user-data-dir`)* | Electron | 8 | 604.2 (`603.24 ± 3.27`) | `598.1–607.9` | 8.6 | 1.55 % | 104.1 / s | 35/50 |
 | Orca `1.4.280` *(clean `--user-data-dir`)* | Electron | 7 | 870.9 (`869.16 ± 6.36`) | `852.6–889.0` | 18.7 | 17.60 % | 242.2 / s | 33/50 |
 
+**OpenCode Desktop:** OpenCode 2.6.0 replaced Electron with a native Rust app on 17 December 2026. These figures are for 2.5.1; the new app has not been measured. [OpenCode 2.6.0](https://opencode.ai/changelog/v2.6.0)
+
 ¹ **Load invariance & caveat:** Filtering strictly to quiet `comparable: true` rounds (`load1m < 3.75`) shifts medians by less than 0.3 % (`Tamok Workspace 46.20`, `tamok-host 4.99`, `SupaCode 83.12`, `Herdr 88.61`, `cmux 242.83`, `OpenCode 255.99`, `Paradev 544.79`, `Daintree 606.19`, `Orca 873.83 MiB`). Combined idle Tamok full stack (Workspace + `tamok-host`) measured **51.2 MiB** across 2 processes (`71.4 MiB` with the live host watching active sessions). Clean-profile idle RAM captures baseline runtime overhead; see the 16-tab workload below for active multi-tab behavior.
 
 ## Heavy 16-Tab Desktop Workload

@@ -51,6 +51,8 @@ Measured 17 December 2026 on AC power (Apple M5 Pro, macOS 27.2, `bench passive`
 | Daintree `0.54.0` | Electron | 8 | 604.2 MiB (`±3.27`) | 1.55% | 104.1 / s | `+8.6 MiB` child |
 | Orca `1.4.280` | Electron | 7 | 870.9 MiB (`±6.36`) | 17.60% | 242.2 / s | `+18.7 MiB` child |
 
+**OpenCode Desktop:** OpenCode 2.6.0 replaced Electron with a native Rust app on 17 December 2026. These figures are for 2.5.1; the new app has not been measured. [OpenCode 2.6.0](https://opencode.ai/changelog/v2.6.0)
+
 1. **Statistical stability &amp; Herdr settle note:** Filtering strictly to quiet `comparable: true` rounds (`load1m < 3.75`) shifts every median by less than `0.3%` (Tamok Workspace `46.20`, `tamok-host` `4.99`, SupaCode `83.12`, Herdr `88.61`, Orca `873.83 MiB`). Even against Herdr's deeper 20 s-settled memory floor (`59.1 MiB` on 16 December), Tamok's complete Mac + iPhone stack (`51.2 MiB`) remains lower.
 
 ## 3. Heavy 16-tab desktop workload (40 worktrees, 5 interleaved rounds)
