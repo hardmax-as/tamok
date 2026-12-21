@@ -172,12 +172,17 @@ final class SessionDetailModel {
     session?.capabilities ?? []
   }
 
+  /// The version to install before anything but Stop may be sent (`WriteGate`); nil while nothing is required.
+  var requiredUpdate: AppVersion? {
+    store.writeGate.requiredVersion
+  }
+
   var showsQuickKeys: Bool {
     session?.isPermissionPending == false && capabilities.contains(.sendKeys)
   }
 
   var canCompose: Bool {
-    session?.isPermissionPending == false && capabilities.contains(.sendText)
+    session?.isPermissionPending == false && capabilities.contains(.sendText) && requiredUpdate == nil
   }
 
   var readOnlyHint: String {
@@ -195,13 +200,14 @@ final class SessionDetailModel {
   }
 
   var canAnswer: Bool {
-    capabilities.contains(.answerPermission) && isLive && !isAnswering
+    capabilities.contains(.answerPermission) && isLive && !isAnswering && requiredUpdate == nil
   }
 
-  /// Offer interrupt-and-send on a working agent when the draft permits it.
+  /// Offer interrupt-and-send on a working agent when the draft permits it. While an update is required Stop sends
+  /// Esc alone, so the draft and its files do not matter and stay.
   var canInterrupt: Bool {
     session?.state == .working && capabilities.contains(.sendKeys) && isLive && !isSending
-      && attachments.isEmpty
+      && (attachments.isEmpty || requiredUpdate != nil)
   }
 
   /// An approval is never hidden (TAM-54): Chat shows the full approval card; Terminal and Changes show the

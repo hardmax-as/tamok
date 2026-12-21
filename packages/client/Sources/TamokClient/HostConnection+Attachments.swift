@@ -192,7 +192,8 @@ public extension HostConnection {
   private nonisolated static func isTransientUploadError(_ error: ConnectionError) -> Bool {
     switch error {
     case .closed, .notConnected, .transport, .timeout: true
-    case .invalidHostURL, .unauthorized, .undecodableFrame, .frameTooLarge, .damagedTranscript, .server: false
+    case .invalidHostURL, .unauthorized, .undecodableFrame, .frameTooLarge, .damagedTranscript, .updateRequired,
+         .server: false
     }
   }
 

@@ -122,13 +122,17 @@ final class ChangesModel {
   }
 
   var canCommit: Bool {
-    guard let changes, store.connection.isLive, !isBusy, !changes.blocksWrites else { return false }
+    guard let changes, store.connection.isLive, !isBusy, !changes.blocksWrites, requiredUpdate == nil else {
+      return false
+    }
     let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
     return !text.isEmpty && text.count <= WireLimits.maxCommitMessageCharacters && !tickedPaths.isEmpty
   }
 
   var canPush: Bool {
-    guard let changes, store.connection.isLive, !isBusy, !changes.blocksWrites, changes.branch != nil else {
+    guard let changes, store.connection.isLive, !isBusy, !changes.blocksWrites, changes.branch != nil,
+          requiredUpdate == nil
+    else {
       return false
     }
     return changes.upstream.map { $0.ahead > 0 } ?? true
@@ -313,6 +317,13 @@ final class ChangesModel {
     } catch {
       errorMessage = Self.describe(error)
     }
+  }
+}
+
+extension ChangesModel {
+  /// The version to install before Commit and Push work again; nil while nothing is required.
+  var requiredUpdate: AppVersion? {
+    store.writeGate.requiredVersion
   }
 
   static func describe(_ error: ConnectionError) -> String {

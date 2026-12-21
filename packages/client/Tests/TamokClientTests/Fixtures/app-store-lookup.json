@@ -1,0 +1,63 @@
+{
+  "resultCount": 1,
+  "results": [
+    {
+      "advisories": [],
+      "appletvScreenshotUrls": [],
+      "artistId": 1820218764,
+      "artistName": "Hardmax AS",
+      "artistViewUrl": "https://apps.apple.com/us/developer/hardmax-as/id1820218764?uo=4",
+      "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/8e/20/b1/8e20b113-80cc-1f92-2c12-9625910293f4/AppIcon-0-0-1x_U007ephone-0-0-0-1-0-85-220.png/100x100bb.jpg",
+      "artworkUrl512": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/8e/20/b1/8e20b113-80cc-1f92-2c12-9625910293f4/AppIcon-0-0-1x_U007ephone-0-0-0-1-0-85-220.png/512x512bb.jpg",
+      "artworkUrl60": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/8e/20/b1/8e20b113-80cc-1f92-2c12-9625910293f4/AppIcon-0-0-1x_U007ephone-0-0-0-1-0-85-220.png/60x60bb.jpg",
+      "averageUserRating": 0,
+      "averageUserRatingForCurrentVersion": 0,
+      "bundleId": "com.hardmax.tamok",
+      "contentAdvisoryRating": "4+",
+      "currency": "USD",
+      "currentVersionReleaseDate": "2026-12-20T15:54:29Z",
+      "description": "Tamok is a native iPhone companion for the coding agents that run on your own co",
+      "features": [],
+      "fileSizeBytes": "26504192",
+      "formattedPrice": "Free",
+      "genreIds": [
+        "6026",
+        "6007"
+      ],
+      "genres": [
+        "Developer Tools",
+        "Productivity"
+      ],
+      "ipadScreenshotUrls": [],
+      "isGameCenterEnabled": false,
+      "isVppDeviceBasedLicensingEnabled": true,
+      "kind": "software",
+      "languageCodesISO2A": [
+        "EN"
+      ],
+      "minimumOsVersion": "26.0",
+      "price": 0.0,
+      "primaryGenreId": 6026,
+      "primaryGenreName": "Developer Tools",
+      "releaseDate": "2026-12-13T08:00:00Z",
+      "releaseNotes": "• Compact Cockpit home screen: unified usage limits and Today / Njunis pulse bar",
+      "screenshotUrls": [
+        "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/80/c3/d3/80c3d3ed-7fce-ab21-fc14-aa08623ef6e1/01-inbox.png/320x480bb.jpg"
+      ],
+      "sellerName": "Hardmax AS",
+      "sellerUrl": "https://tamok.dev/",
+      "supportedDevices": [
+        "iPhone5s-iPhone5s"
+      ],
+      "trackCensoredName": "Tamok",
+      "trackContentRating": "4+",
+      "trackId": 6840112966,
+      "trackName": "Tamok",
+      "trackViewUrl": "https://apps.apple.com/us/app/tamok/id6840112966?uo=4",
+      "userRatingCount": 0,
+      "userRatingCountForCurrentVersion": 0,
+      "version": "1.0.7",
+      "wrapperType": "software"
+    }
+  ]
+}

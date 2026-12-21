@@ -14,6 +14,22 @@ bun run check    # lint, typecheck, unit tests, Astro static build
 bun run plan     # Alchemy dry run (preview stage; reads Keychain if env.sh is sourced)
 ```
 
+## Require an iPhone version
+
+`public/ios-version.json` holds the oldest version of Tamok for iPhone that may still write to a Mac. Older versions can
+read and stop agents, but not send, approve or start anything. Raise it only for a security hole or when old versions no
+longer work with the host.
+
+1. Wait until the fixed version is live on the App Store, and unless it is urgent another 24 hours: Apple can need that
+   long to offer it in every country. The app ignores a minimum above the version Apple reports for the US store.
+2. Set `"minimum"` to the oldest version that is safe, for example `{ "minimum": "1.0.9" }`, and run `bun run check`.
+   The test refuses a version that `apps/ios/CHANGELOG.md` has not released.
+3. Merge to `main`, which deploys the site. Phones pick it up at their next daily check.
+4. To take it back, lower the number the same way. Phones follow at their next daily check. One that cannot reach
+   `tamok.dev` and Apple stops requiring the update after seven days.
+
+`1.0.0` requires nothing.
+
 ## Deploy with Alchemy IaC
 
 ```sh

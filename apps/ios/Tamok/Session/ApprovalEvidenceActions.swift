@@ -78,6 +78,8 @@ struct PagedApprovalReview: View {
             }
             if !allowsAnswer {
               Text("Answer this request on the Mac.")
+            } else if let version = model.requiredUpdate {
+              UpdateRequiredBar(version: version)
             } else if permission.kind == .toolUse {
               Button("Allow once") { submit(review, .allow) }
                 .buttonStyle(.pill)

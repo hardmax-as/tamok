@@ -195,7 +195,18 @@ contract tests that both host and app run.
    `LiveDraftTrackerTests`, `LiveTypingModelTests`.
 3. **Network:** tailnet only, identity-checked per connection; outbound calls are strictly opt-in
    (direct APNs or opt-in encrypted push relay, opt-in Sentry EU crash reporting, explicit Send
-   Feedback, and Sparkle update checks on macOS).
+   Feedback), except version checks, which are on by default and can be turned off: Sparkle on macOS,
+   and on iPhone two plain GET requests at most once a day in the foreground, to
+   `itunes.apple.com/lookup` for the newest version and `tamok.dev/ios-version.json` for the required
+   one. They carry no parameters or headers about the user, sessions, hosts or device, no cookies, and
+   have a 10 s timeout and a size cap; the demo and Debug builds never send them. Tests:
+   `AppUpdateClientTests`, `AppUpdatesTests`.
+   **A required version** closes the app's `WriteGate`, which sits in front of every WebSocket frame
+   (`GatedTransport`) and in the HTTP and tunnel clients. Reads and Stop (Esc) still go through. It
+   never closes for a version that Apple's lookup (which answers for the US store) does not report
+   or that needs a newer iOS than the phone has, and opens again a week after the last confirmed
+   answer. The wire protocol and the host know nothing about it. Tests: `WriteGateTests`,
+   `AppUpdateRecordTests`.
 4. **The user's setup is not ours:**
    - Tamok does not redirect `~/.claude`, `CLAUDE_CONFIG_DIR`, `~/.codex` or `CODEX_HOME`;
    - its hooks are added with a marker, removed cleanly, and coexist with Njunis's and Orca's

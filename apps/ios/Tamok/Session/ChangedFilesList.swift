@@ -148,32 +148,10 @@ struct CommitBox: View {
         .foregroundStyle(Palette.ink)
         .accessibilityIdentifier("changes-unticked")
       }
-      TextField("Commit message", text: $model.message, axis: .vertical)
-        .lineLimit(1 ... 4)
-        .font(.hanken(.body))
-        .focused($focused)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .cardBackground(radius: 14, border: Palette.controlBorder)
-        .accessibilityIdentifier("commit-message")
-      HStack(spacing: 10) {
-        Button {
-          focused = false
-          Task { await model.requestCommit() }
-        } label: {
-          Label(commitTitle, systemImage: model.isCommitting ? "hourglass" : "checkmark")
-        }
-        .buttonStyle(.pill(.primary))
-        .disabled(!model.canCommit)
-        .accessibilityIdentifier("commit-button")
-        Button {
-          Task { await model.requestPush() }
-        } label: {
-          Label(pushTitle, systemImage: model.isPushing ? "hourglass" : "arrow.up")
-        }
-        .buttonStyle(.pill(.secondary, fullWidth: false))
-        .disabled(!model.canPush)
-        .accessibilityIdentifier("push-button")
+      if let version = model.requiredUpdate {
+        UpdateRequiredBar(version: version)
+      } else {
+        fields
       }
     }
     .padding(.horizontal, 16)
@@ -181,6 +159,36 @@ struct CommitBox: View {
     .padding(.bottom, 8)
     .background(Palette.page)
     .overlay(alignment: .top) { Palette.hairline.frame(height: 1) }
+  }
+
+  @ViewBuilder private var fields: some View {
+    TextField("Commit message", text: $model.message, axis: .vertical)
+      .lineLimit(1 ... 4)
+      .font(.hanken(.body))
+      .focused($focused)
+      .padding(.horizontal, 14)
+      .padding(.vertical, 10)
+      .cardBackground(radius: 14, border: Palette.controlBorder)
+      .accessibilityIdentifier("commit-message")
+    HStack(spacing: 10) {
+      Button {
+        focused = false
+        Task { await model.requestCommit() }
+      } label: {
+        Label(commitTitle, systemImage: model.isCommitting ? "hourglass" : "checkmark")
+      }
+      .buttonStyle(.pill(.primary))
+      .disabled(!model.canCommit)
+      .accessibilityIdentifier("commit-button")
+      Button {
+        Task { await model.requestPush() }
+      } label: {
+        Label(pushTitle, systemImage: model.isPushing ? "hourglass" : "arrow.up")
+      }
+      .buttonStyle(.pill(.secondary, fullWidth: false))
+      .disabled(!model.canPush)
+      .accessibilityIdentifier("push-button")
+    }
   }
 
   private var commitTitle: String {

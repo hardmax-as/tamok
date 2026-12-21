@@ -130,6 +130,7 @@ struct SettingsView: View {
             .accessibilityIdentifier("settings-show-onboarding")
           LabeledContent("Version", value: Self.version)
           LabeledContent("Protocol", value: "v\(ProtocolVersion.current)")
+          AppUpdateSettingsRow(updates: model.updates)
           CrashReportingSettingsRow()
           NavigationLink("Open-Source Licenses") { OpenSourceLicensesView() }
             .accessibilityIdentifier("settings-open-source-licenses")

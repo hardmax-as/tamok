@@ -19,7 +19,7 @@ struct KeySheetTarget: Hashable, Identifiable {
 
 extension SessionDetailModel {
   var currentKeyTarget: KeySheetTarget? {
-    guard isLive, let connection = store.liveID, let session, showsQuickKeys,
+    guard isLive, let connection = store.liveID, let session, showsQuickKeys, requiredUpdate == nil,
           session.acceptsSheetInput, let revision = session.keyboardRevision else { return nil }
     return KeySheetTarget(
       sessionID: session.id,

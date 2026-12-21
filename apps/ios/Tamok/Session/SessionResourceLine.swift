@@ -50,7 +50,8 @@ struct SessionResourceLine: View {
             hostName: resolved?.host.name ?? "Mac",
             hostEndpoint: resolved?.host.record?.endpoint,
             tunnelEndpoint: resolved?.host.record.map(PortForwardEndpoint.init(record:)),
-            sessionId: resolved?.sessionId ?? ""
+            sessionId: resolved?.sessionId ?? "",
+            writeGate: resolved?.host.store.writeGate
           )
         }
       }

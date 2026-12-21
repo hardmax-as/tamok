@@ -41,7 +41,8 @@ struct GitHubLookupsQuestion: ViewModifier {
   }
 
   private func check() async {
-    for host in hosts where liveIDs.contains(host.id) && !checked.contains(host.id) {
+    // While an update is required the Mac could not be told the answer.
+    for host in hosts where liveIDs.contains(host.id) && !checked.contains(host.id) && !host.store.writeGate.isClosed {
       if host.store.hostSettings == nil {
         try? await host.client.readSettings()
       }

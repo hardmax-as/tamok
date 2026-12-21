@@ -18,13 +18,21 @@ struct SnoozeTarget: Identifiable, Equatable {
 struct ParkActions: View {
   let session: SessionSummary
   let now: Date
+  /// Parking changes the Mac, so it waits for a required update (`WriteGate`).
+  var needsUpdate = false
   let park: (Date?) -> Void
   let unpark: () -> Void
   let chooseTime: () -> Void
 
   var body: some View {
     if session.capabilities.contains(.park) {
-      if Self.needsYou(session.state) {
+      if needsUpdate {
+        Button {} label: {
+          Label("Update Tamok to park", systemImage: "moon.zzz")
+        }
+        .disabled(true)
+        .accessibilityIdentifier("park-blocked-update")
+      } else if Self.needsYou(session.state) {
         Button {} label: {
           Label("Respond before parking", systemImage: "moon.zzz")
         }

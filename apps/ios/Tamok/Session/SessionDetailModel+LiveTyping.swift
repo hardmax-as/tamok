@@ -51,7 +51,7 @@ extension SessionDetailModel {
   var canMirror: Bool {
     offersLiveTyping && appIsActive && (composerFocused || voiceDictating) && isLive && !isSending
       && !liveDraft.isStopped && session?.acceptsLiveDraft == true && draft.count <= WireLimits.maxComposerCharacters
-      && session?.pendingPermission == nil
+      && session?.pendingPermission == nil && requiredUpdate == nil
   }
 
   /// The user tapped the mic: dictated words stream to the terminal as they are recognized. Never presses Enter.

@@ -12,6 +12,8 @@ public nonisolated enum SessionHandoffClientError: Error, Equatable, Sendable {
   case conflict(String)
   case hostUnreachable(String)
   case unexpectedResponse(Int)
+  /// The app must be updated before it writes again (`WriteGate`). Nothing was sent.
+  case updateRequired
 
   public var message: String {
     switch self {
@@ -31,6 +33,8 @@ public nonisolated enum SessionHandoffClientError: Error, Equatable, Sendable {
       "Could not reach the host (\(reason))."
     case let .unexpectedResponse(status):
       "The host answered with HTTP \(status)."
+    case .updateRequired:
+      WriteGate.refusal
     }
   }
 }
@@ -48,15 +52,21 @@ public nonisolated struct SessionHandoffClient: SessionHandoffClientProtocol, Se
   public let endpoint: HostEndpoint
   private let token: String
   private let session: URLSession
+  private let writeGate: WriteGate?
 
-  public init(endpoint: HostEndpoint, token: String, session: URLSession = PrivateURLSession.shared) {
+  public init(
+    endpoint: HostEndpoint, token: String, session: URLSession = PrivateURLSession.shared, writeGate: WriteGate? = nil
+  ) {
     self.endpoint = endpoint
     self.token = token
     self.session = session
+    self.writeGate = writeGate
   }
 
-  public init(record: HostRecord, session: URLSession = PrivateURLSession.shared) {
-    self.init(endpoint: record.endpoint, token: record.token, session: session)
+  public init(
+    record: HostRecord, session: URLSession = PrivateURLSession.shared, writeGate: WriteGate? = nil
+  ) {
+    self.init(endpoint: record.endpoint, token: record.token, session: session, writeGate: writeGate)
   }
 
   public func exportHandoff(
@@ -102,6 +112,10 @@ public nonisolated struct SessionHandoffClient: SessionHandoffClientProtocol, Se
     as _: Response.Type,
     timeout: TimeInterval
   ) async throws(SessionHandoffClientError) -> Response {
+    // A handoff starts work on another machine, so its export is part of a write too.
+    if await writeGate?.isClosed == true {
+      throw .updateRequired
+    }
     var request = URLRequest(url: endpoint.baseURL.appending(path: path), timeoutInterval: timeout)
     request.httpMethod = "POST"
     request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")

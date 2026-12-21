@@ -6,6 +6,8 @@ struct DeliveryActions {
   var isLive = true
   /// Another attempt can go out now: connected, nothing else being sent, no open prompt.
   var canSend = true
+  /// Edit moves the message to the composer, which gives way to `UpdateRequiredBar` while an update is required.
+  var canEdit = true
   var retry: (String) -> Void = { _ in }
   var sendAgain: (String) -> Void = { _ in }
   var edit: (String) -> Void = { _ in }
@@ -17,6 +19,7 @@ extension DeliveryActions {
     self.init(
       isLive: model.isLive,
       canSend: model.canDeliverNow,
+      canEdit: model.requiredUpdate == nil,
       retry: { id in Task { await model.retry(id) } },
       sendAgain: { id in Task { await model.sendAgain(id) } },
       edit: { id in model.editOutgoing(id) },
@@ -227,6 +230,7 @@ struct DeliveryCaptionView: View {
         .accessibilityLabel("Retry sending message")
         .accessibilityIdentifier("delivery-retry")
       DeliveryButton(title: "Edit", symbol: "pencil") { actions.edit(entryID) }
+        .disabled(!actions.canEdit)
         .accessibilityLabel("Edit message")
         .accessibilityHint("Moves the text and files back to the message field.")
         .accessibilityIdentifier("delivery-edit")
