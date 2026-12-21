@@ -21,6 +21,8 @@ final class ChangesRecordingClient: HostClient {
   var nextError: ConnectionError?
   /// What the host sends after a successful commit, before its result, as a real host does.
   var afterCommit: WorktreeChanges?
+  /// Runs while the host works on a commit.
+  var duringCommit: (() async -> Void)?
 
   init(store: HostStore) {
     self.store = store
@@ -56,6 +58,7 @@ final class ChangesRecordingClient: HostClient {
   {
     calls.append(.commit(message, paths, confirmDefaultBranch))
     try failIfNeeded()
+    await duringCommit?()
   }
 
   func commit(sessionId _: String, message: String, files: [CommitFile], confirmDefaultBranch: Bool)
@@ -63,6 +66,7 @@ final class ChangesRecordingClient: HostClient {
   {
     calls.append(.commitFiles(message, files, confirmDefaultBranch))
     try failIfNeeded()
+    await duringCommit?()
     if let afterCommit {
       store.apply(.changes(afterCommit))
     }
@@ -189,6 +193,32 @@ struct ChangesModelTests {
     harness.client.nextError = .server(WireError(code: .notSupported, message: "This host does not know that command."))
     await harness.model.load()
     #expect(harness.model.errorMessage == "This host can't show changes yet. Update tamok-host on the Mac.")
+    harness.client.nextError = .server(WireError(code: .adapterFailed, message: "git took too long and was stopped."))
+    await harness.model.load()
+    #expect(harness.model.errorMessage == "git took too long and was stopped.", "not about a terminal")
+  }
+
+  @Test func aRefreshThatFailsDuringACommitDoesNotLookLikeAFailedCommit() async {
+    let harness = make()
+    harness.model.toggle("a.swift")
+    harness.model.message = "m"
+    harness.client.nextError = .timeout
+    await harness.model.load()
+    #expect(harness.model.errorMessage != nil, "an earlier refresh failed")
+    var shown: String?
+    harness.client.duringCommit = {
+      harness.client.nextError = .timeout
+      await harness.model.load()
+      shown = harness.model.errorMessage
+      #expect(harness.model.isCommitting)
+    }
+    await harness.model.requestCommit()
+    #expect(shown == nil, "tapping Commit clears the old error, and the commit is still running")
+    #expect(harness.model.lastResult == "Committed 1 file")
+
+    harness.client.nextError = .timeout
+    await harness.model.load()
+    #expect(harness.model.errorMessage == ConnectionError.timeout.message, "a refresh on its own still says so")
   }
 
   @Test func styleTexts() {

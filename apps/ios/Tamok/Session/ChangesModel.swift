@@ -157,6 +157,9 @@ final class ChangesModel {
     do {
       try await client.readChanges(sessionId: sessionId)
       errorMessage = nil
+    } catch where isBusy {
+      // The host answers in order, so a refresh sent just before a long commit or push can time out behind it. The
+      // write reports its own result; this would read as if it had failed.
     } catch {
       errorMessage = Self.describe(error)
     }
@@ -275,6 +278,8 @@ final class ChangesModel {
     let files = paths.compactMap { path in tickedVersions[path].map { CommitFile(path: path, version: $0) } }
     isCommitting = true
     untickedNote = nil
+    // A new write starts from a clean slate: an older refresh's error is not about it.
+    errorMessage = nil
     defer { isCommitting = false }
     do {
       if files.count == paths.count {
@@ -309,6 +314,7 @@ final class ChangesModel {
   private func push(confirmDefaultBranch: Bool) async {
     guard canPush, let client else { return }
     isPushing = true
+    errorMessage = nil
     defer { isPushing = false }
     do {
       try await client.push(sessionId: sessionId, confirmDefaultBranch: confirmDefaultBranch)
@@ -325,13 +331,18 @@ extension ChangesModel {
   var requiredUpdate: AppVersion? {
     store.writeGate.requiredVersion
   }
+}
 
+extension ChangesModel {
   static func describe(_ error: ConnectionError) -> String {
     switch error {
     case let .server(wire) where wire.code == .notSupported && wire.message.contains("worktree"):
       "This session's folder is not a git worktree."
     case let .server(wire) where wire.code == .notSupported:
       "This host can't show changes yet. Update tamok-host on the Mac."
+    case let .server(wire) where wire.code == .adapterFailed && !wire.message.isEmpty:
+      // The host's own words about git ("git took too long and was stopped."). The general text is about a terminal.
+      String(wire.message.prefix(300))
     default:
       error.message
     }
