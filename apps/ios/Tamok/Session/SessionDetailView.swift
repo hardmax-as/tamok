@@ -149,7 +149,7 @@ struct SessionDetailView: View {
     .sessionVoiceLifecycle(detail: model, sessionKey: pinKey, voice: $voice)
     .onChange(of: liveTyping, initial: true) { model.liveTypingEnabled = liveTyping }
     .onChange(of: scenePhase, initial: true) { model.appIsActive = scenePhase == .active }
-    .onChange(of: model.hostEntries, initial: true) { model.reconcile() }
+    .modifier(DeliveryUpdates(model: model))
     .onChange(of: model.transcriptSyncedRevision, initial: true) { model.noteTranscriptSynced() }
     .onDisappear {
       voice?.leave()
@@ -276,8 +276,7 @@ extension SessionDetailView {
       dismissKeyboard: { model.composerFocused = false },
       outbox: model.outbox,
       deliveredIDs: model.deliveredIDs,
-      retry: { id in Task { await model.retry(id) } },
-      dismiss: { id in model.dismissOutgoing(id) },
+      delivery: DeliveryActions(model),
       questionCard: session.pendingPermission.flatMap {
         $0.kind == .question && $0.pages == nil ? ApprovalCard($0, model: model) : nil
       },
@@ -381,6 +380,7 @@ extension SessionDetailView {
       if let error = model.errorMessage {
         SessionDetailErrorBanner(error: error, dismiss: model.dismissError)
       }
+      DismissedMessageBar(model: model)
       SessionDialogControls(session: session, model: model)
       if model.mode == .terminal, model.canSendQueuedNow {
         QueuedSendNowBar(count: model.queuedCount) { model.requestSendNow() }

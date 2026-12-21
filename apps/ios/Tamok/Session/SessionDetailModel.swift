@@ -70,6 +70,8 @@ final class SessionDetailModel {
       if oldValue, !appIsActive {
         foregroundGeneration = UUID()
         flushComposerDraft()
+      } else if appIsActive, !oldValue {
+        resumeReceiptLookups()
       }
     }
   }
@@ -95,6 +97,10 @@ final class SessionDetailModel {
   var denyMessage = ""
   var outbox: [OutgoingMessage] = []
   var deliveredIDs: Set<String> = []
+  /// What Dismiss removed last, for Undo (SessionDetailModel+Outbox.swift).
+  var dismissedMessage: DismissedMessage?
+  /// Automatic receipt lookups (SessionDetailModel+Receipts.swift).
+  @ObservationIgnored var receiptLookups = ReceiptLookups()
   var isSending = false
   /// Send now on a queued message (TAM-184, SessionDetailModel+SendNow.swift): the confirmation is showing, and the
   /// write is on its way.

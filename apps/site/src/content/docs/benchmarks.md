@@ -44,14 +44,14 @@ Measured 17 December 2026 on AC power (Apple M5 Pro, macOS 27.2, `bench passive`
 | **Tamok Workspace `0.3.1`** | Native SwiftUI + AppKit | 1 | 46.2 MiB (`±0.14`) | 0.04% | 0.5 / s | Standalone Workspace |
 | **`tamok-host`** *(clean idle / live active)* | Native Swift | 1 | 5.0 / 25.2 MiB (`4.96` med, mean `4.98 ±0.02`) | 0.86% / 4.72% | 1.9 / 15.3 / s | Full stack: 51.2 MiB idle (2 procs, 2.5 / s); 71.4 MiB live |
 | SupaCode `0.11.6` | Native SwiftUI + `libghostty` | 1 | 83.1 MiB (`±0.06`) | 0.18% | 6.4 / s | — |
+| OpenCode Desktop `2.6.6` (10 rounds, 21 December) | Native Rust | 1 | 85.1 MiB (`±1.85`) | 0.44% | 13.3 / s | `+28.6 MiB` in 2 children |
 | Herdr `0.1.21`¹ | Native SwiftUI / Rust | 1 | 88.6 MiB (`±0.04`) | 0.40% | 9.3 / s | `+2.2 MiB` child |
 | cmux `0.65.2` | Native AppKit + `libghostty` | 2 | 243.6 MiB (`±1.43`) | 3.12% | 138.9 / s | — |
-| OpenCode Desktop `2.5.1` | Electron 44.9.1 | 5 | 256.4 MiB (`±1.14`) | 1.34% | 44.9 / s | `+32.6 MiB` child |
 | Paradev `2.0.16` | Electron | 7 | 544.6 MiB (`±0.91`) | 0.51% | 103.8 / s | — |
 | Daintree `0.54.0` | Electron | 8 | 604.2 MiB (`±3.27`) | 1.55% | 104.1 / s | `+8.6 MiB` child |
 | Orca `1.4.280` | Electron | 7 | 870.9 MiB (`±6.36`) | 17.60% | 242.2 / s | `+18.7 MiB` child |
 
-**OpenCode Desktop:** OpenCode 2.6.0 replaced Electron with a native Rust app on 17 December 2026. These figures are for 2.5.1; the new app has not been measured. [OpenCode 2.6.0](https://opencode.ai/changelog/v2.6.0)
+**OpenCode Desktop:** OpenCode 2.6.0 replaced Electron with a native Rust app on 17 December 2026, after the 50-round suite had measured 2.5.1 (256.4 MiB). Version 2.6.6 was measured on 21 December with the same method over ten rounds, with 2.5.1 (254.4 MiB) and Tamok Workspace (47.4 MiB) as controls; both landed within 3% of the 50-round figures. [OpenCode 2.6.0](https://opencode.ai/changelog/v2.6.0)
 
 1. **Statistical stability &amp; Herdr settle note:** Filtering strictly to quiet `comparable: true` rounds (`load1m < 3.75`) shifts every median by less than `0.3%` (Tamok Workspace `46.20`, `tamok-host` `4.99`, SupaCode `83.12`, Herdr `88.61`, Orca `873.83 MiB`). Even against Herdr's deeper 20 s-settled memory floor (`59.1 MiB` on 16 December), Tamok's complete Mac + iPhone stack (`51.2 MiB`) remains lower.
 
