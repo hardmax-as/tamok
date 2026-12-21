@@ -61,6 +61,8 @@ public final class HostStore {
   public private(set) var sizeEpoch: UUID?
   public private(set) var liveID: UUID?
   public private(set) var connection: ConnectionState = .idle
+  /// Whether an attempt runs right now, or when the next one starts.
+  public internal(set) var attempt: ConnectionAttempt = .none
   /// When the last frame from the host arrived ("last updated").
   public private(set) var lastUpdated: Date?
   /// The last unsolicited error frame from the host.
@@ -228,7 +230,7 @@ public final class HostStore {
     return copy
   }
 
-  public func setConnection(_ state: ConnectionState, liveID: UUID? = nil) {
+  public func setConnection(_ state: ConnectionState, attempt: ConnectionAttempt = .none, liveID: UUID? = nil) {
     if state.isLive, self.liveID != liveID {
       inboxGroups.receive(InboxGroups(), liveID: nil); requestedLogos.removeAll()
     }
@@ -239,6 +241,7 @@ public final class HostStore {
       localModels = nil; hostStatus?.localModelsVersion = nil
     }
     connection = state
+    self.attempt = attempt
   }
 
   public func beginWrite(_ write: PendingWrite) {

@@ -316,12 +316,12 @@ public final class ConnectionHostClient: HostClient {
   }
 
   public func refresh() async {
-    await connection.reconnectNow(forceSnapshot: true)
+    await connection.retryNow(forceSnapshot: true)
     _ = await connection.waitUntilLive(timeout: .seconds(5))
   }
 
   public func reconnect() async {
-    await connection.reconnectNow()
+    await connection.retryNow()
   }
 
   public func ensureConnectedAfterForeground(fromBackground: Bool) async {

@@ -20,7 +20,8 @@ extension PushCoordinator {
     let owners = model.hosts.filter { $0.record?.pushKeyId == notification.keyID }
     guard owners.count == 1, let host = owners.first else { return }
     if !host.store.connection.isLive {
-      await host.client.reconnect()
+      // The app may have been suspended since the running attempt started, so its socket is not to be trusted.
+      await host.connection.reconnectNow()
     }
     let deadline = ContinuousClock.now + .seconds(5)
     while !host.store.connection.isLive || notification.resolve(in: [host.routingHost]) == nil,

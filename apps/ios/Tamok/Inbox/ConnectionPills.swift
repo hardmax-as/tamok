@@ -9,6 +9,8 @@ struct ConnectionPills: View {
   let hosts: [HostLink]
   let isDemo: Bool
   @Binding var showsDetails: Bool
+  /// The empty inbox says what is wrong and carries the one Retry itself, so a dropped machine stays a small pill.
+  var compact = false
   @AppStorage(InboxStorageKey.pinned) private var storedPinned = ""
 
   var body: some View {
@@ -65,28 +67,23 @@ struct ConnectionPills: View {
 
   @ViewBuilder
   private func banner(_ host: HostLink) -> some View {
-    let pill = ConnectionPill.make(
-      state: host.store.connection, pairedName: host.name, hostStatus: host.store.hostStatus,
-      latency: host.store.latency, isDemo: isDemo, quality: host.store.linkQuality
-    )
-    if pill.tone == .dropped {
+    let pill = host.pill(isDemo: isDemo)
+    if pill.tone == .dropped, !compact {
       ConnectionBanner(
         state: host.store.connection,
         hostName: host.name,
         isDemo: isDemo,
         hostStatus: host.store.hostStatus,
-        latency: host.store.latency, quality: host.store.linkQuality
-      ) {
-        let client = host.client
-        Task { await client.refresh() }
-      }
+        latency: host.store.latency, quality: host.store.linkQuality, attempt: host.retry.attempt,
+        retry: host.retry.tap
+      )
     } else {
       SingleHostCompactPill(pill: pill) { showsDetails = true }
     }
   }
 }
 
-/// Single-line compact host pill for one live/connecting Mac: name, latency, optional low-battery and Keep Awake.
+/// Single-line compact host pill for one Mac: name, latency, optional low-battery and Keep Awake.
 private struct SingleHostCompactPill: View {
   let pill: ConnectionPill
   let open: () -> Void
@@ -94,7 +91,7 @@ private struct SingleHostCompactPill: View {
   var body: some View {
     Button(action: open) {
       HStack(spacing: 6) {
-        Circle().fill(ConnectionBanner.color(pill.tone)).frame(width: 7, height: 7)
+        PillMark(tone: pill.tone)
         LinkQualityMark(quality: pill.quality)
         Text(verbatim: pill.title)
           .font(.hanken(.caption, weight: .semibold))
@@ -126,7 +123,7 @@ private struct SingleHostCompactPill: View {
       .lineLimit(1)
       .padding(.horizontal, 10)
       .padding(.vertical, 5)
-      .glassSurface(radius: 14)
+      .pillSurface(pill.tone)
     }
     .buttonStyle(.plain)
     .accessibilityElement(children: .ignore)
@@ -144,19 +141,9 @@ private struct CompactConnectionPill: View {
   let open: () -> Void
 
   var body: some View {
-    let pill = ConnectionPill.make(
-      state: host.store.connection, pairedName: host.name, hostStatus: host.store.hostStatus,
-      latency: host.store.latency, isDemo: isDemo, quality: host.store.linkQuality
-    )
-    let color = ConnectionBanner.color(pill.tone)
+    let pill = host.pill(isDemo: isDemo)
     HStack(spacing: 6) {
-      if pill.tone == .dropped {
-        Image(systemName: "wifi.slash")
-          .font(.system(size: 9, weight: .bold))
-          .foregroundStyle(color)
-      } else {
-        Circle().fill(color).frame(width: 7, height: 7)
-      }
+      PillMark(tone: pill.tone)
       LinkQualityMark(quality: pill.quality)
       Text(verbatim: pill.title)
         .font(.hanken(.caption, weight: .semibold))
@@ -171,18 +158,7 @@ private struct CompactConnectionPill: View {
     }
     .padding(.horizontal, 10)
     .padding(.vertical, 6)
-    .background {
-      if pill.tone == .dropped {
-        RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.failed.opacity(0.1))
-      }
-    }
-    .glassSurface(radius: 14)
-    .overlay {
-      if pill.tone == .dropped {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
-          .strokeBorder(Palette.failed.opacity(0.55), lineWidth: 1.2)
-      }
-    }
+    .pillSurface(pill.tone)
     .accessibilityElement(children: .ignore)
     .accessibilityAddTraits(.isButton)
     .accessibilityAction(.default, open)
@@ -192,5 +168,39 @@ private struct CompactConnectionPill: View {
     ].compactMap(\.self).joined(separator: ", "))
     .accessibilityValue(ConnectionBanner.toneName(pill.tone))
     .accessibilityIdentifier("connection-pill-\(host.id)")
+  }
+}
+
+/// A dot in the pill's tone, or a crossed-out Wi-Fi mark for a dropped machine.
+private struct PillMark: View {
+  let tone: ConnectionPill.Tone
+
+  var body: some View {
+    let color = ConnectionBanner.color(tone)
+    if tone == .dropped {
+      Image(systemName: "wifi.slash")
+        .font(.system(size: 9, weight: .bold))
+        .foregroundStyle(color)
+    } else {
+      Circle().fill(color).frame(width: 7, height: 7)
+    }
+  }
+}
+
+private extension View {
+  /// The small pill's glass, with a red wash and rim for a dropped machine.
+  func pillSurface(_ tone: ConnectionPill.Tone) -> some View {
+    background {
+      if tone == .dropped {
+        RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.failed.opacity(0.1))
+      }
+    }
+    .glassSurface(radius: 14)
+    .overlay {
+      if tone == .dropped {
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
+          .strokeBorder(Palette.failed.opacity(0.55), lineWidth: 1.2)
+      }
+    }
   }
 }
