@@ -308,6 +308,17 @@ extension RepositoryAttachmentTests {
     await host.runtime.registry.refresh(sourceID: "fixture")
   }
 
+  /// Replaces the checkout at `folder` and returns the destination the host offers once it has seen the replacement.
+  /// A refresh while the folder was half replaced offers none, and a save would be refused as not supported.
+  private func replaceCheckout(_ folder: URL, on host: TestHost) async throws -> RepositoryAttachmentTarget {
+    try FileManager.default.moveItem(at: folder, to: folder.appendingPathExtension("original"))
+    try Self.gitInit(folder)
+    let replacement = folder.appending(path: "attachments")
+    try FileManager.default.createDirectory(at: replacement, withIntermediateDirectories: false)
+    await host.runtime.registry.refresh(sourceID: "fixture")
+    return try #require(await host.runtime.registry.session("fixture:repo")?.repositoryAttachmentTarget)
+  }
+
   /// Review 16: the copy succeeded but its reply was lost. The phone uploads again and repeats the same operation; the
   /// host answers with the first result. Another operation that meets the existing file is refused, as before.
   @Test(arguments: [false, true])
@@ -360,10 +371,8 @@ extension RepositoryAttachmentTests {
     #expect(FileManager.default.fileExists(atPath: saved.path))
 
     // Even a matching receipt and an identically sized file cannot authorize the replacement checkout.
-    try FileManager.default.moveItem(at: folder, to: folder.appendingPathExtension("original"))
-    try Self.gitInit(folder)
-    let replacement = folder.appending(path: "attachments")
-    try FileManager.default.createDirectory(at: replacement, withIntermediateDirectories: false)
+    let offered = try await replaceCheckout(folder, on: host)
+    #expect(offered.identity != target.identity)
     try png.write(to: URL(fileURLWithPath: saved.path))
     try await save(retry, upload(retry, "u5", png: png), request: "replaced", operation: "op-1")
     #expect(try await retry.receive { $0.writeResult("replaced") }?.code == .refused)
