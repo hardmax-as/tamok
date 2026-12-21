@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added an **Active** filter to the inbox, like Tamok Workspace's sidebar: a green dot and the live number of sessions that are working or need you (or whose subagents are still at work). One tap shows only those sessions in every grouping, with pinning, parking and search; **Clear** shows every session again. The choice is remembered on the device.
+
 ## 1.0.7
 
 - Added one-tap **Stop & Send** (`↑`) alongside **Keep in draft** (`✓`) on the inline dictation bar, opt-in **Auto-Send after dictation** (off by default, with adaptive ambient silence detection, cancelable countdown, and a strict safety firewall), and per-session **Hands-Free (AirPods)** conversation mode (continuous single `.playAndRecord` audio session for Lock Screen continuity, Read Aloud → auto-reopen microphone, barge-in, AirPods stem-mute pause, and spoken approval alerts that never auto-approve permission prompts).

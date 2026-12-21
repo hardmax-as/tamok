@@ -149,7 +149,7 @@ extension TamokCLI {
     case let .attach(id):
       return try await runAttach(id: id, client: client)
     case let .sshTunnel(tunnel):
-      return try SSHTunnelRunner.run(tunnel, output: output)
+      return try await SSHTunnelRunner.run(tunnel, output: output)
     }
     return 0
   }
