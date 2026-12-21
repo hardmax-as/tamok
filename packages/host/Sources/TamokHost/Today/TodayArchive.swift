@@ -132,7 +132,7 @@ actor TodayArchive {
     case .codex: CodexParsers.sessionMeta(Data(first))?.cwd
     case .claude: head.split(separator: 10, maxSplits: 256).prefix(256).lazy
       .compactMap { JSONLines.object(Data($0))?["cwd"] as? String }.first
-    case .opencode, .gemini, .pi: nil
+    case .opencode, .gemini, .pi, .kimi: nil
     }
     let repo = cwd.flatMap(Self.repoName)
     let record = Record(key: Self.key(file.id), agent: file.agent.rawValue, repo: repo, intervals: intervals)

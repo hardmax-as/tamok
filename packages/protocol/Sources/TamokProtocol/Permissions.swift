@@ -67,6 +67,7 @@ public struct PermissionRequest: Codable, Equatable, Hashable, Identifiable, Sen
       || lower.contains("always allow")
       || lower.contains("allow all edits")
       || lower.contains("allow for this session")
+      || lower.contains("approve for this session")
       || lower.contains("allow during this session")
       || lower.contains("never ask again")
   }

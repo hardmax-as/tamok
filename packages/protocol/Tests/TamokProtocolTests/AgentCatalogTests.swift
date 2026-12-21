@@ -8,7 +8,14 @@ struct AgentCatalogTests {
     #expect(AgentCatalog.all.count >= 30)
     let ids = Set(AgentCatalog.all.map(\.id))
     #expect(ids.count == AgentCatalog.all.count)
-    #expect(AgentCatalog.all.filter(\.hasRichAdapter).map(\.id) == ["claude", "codex", "opencode", "gemini", "pi"])
+    #expect(AgentCatalog.all.filter(\.hasRichAdapter).map(\.id) == [
+      "claude",
+      "codex",
+      "opencode",
+      "gemini",
+      "pi",
+      "kimi",
+    ])
   }
 
   @Test func lookupMatchesCanonicalIDsAliasesAndDisplayNames() {
@@ -19,6 +26,7 @@ struct AgentCatalogTests {
     #expect(AgentCatalog.lookup(program: "crush")?.displayName == "Charm Crush")
     #expect(AgentCatalog.lookup(program: "cn")?.displayName == "Continue")
     #expect(AgentCatalog.lookup(program: "kiro-cli")?.displayName == "Kiro")
+    #expect(AgentCatalog.lookup(program: "kimi-code")?.displayName == "Kimi")
     #expect(AgentCatalog.lookup(program: "unknown-tool") == nil)
   }
 

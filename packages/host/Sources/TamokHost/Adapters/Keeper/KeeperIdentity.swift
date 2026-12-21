@@ -29,10 +29,11 @@ struct KeeperIdentity: Sendable {
     claude: ClaudeCodeEnricher,
     codex: CodexEnricher,
     gemini: GeminiEnricher = GeminiEnricher(),
+    kimi: KimiEnricher = KimiEnricher(),
     worktrees: WorktreeResolver
   ) {
     scanner = TerminalAgentScan(
-      inspector: ProcessInspector(runner: runner), claude: claude, codex: codex, gemini: gemini
+      inspector: ProcessInspector(runner: runner), claude: claude, codex: codex, gemini: gemini, kimi: kimi
     )
     self.claude = claude
     self.codex = codex
@@ -41,13 +42,24 @@ struct KeeperIdentity: Sendable {
   }
 
   /// Per session id, what runs under its keeper process. A keeper whose program has exited finds nothing.
-  func scan(keepers: [String: Int32]) async -> [String: Found] {
+  /// `resume` is the command the session's program reported for resuming itself; Kimi names its session there.
+  func scan(
+    keepers: [String: Int32], resume: (String) -> KeeperResumeRecord? = { _ in nil }
+  ) async -> [String: Found] {
     guard !keepers.isEmpty else { return [:] }
     let table = await scanner.inspector.snapshot()
     let startedEntries = keepers.compactMapValues { Self.programEntry(of: $0, in: table) }
     let ids = startedEntries.keys.sorted()
     guard !ids.isEmpty else { return [:] }
-    let result = await scanner.scan(table: table, roots: ids.compactMap { startedEntries[$0]?.pid })
+    var kimiSessions: [Int32: String] = [:]
+    if table.entries.values.contains(where: { $0.command.contains(KimiParsers.binary) }) {
+      for record in ids.compactMap(resume) {
+        kimiSessions[record.pid] = KimiParsers.resumedSession(record.argv)
+      }
+    }
+    let result = await scanner.scan(
+      table: table, roots: ids.compactMap { startedEntries[$0]?.pid }, kimiSessions: kimiSessions
+    )
     var found: [String: Found] = [:]
     for (id, match) in zip(ids, result.matches) {
       let entry = startedEntries[id]

@@ -57,7 +57,7 @@ extension SessionRegistry {
     if readScreen {
       let screen = try await source.sheetScreen(rawID)
       do {
-        try TerminalInputCheck.requireClear(screen)
+        try TerminalInputCheck.requireClear(screen, agent: session(id)?.agent)
       } catch {
         // A briefly visible dialog invalidates an outstanding sheet even if it clears before the next poll.
         if sheetOffers[id]?.revision == offer.revision {

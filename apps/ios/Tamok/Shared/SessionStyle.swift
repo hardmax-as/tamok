@@ -69,6 +69,7 @@ enum AgentStyle {
     case "opencode": "curlybraces"
     case "gemini", "antigravity", "agy": "sparkles"
     case "pi", "pi-coding-agent": "function"
+    case "kimi", "kimi-code": "stairs"
     default: "terminal"
     }
   }
@@ -80,6 +81,7 @@ enum AgentStyle {
     case "opencode": "OpenCode"
     case "gemini", "antigravity", "agy": "Gemini"
     case "pi", "pi-coding-agent": "Pi"
+    case "kimi", "kimi-code": "Kimi"
     default: agent.isEmpty ? "Agent" : agent
     }
   }

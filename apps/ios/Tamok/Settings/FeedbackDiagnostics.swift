@@ -27,7 +27,7 @@ nonisolated struct FeedbackDiagnostics: Codable, Equatable, Sendable {
   static let maxMailtoBodyCharacters = 3200
   static let supportEmailAddress = "support@hardmax.no"
   static let allowedAdapters = Set([
-    "claude", "codex", "gemini", "opencode", "pi", "orca",
+    "claude", "codex", "gemini", "opencode", "pi", "kimi", "orca",
     "zmx", "tmux", "herdr", "rex", "plain", "keeper",
   ])
 

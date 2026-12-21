@@ -10,6 +10,11 @@ final class TerminalInputCheck: Sendable {
   let session: String
   private let verifyRecipient: (@Sendable (Bool) async throws -> Void)?
   private let attempted = Mutex(false)
+  private let agentName = Mutex<String?>(nil)
+  /// The session's agent at the last `check`, for the adapters that read the screen themselves.
+  private var agent: String? {
+    agentName.withLock { $0 }
+  }
 
   init(registry: SessionRegistry, session: String, verifyRecipient: (@Sendable (Bool) async throws -> Void)? = nil) {
     self.verifyRecipient = verifyRecipient
@@ -26,6 +31,8 @@ final class TerminalInputCheck: Sendable {
     do {
       try await verifyRecipient?(true)
       try await registry.requireUnpromptedInput(session)
+      let agent = await registry.session(session)?.agent
+      agentName.withLock { $0 = agent }
       if !adapterReadsScreen {
         let screen: String?
         if let direct = try await terminal?.inputScreen() {
@@ -34,7 +41,7 @@ final class TerminalInputCheck: Sendable {
           let route = try await registry.route(for: session, needs: [])
           screen = try await route.source.inputScreen(sessionID: route.rawID)
         }
-        try Self.requireClear(screen)
+        try Self.requireClear(screen, agent: agent)
         try await recheckRecipientAfterScreen()
         guard registry.unpromptedSessions.withLock({ $0.contains(session) }) else { throw Self.unavailable }
       }
@@ -68,10 +75,13 @@ final class TerminalInputCheck: Sendable {
     }
   }
 
-  static func requireClear(_ screen: String?) throws {
+  static func requireClear(_ screen: String?, agent: String? = TerminalInputCheck.current?.agent) throws {
     guard let screen, screen.utf8.count < WireLimits.maxScreenBytes else { throw unavailable }
     let plain = stripCSI(screen)
     guard !ScreenDialog.blocksTerminalInput(plain) else { throw unavailable }
+    if let agent, ["kimi", "kimi-code"].contains(agent.lowercased()), ScreenDialog.showsKimiPanel(plain) {
+      throw unavailable
+    }
   }
 
   /// Removes ANSI CSI sequences (`\x1b\[[0-?]*[ -/]*[@-~]`) without per-keystroke regex compilation, expanding

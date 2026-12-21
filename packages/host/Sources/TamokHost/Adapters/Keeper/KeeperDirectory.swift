@@ -99,6 +99,21 @@ struct KeeperDirectory {
     return openedAny ? ScanResult(endpoints: found, complete: complete) : nil
   }
 
+  /// The resume command the program running in `name` reported (OSC 7577), which the keeper checked against that
+  /// process. Nil once the process has ended.
+  func liveResume(_ name: String) -> KeeperResumeRecord? {
+    for rootPath in allPaths {
+      guard let root = openRoot(at: rootPath) else { continue }
+      defer { close(root) }
+      let pane = openat(root, name, flags)
+      guard pane >= 0 else { continue }
+      defer { close(pane) }
+      guard isPrivateDirectory(pane), let record = KeeperResumeRecord.read(in: pane) else { continue }
+      return record.ownerIsGone ? nil : record
+    }
+    return nil
+  }
+
   func openRoot() -> Int32? {
     openRoot(at: path)
   }

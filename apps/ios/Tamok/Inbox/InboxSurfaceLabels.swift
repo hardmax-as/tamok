@@ -16,7 +16,7 @@ enum InboxSurfaceLabels {
 
   static func session(_ session: SessionSummary) -> String {
     let lowered = session.agent.lowercased()
-    let known = StartAgent(rawValue: lowered) != nil || ["gemini", "antigravity", "agy"].contains(lowered)
+    let known = StartAgent(rawValue: lowered) != nil || ["gemini", "antigravity", "agy", "kimi"].contains(lowered)
     let agent = known ? AgentStyle.name(for: lowered) : "Agent"
     guard let root = session.repoRoot, root.hasPrefix("/"),
           let repo = label(root.split(separator: "/").last.map(String.init)) else { return agent }

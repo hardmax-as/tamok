@@ -36,7 +36,7 @@ enum TodayTurns {
         }
         turn.claude(row, at: date)
       case .codex: turn.codex(row, at: date)
-      case .opencode, .gemini, .pi: return ([], false)
+      case .opencode, .gemini, .pi, .kimi: return ([], false)
       }
     }
     turn.finish()

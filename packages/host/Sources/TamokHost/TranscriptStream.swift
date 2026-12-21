@@ -119,10 +119,11 @@ struct TranscriptStream {
   }
 
   private mutating func notSupported() async {
-    // An interactive Codex resume temporarily removes this terminal's transcript, and a stored branch can become
-    // unreadable during replacement or lose its exact pane match: show those as empty, not broken.
+    // An interactive Codex resume temporarily removes this terminal's transcript, a stored branch can become
+    // unreadable during replacement or lose its exact pane match, and a Kimi session is unknown until its process
+    // takes the session's lock: show those as empty, not broken.
     if let row = await registry.session(sessionId),
-       (row.source == "zmx" && row.agent == "codex") || row.agent == "gemini" || row.agent.lowercased() == "pi"
+       (row.source == "zmx" && row.agent == "codex") || ["gemini", "pi", "kimi"].contains(row.agent.lowercased())
     {
       if sent != [] {
         outbox.yield(.transcript(sessionId: sessionId, entries: [], replace: true))

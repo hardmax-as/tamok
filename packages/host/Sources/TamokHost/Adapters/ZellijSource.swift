@@ -255,7 +255,12 @@ public actor ZellijSource: SessionSource {
       isComplete: scan.table.isComplete, previousHadAgent: previous?.agent != nil,
       degradedSince: previous?.degradedSince, now: now
     )
-    let agent = carried ? previous?.agent : (match?.agent ?? pane.command.flatMap { AgentProcessFinder.agent(of: $0) })
+    var commandAgent = pane.command.flatMap { AgentProcessFinder.agent(of: $0) }
+    if match != nil, commandAgent == .kimi {
+      // The scan looked at the process itself: a `kimi-code` title alone can also be `kimi web`.
+      commandAgent = nil
+    }
+    let agent = carried ? previous?.agent : (match?.agent ?? commandAgent)
     guard agent != nil || configuration.includeShellSessions else { return nil }
     let enrichment = carried ? previous?.enrichment : match.flatMap { scan.enrichment($0) }
     let record = Record(

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a preview of **Kimi Code** (`kimi`) support, built from its source and not yet tried with a real Kimi: sessions in rosta, tmux, zmx, Zellij, WezTerm, kitty, cmux, Rex or a plain terminal show as Kimi with title, model, state and chat. The phone can reply and interrupt wherever Tamok can type, so not in a plain terminal. Approvals and questions are answered in the live terminal. Tamok does not start or resume Kimi yet.
+
 ## 0.3.6
 
 - Messages from the phone are typed only if the agent, conversation and shell you saw there still run in the terminal, and never into an open prompt or dialog. The bundled host checks again as it types. This needs Tamok for iPhone 1.0.8.
