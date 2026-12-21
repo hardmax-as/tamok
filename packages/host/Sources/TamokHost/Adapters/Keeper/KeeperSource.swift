@@ -128,11 +128,12 @@ actor KeeperSource: SessionSource {
   }
 
   /// A new or ended keeper is scanned at once; otherwise at most one scan per refresh interval, because change ticks
-  /// can ask for rows more often.
+  /// can ask for rows more often. The check of a message's recipient needs what runs there now.
   private func refreshIdentities() async {
     guard let identity else { return }
     let keepers = monitor.processRoots().compactMapValues(\.first)
-    guard keepers != scannedKeepers || ContinuousClock.now >= nextIdentityScan else { return }
+    guard keepers != scannedKeepers || ContinuousClock.now >= nextIdentityScan || FreshIdentities.required
+    else { return }
     scannedKeepers = keepers
     nextIdentityScan = .now + .seconds(2)
     identities = await identity.scan(keepers: keepers)

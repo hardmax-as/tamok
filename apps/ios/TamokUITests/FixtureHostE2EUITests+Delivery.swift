@@ -40,6 +40,34 @@ extension FixtureHostE2EUITests {
     XCTAssertEqual(writes.map(\.text), [text])
   }
 
+  /// The user sends a photo and leaves the app while the host still holds the message.
+  func testAPhotoSentJustBeforeLeavingTheAppArrivesOnce() async throws {
+    // The audit log also holds what earlier tests uploaded.
+    let earlier = try await uploads()
+    try await host.post("/fixtures/delay-next-text", json: ["seconds": "6"])
+    let app = launchPaired(arguments: ["-liveTyping", "NO", "-TamokSampleAttachment", "YES"])
+    open(app, "fixture:docs")
+    element(app, "composer-attach").tapWhenReady()
+    app.buttons["Sample Image"].firstMatch.tapWhenReady()
+    XCTAssertTrue(element(app, "attachment-chip-0").waitForExistence(timeout: 5))
+    element(app, "composer-send").tapWhenReady()
+    XCTAssertTrue(element(app, "delivery-sending").waitForExistence(timeout: 5))
+    XCUIDevice.shared.press(.home)
+    XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
+    try await Task.sleep(for: .seconds(8))
+    app.activate()
+    XCTAssertTrue(element(app, "delivery-delivered").waitForExistence(timeout: 20))
+    keepScreenshot(app, "e2e-delivery-left-app")
+    let writes = try await host.state().writes
+    XCTAssertEqual(writes.count, 1)
+    let uploaded = try await uploads()
+    XCTAssertEqual(uploaded - earlier, 1)
+  }
+
+  private func uploads() async throws -> Int {
+    try await host.state().audit.filter { $0.kind == "uploadAttachment" }.count
+  }
+
   private func keepScreenshot(_ app: XCUIApplication, _ name: String) {
     let attachment = XCTAttachment(screenshot: app.screenshot())
     attachment.name = name

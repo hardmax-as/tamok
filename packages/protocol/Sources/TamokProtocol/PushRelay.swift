@@ -5,6 +5,11 @@
 #endif
 import Foundation
 
+public enum PushEnvironment: String, Codable, Equatable, Hashable, Sendable {
+  case sandbox
+  case production
+}
+
 // MARK: - Push relay (TAM-147, docs/PUSH-RELAY.md)
 
 // A host without Hardmax's APNs key can push through the Hardmax push relay. The phone registers its APNs

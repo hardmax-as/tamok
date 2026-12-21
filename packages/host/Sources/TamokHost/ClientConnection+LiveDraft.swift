@@ -58,7 +58,8 @@ extension ClientConnection {
 
   /// Send for a live draft: one ordinary write (rate limit, idempotency, audit as `sendText`, one `writeResult`).
   func submitLiveDraft(
-    requestId: String, sessionId: String, draft: LiveDraft, typed: Bool, interrupt: Bool
+    requestId: String, sessionId: String, draft: LiveDraft, typed: Bool, interrupt: Bool,
+    recipient: TextRecipient? = nil
   ) async {
     await write(
       requestId: requestId,
@@ -69,7 +70,9 @@ extension ClientConnection {
     ) {
       try Self.checkComposer(draft.text)
       let session = String(sessionId.prefix(256))
-      try await self.deliverLiveDraft(draft, sessionId: session, typed: typed, interrupt: interrupt)
+      try await self.server.registry.whileOpen(recipient, in: session) {
+        try await self.deliverLiveDraft(draft, sessionId: session, typed: typed, interrupt: interrupt)
+      }
     }
   }
 

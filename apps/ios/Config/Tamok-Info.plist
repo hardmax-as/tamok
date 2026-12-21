@@ -23,6 +23,10 @@
 	<!-- audio: Read Aloud keeps reading replies on the Lock Screen and in other apps, with remote controls. -->
 	<key>UIBackgroundModes</key>
 	<array><string>audio</string><string>remote-notification</string></array>
+	<!-- A message whose photos still upload when the user leaves the app (SendBackgroundTime.swift). Each send adds
+	     its own suffix. -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array><string>$(PRODUCT_BUNDLE_IDENTIFIER).send.*</string></array>
 	<key>CFBundleURLTypes</key>
 	<array><dict><key>CFBundleURLName</key><string>com.hardmax.tamok.inbox</string>
 	<key>CFBundleURLSchemes</key><array><string>tamok</string></array></dict></array>

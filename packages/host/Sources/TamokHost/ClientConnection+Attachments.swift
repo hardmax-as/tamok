@@ -52,7 +52,7 @@ extension ClientConnection {
     } catch {
       result = Self.wireError(error)
     }
-    if chunk.isLast || result != nil {
+    if result != nil || chunk.isLast && stored?.isRepeat != true {
       try? await server.audit.append(AuditEntry(
         time: Date(),
         deviceId: deviceId,

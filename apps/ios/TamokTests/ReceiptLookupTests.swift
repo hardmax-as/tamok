@@ -97,7 +97,7 @@ struct ReceiptLookupTests {
     harness.reconnect()
     await harness.settle()
     #expect(item.state == .failed && item.canRetry && item.receiptRefusal == "The terminal was busy.")
-    #expect(harness.model.draft == "Ship it")
+    #expect(harness.model.draft.isEmpty && item.draft == "Ship it")
     harness.reconnect()
     await harness.settle()
     #expect(harness.texts == 1 && harness.lookups == 1, "a settled message is not asked about or sent again")
@@ -328,14 +328,16 @@ extension ReceiptLookupTests {
     #expect(model.dismissedMessage == nil, "a delivered message has nothing to lose")
   }
 
-  @Test func dismissingAMessageWhoseTextIsInTheComposerLeavesItThere() async throws {
+  @Test func dismissingAMessageThatWasNotSentCanBeUndone() async throws {
     let harness = make()
     harness.client.nextError = Self.refusal
     harness.model.draft = "Ship it"
     await harness.model.send()
     let item = try #require(harness.model.outbox.first)
     harness.model.dismissOutgoing(item.id)
-    #expect(harness.model.draft == "Ship it" && harness.model.dismissedMessage == nil)
+    #expect(harness.model.outbox.isEmpty && harness.model.undecidedMessage == nil)
+    harness.model.undoDismiss()
+    #expect(harness.model.outbox.first?.draft == "Ship it" && item.canRetry && harness.texts == 1)
   }
 
   @Test func onlyAnOutcomeOrTheUserRemovesAnUnsentOrUncheckedMessage() {
@@ -345,7 +347,7 @@ extension ReceiptLookupTests {
     let item = OutgoingMessage(draft: "Ship it", files: [], interrupt: false, existingIDs: [])
     item.sentAt = sentAt
     item.canCheckReceipt = true
-    for state in [OutgoingMessage.State.unconfirmed, .failed, .needsAttention] {
+    for state in [OutgoingMessage.State.unconfirmed, .failed] {
       item.state = state
       #expect(!item.isStale(hostEntries: host, now: later), "\(state)")
     }
@@ -371,8 +373,12 @@ extension ReceiptLookupTests {
     item.canCheckReceipt = true
     #expect(outcome(.unconfirmed) == .checking)
     #expect(outcome(.unconfirmed, live: false) == .waitingToCheck)
-    #expect(outcome(.failed) == .notSent && outcome(.needsAttention) == .promptChanged)
-    let problems = [DeliveryOutcome.notSent, .promptChanged, .unknown]
-    #expect(problems.allSatisfy { $0.isProblem && $0.symbol != nil })
+    #expect(outcome(.failed) == .notSent)
+    item.upload = UploadProgress(status: "Uploading 1 of 2…", fraction: 0.2)
+    #expect(outcome(.sending) == .uploading("Uploading 1 of 2…"))
+    #expect(outcome(.sending, live: false) == .waitingToSend, "an upload that waits says so")
+    let working = [DeliveryOutcome.sending, .uploading("Uploading 1 of 2…"), .stillSending, .checking]
+    #expect(working.allSatisfy { $0.isWorking && !$0.isProblem })
+    #expect([DeliveryOutcome.notSent, .unknown].allSatisfy { $0.isProblem && !$0.isWorking })
   }
 }

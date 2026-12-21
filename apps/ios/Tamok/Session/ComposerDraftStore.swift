@@ -12,6 +12,7 @@ final class ComposerDraftStore {
     let isImage: Bool
     let repositoryPath: String?
     let repositoryTarget: RepositoryAttachmentTarget?
+    let stored: StoredUpload?
 
     @MainActor init(_ attachment: PendingAttachment) {
       id = attachment.id
@@ -19,14 +20,17 @@ final class ComposerDraftStore {
       isImage = attachment.isImage
       repositoryPath = attachment.repositoryPath
       repositoryTarget = attachment.repositoryTarget
+      stored = attachment.stored
     }
 
     @MainActor func attachment(data: Data) -> PendingAttachment {
-      PendingAttachment(
+      var attachment = PendingAttachment(
         id: id, name: name, data: data, isImage: isImage,
         repositoryPath: repositoryTarget == nil ? nil : repositoryPath,
         repositoryTarget: repositoryTarget
       )
+      attachment.stored = stored
+      return attachment
     }
   }
 
@@ -36,7 +40,13 @@ final class ComposerDraftStore {
     let live: LiveDraftTracker
     let sending: [Sending]
     let deliveredOrder: [String]
-    let restoredDraftID: String?
+    /// Written by earlier versions: the unsent message whose copy also filled the composer.
+    var restoredDraftID: String?
+
+    /// The composer holds nothing but that copy. The message's bubble has the text and the files.
+    var repeatsUnsentMessage: Bool {
+      sending.contains { $0.id == restoredDraftID && $0.text == text && $0.files.map(\.id) == files.map(\.id) }
+    }
   }
 
   nonisolated struct Sending: Codable {
@@ -52,7 +62,6 @@ final class ComposerDraftStore {
     let existingIDs: Set<String>
     let interrupt: Bool
     let state: OutgoingMessage.State
-    let promptRevision: UUID?
     let canCheckReceipt: Bool
     let receiptRefusal: String?
     let expired: Bool
@@ -74,7 +83,6 @@ final class ComposerDraftStore {
       existingIDs = item.existingIDs
       interrupt = item.interrupt
       state = item.state
-      promptRevision = item.promptRevision
       canCheckReceipt = item.canCheckReceipt
       receiptRefusal = item.receiptRefusal
       expired = item.expired
@@ -87,18 +95,18 @@ final class ComposerDraftStore {
     @MainActor func restore(files: [PendingAttachment]) -> OutgoingMessage {
       let item = OutgoingMessage(
         draft: text, files: files, interrupt: interrupt, existingIDs: existingIDs,
-        promptRevision: promptRevision, createdAt: createdAt, id: id
+        createdAt: createdAt, id: id
       )
       item.restoreRequestId(requestId)
       item.submittedText = submittedText
       item.paths = paths
       item.sizes = sizes
       item.sentAt = sentAt
-      // Process death during upload leaves a retryable send; once text could have reached the
+      // Process death during upload leaves a message to retry; once text could have reached the
       // terminal, only a receipt check is safe. Finished attempts preserve their exact outcome.
       item.state = state == .sending ? (submittedText == nil ? .failed : .unconfirmed) : state
       item.canCheckReceipt = state == .sending ? submittedText != nil : canCheckReceipt
-      item.receiptRefusal = receiptRefusal
+      item.receiptRefusal = item.state == .failed ? receiptRefusal ?? OutgoingMessage.closedMessage : receiptRefusal
       item.expired = expired
       item.liveDraftID = liveDraftID
       item.followedByHostID = followedByHostID
@@ -160,7 +168,6 @@ final class ComposerDraftStore {
     let live: LiveDraftTracker
     let sending: [OutgoingMessage]
     let deliveredOrder: [String]
-    let restoredDraftID: String?
   }
 
   func load() throws -> Snapshot? {
@@ -187,14 +194,10 @@ final class ComposerDraftStore {
     try? prune(keeping: all)
     directoryPrepared = true
     lastRetainedAttachmentIDs = Set(all.map(\.id))
-    let interrupted = record.sending.last { $0.state == .sending && $0.submittedText == nil }
-    let restore = record.text.isEmpty && attachments.isEmpty ? interrupted.flatMap { pending in
-      sending.first { $0.id == pending.id }
-    } : nil
+    let onlyRepeats = record.repeatsUnsentMessage
     return Snapshot(
-      text: restore?.draft ?? record.text, attachments: restore?.files ?? attachments,
-      live: live, sending: sending, deliveredOrder: record.deliveredOrder,
-      restoredDraftID: restore?.id ?? record.restoredDraftID
+      text: onlyRepeats ? "" : record.text, attachments: onlyRepeats ? [] : attachments,
+      live: live, sending: sending, deliveredOrder: record.deliveredOrder
     )
   }
 
@@ -217,7 +220,7 @@ final class ComposerDraftStore {
     let options: Data.WritingOptions = [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
     let record = Record(
       text: text, files: attachments.map(File.init), live: live,
-      sending: sending.map(Sending.init), deliveredOrder: deliveredOrder, restoredDraftID: snapshot.restoredDraftID
+      sending: sending.map(Sending.init), deliveredOrder: deliveredOrder
     )
     let data = try PropertyListEncoder().encode(record)
     if !directoryPrepared {

@@ -189,11 +189,8 @@ final class ClientConnection {
          .readApprovalPage,
          .readCodexConversation:
       await handleReaderRequest(frame)
-    case let .sendText(requestId, sessionId, text):
-      await write(requestId: requestId, sessionId: sessionId, kind: .sendText, byteCount: text.utf8.count) {
-        try Self.checkComposer(text)
-        try await self.server.registry.send(text: text, sessionID: sessionId, forReceipt: true)
-      }
+    case let .sendText(requestId, sessionId, text, recipient):
+      await sendText(text, requestId: requestId, sessionId: sessionId, recipient: recipient)
     case let .sendKey(requestId, sessionId, key, terminalInstance):
       await write(requestId: requestId, sessionId: sessionId, kind: .sendKey, byteCount: 0) {
         try await self.checkKeyboardGrant(sessionId)

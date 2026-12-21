@@ -77,6 +77,40 @@ struct MultiPhotoUploadHostTests {
     #expect(audits.map(\.byteCount) == [photo1.count, photo2.count])
   }
 
+  @Test func aDroppedUploadContinuesOnTheNextWebSocketAndIsAuditedOnce() async throws {
+    let host = try await TestHost.start()
+    defer { Task { await host.stop() } }
+    let (first, device) = try await connected(host)
+    let photo = Self.makeValidJPEG(targetBytes: 700_000, seed: 0x42)
+    let pieces = Self.chunks(photo, name: "IMG_1.jpg", uploadId: "resumed")
+    func send(_ piece: AttachmentChunk, id: String, over client: WSClient) async throws -> StoredAttachment? {
+      try await client.send(.uploadAttachment(requestId: id, sessionId: "fixture:docs", chunk: piece))
+      let frames = try await client.receive(timeout: .seconds(15)) { $0.contains { $0.writeResult(id) != nil } }
+      #expect(frames.compactMap { $0.writeResult(id) }.first == .some(nil))
+      return frames.compactMap(\.storedAttachment).first
+    }
+    for index in 0 ..< 3 {
+      _ = try await send(pieces[index], id: "a\(index)", over: first)
+    }
+    first.close()
+
+    let second = host.connect(token: device.token)
+    defer { second.close() }
+    try await second.hello(deviceId: device.deviceId)
+    _ = try await second.receive(timeout: .seconds(10))
+    // The phone never saw the answer to the third chunk, so it starts with that one.
+    var stored: StoredAttachment?
+    for index in 2 ..< pieces.count {
+      stored = try await send(pieces[index], id: "b\(index)", over: second)
+    }
+    let file = try #require(stored)
+    #expect(try Data(contentsOf: URL(fileURLWithPath: file.path)) == photo)
+    let repeated = try await send(#require(pieces.last), id: "again", over: second)
+    #expect(repeated?.path == file.path)
+    let audits = await host.runtime.audit.entries().filter { $0.kind == .uploadAttachment }
+    #expect(audits.map(\.result) == ["ok"])
+  }
+
   private func connected(_ host: TestHost) async throws -> (WSClient, PairResponse) {
     let device = try await host.pairDevice()
     let client = host.connect(token: device.token)

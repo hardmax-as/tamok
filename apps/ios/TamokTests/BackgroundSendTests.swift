@@ -8,27 +8,36 @@ import Testing
 final class FakeBackgroundTime: BackgroundTime {
   final class FakeTask: BackgroundTimeTask {
     let expired: @MainActor @Sendable () -> Void
-    let isInBackground = false
+    var isInBackground = false
     private(set) var ended = false
+    private(set) var delivered: Bool?
+    private(set) var reports: [(fraction: Double, status: String)] = []
 
     init(expired: @escaping @MainActor @Sendable () -> Void) {
       self.expired = expired
     }
 
-    func end() {
+    func report(_ fraction: Double, status: String) {
+      reports.append((fraction, status))
+    }
+
+    func end(delivered: Bool) {
+      guard !ended else { return }
       ended = true
+      self.delivered = delivered
     }
   }
 
-  private(set) var names: [String] = []
+  /// Whether each task was for a send with files.
+  private(set) var uploads: [Bool] = []
   private(set) var tasks: [FakeTask] = []
 
   var active: Int {
     tasks.count { !$0.ended }
   }
 
-  func begin(_ name: String, expired: @escaping @MainActor @Sendable () -> Void) -> any BackgroundTimeTask {
-    names.append(name)
+  func begin(uploads: Bool, expired: @escaping @MainActor @Sendable () -> Void) -> any BackgroundTimeTask {
+    self.uploads.append(uploads)
     let task = FakeTask(expired: expired)
     tasks.append(task)
     return task
@@ -38,7 +47,7 @@ final class FakeBackgroundTime: BackgroundTime {
   func expire() {
     for task in tasks where !task.ended {
       task.expired()
-      task.end()
+      task.end(delivered: false)
     }
   }
 }
@@ -70,8 +79,8 @@ struct BackgroundSendTests {
     let item = try #require(harness.model.outbox.first)
     #expect(item.state == .delivered)
     #expect(harness.client.calls == [.text("Ship it", "s1")])
-    #expect(harness.background.names == ["Send message"])
-    #expect(harness.background.active == 0, "the task ends with the send")
+    #expect(harness.background.uploads == [false], "text alone needs no long-running task")
+    #expect(harness.background.active == 0 && harness.background.tasks.first?.delivered == true)
   }
 
   @Test func theUploadsAndTheTextRunInsideOneBackgroundTask() async {
@@ -83,7 +92,12 @@ struct BackgroundSendTests {
     harness.client.beforeTextReceipt = { _ in active.append(harness.background.active) }
     await harness.model.send()
     #expect(active == [1, 1, 1])
-    #expect(harness.background.tasks.count == 1 && harness.background.active == 0)
+    #expect(harness.background.uploads == [true] && harness.background.active == 0)
+    let reports = harness.background.tasks[0].reports
+    #expect(reports.map(\.fraction) == [0, 0.5, 0.5, 1])
+    #expect(reports.map(\.status) == [
+      "Uploading 1 of 2…", "Uploading 1 of 2…", "Uploading 2 of 2…", "Uploading 2 of 2…",
+    ], "iOS shows these on the Lock Screen: no file name or text")
   }
 
   @Test func timeRunningOutMidUploadEndsAsNotSentAndRetryFinishesWithoutRepeating() async throws {
@@ -97,9 +111,9 @@ struct BackgroundSendTests {
     #expect(item.state == .failed && item.canRetry)
     #expect(harness.client.calls == [.upload("a.jpg", 1, "s1")], "nothing more goes out once the time is up")
     #expect(item.paths == ["/host/attachments/a.jpg"])
-    #expect(harness.model.attachments.map(\.name) == ["a.jpg", "b.jpg"], "the files are kept")
-    #expect(harness.model.draft == "Look")
-    #expect(harness.model.errorMessage == OutgoingMessage.expiredMessage)
+    #expect(item.files.map(\.name) == ["a.jpg", "b.jpg"] && item.draft == "Look", "nothing is lost")
+    #expect(item.receiptRefusal == OutgoingMessage.expiredMessage)
+    #expect(harness.model.draft.isEmpty && harness.model.attachments.isEmpty && harness.model.errorMessage == nil)
     #expect(harness.background.active == 0)
 
     harness.client.beforeUpload = nil
@@ -133,7 +147,7 @@ struct BackgroundSendTests {
   }
 
   @Test(arguments: [WireErrorCode.stalePrompt, .refused, .tooLarge, .unknownSession, .notSupported], [true, false])
-  func cachedRefusalOffersTheDraftWithoutWriting(code: WireErrorCode, hasNewDraft: Bool) async throws {
+  func cachedRefusalKeepsTheMessageForRetryWithoutWriting(code: WireErrorCode, hasNewDraft: Bool) async throws {
     let harness = make()
     let model = harness.model
     let client = harness.client
@@ -142,7 +156,7 @@ struct BackgroundSendTests {
     if code != .tooLarge {
       model.attach(name: "a.jpg", data: Data([1]))
     }
-    let files = model.attachments
+    let files = model.attachments.map(\.id)
     client.beforeTextReceipt = { _ in
       model.appIsActive = false
       client.nextError = .transport("lost reply")
@@ -160,13 +174,11 @@ struct BackgroundSendTests {
     client.nextError = refusal
     await model.lookUpReceipt(item)
     #expect(client.calls == sendCalls + [.receipt(original)])
-    #expect(item.state == (code == .stalePrompt ? .needsAttention : .failed))
-    #expect(item.receiptRefusal == refusal.message)
+    #expect(item.state == .failed && item.canRetry)
+    #expect(item.receiptRefusal == OutgoingMessage.notSentReason(refusal, whileUploading: false))
     #expect(item.requestId != original && !item.canCheckReceipt)
-    #expect(item.canRetry == (code != .stalePrompt))
-    #expect(model.draft == (hasNewDraft ? "Another message" : text))
-    #expect(model.attachments == (hasNewDraft ? [] : files))
-    #expect(item.files == files)
+    #expect(model.draft == (hasNewDraft ? "Another message" : "") && model.attachments.isEmpty)
+    #expect(item.draft == text && item.files.map(\.id) == files)
   }
 
   @Test func lostStopReplyWithDeliveredEscapeRemainsUnconfirmed() async throws {
@@ -206,29 +218,6 @@ struct BackgroundSendTests {
     #expect(harness.client.calls == [.text("Once", "s1"), .receipt(original)])
     #expect(item.state == .unconfirmed && item.canCheckReceipt && item.requestId == original)
     #expect(item.receiptRefusal == nil && harness.model.draft.isEmpty)
-  }
-
-  @Test(arguments: [true, false])
-  func backgroundContinuationUsesOriginalPromptOrStops(offersPrompt: Bool) async throws {
-    let harness = make()
-    let revision = UUID()
-    var row = try #require(harness.model.session)
-    row.broadcastRevision = offersPrompt ? revision : nil
-    harness.model.store.apply(.sessionUpdated(seq: 2, session: row))
-    harness.model.attach(name: "a.jpg", data: Data([1]))
-    harness.model.draft = "Look"
-    harness.client.beforeUpload = { _ in
-      harness.model.appIsActive = false
-      harness.model.appIsActive = true // Returning during the upload still requires the original revision.
-      row.broadcastRevision = UUID()
-      harness.model.store.apply(.sessionUpdated(seq: 3, session: row))
-    }
-    await harness.model.send()
-    let item = try #require(harness.model.outbox.first)
-    #expect(item.state == .needsAttention && !item.canRetry)
-    #expect(harness.model.draft == "Look")
-    let upload = FakeHostClient.Call.upload("a.jpg", 1, "s1")
-    #expect(harness.client.calls == (offersPrompt ? [upload, .guarded(revision)] : [upload]))
   }
 
   @Test func aHostAnswerIsFinalForItsRequestID() async throws {

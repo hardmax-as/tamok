@@ -191,7 +191,7 @@ extension AttachmentClientTests {
     #expect(FileReferences.sentAttachments(in: "Review /tmp/readme.pdf").files.isEmpty)
   }
 
-  @Test func midUploadDropRetriesFileTwoWithFreshUploadID() async throws {
+  @Test func midUploadDropContinuesFileTwoAfterTheLastConfirmedChunk() async throws {
     let recorder = UploadRetryRecorder()
     let factory = makeRetryFactory(recorder: recorder)
     let store = HostStore()
@@ -211,7 +211,9 @@ extension AttachmentClientTests {
     let summary = recorder.snapshot()
     #expect(summary.completed["photo1.jpg"] == file1)
     #expect(summary.completed["photo2.jpg"] == file2)
-    #expect(summary.uploadIDs["photo2.jpg"]?.count == 2, "retry must start a fresh uploadId from offset 0")
+    #expect(summary.uploadIDs["photo2.jpg"]?.count == 1, "the host continues the same upload")
+    let chunk = WireLimits.attachmentChunkBytes
+    #expect(summary.offsets["photo2.jpg"] == [0, chunk, chunk * 2], "no confirmed chunk goes out twice")
   }
 
   @Test func uploadDoesNotRetryServerRefusalOrTooLarge() async throws {
@@ -338,11 +340,12 @@ extension AttachmentClientTests {
   }
 }
 
-private final nonisolated class UploadRetryRecorder: Sendable {
+final nonisolated class UploadRetryRecorder: Sendable {
   struct State {
     var buffers: [String: Data] = [:]
     var completed: [String: Data] = [:]
     var uploadIDs: [String: Set<String>] = [:]
+    var offsets: [String: [Int]] = [:]
   }
 
   private let state = Mutex(State())
@@ -354,6 +357,7 @@ private final nonisolated class UploadRetryRecorder: Sendable {
   func accept(requestId: String, sessionId: String, chunk: AttachmentChunk) -> [ServerFrame] {
     let finished: Data? = state.withLock { state in
       state.uploadIDs[chunk.name, default: []].insert(chunk.uploadId)
+      state.offsets[chunk.name, default: []].append(chunk.offset)
       var data = chunk.offset == 0 ? Data() : (state.buffers[chunk.uploadId] ?? Data())
       data.append(chunk.data)
       state.buffers[chunk.uploadId] = data

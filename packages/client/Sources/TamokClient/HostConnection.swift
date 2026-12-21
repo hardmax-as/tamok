@@ -53,6 +53,8 @@ public actor HostConnection {
   var historyRequest: String?
   var historyReply: ServerFrame?
   var inFlight: Set<String> = []
+  /// Unfinished uploads by the caller's file ID (HostConnection+Attachments).
+  var uploads: [String: UploadProgress] = [:]
   private var waiting: [String: CheckedContinuation<Result<Void, ConnectionError>, Never>] = [:]
   private var early: [String: Result<Void, ConnectionError>] = [:]
   private var timeouts: [String: Task<Void, Never>] = [:]

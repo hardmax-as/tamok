@@ -13,7 +13,7 @@ struct KeeperKeyboardClientTests {
         switch frame {
         case .hello: [.snapshot(seq: 1, sessions: [Fixtures.session("a", .working)])]
         case let .ping(nonce): [.pong(nonce: nonce)]
-        case let .sendKey(id, _, _, _), let .interruptAndSend(id, _, _, _), let .paste(id, _, _, _):
+        case let .sendKey(id, _, _, _), let .interruptAndSend(id, _, _, _, _), let .paste(id, _, _, _):
           [.writeResult(requestId: id, error: nil)]
         default: []
         }
@@ -31,7 +31,7 @@ struct KeeperKeyboardClientTests {
     let transport = try #require(factory.all.first)
     let instances = await transport.sent.compactMap { frame -> UUID?? in
       switch frame {
-      case let .sendKey(_, _, _, instance), let .interruptAndSend(_, _, _, instance), let .paste(_, _, _, instance):
+      case let .sendKey(_, _, _, instance), let .interruptAndSend(_, _, _, instance, _), let .paste(_, _, _, instance):
         .some(instance)
       default: nil
       }
