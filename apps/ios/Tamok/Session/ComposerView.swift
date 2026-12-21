@@ -5,9 +5,10 @@ import TamokProtocol
 /// The draft belongs to the session across Chat and Terminal. Send and Stop use the session's
 /// existing delivery paths, including attachment upload and interrupt-and-send.
 ///
-/// One Liquid Glass capsule floats over the transcript (TAM-161): `+` and the agent's model on the left, the field,
-/// then Stop while the agent works and Send once there is something to send. Pending attachments, the upload
-/// status and the send preview sit inside the same glass, above the field. The live typing line (TAM-133) is a
+/// One Liquid Glass capsule floats over the transcript (TAM-161). Idle, it is one row: `+`, the agent's model, the
+/// field and the buttons. While the user writes, the field takes the full width above that row
+/// (`ComposerInputLayout`). Pending attachments, the upload status and the send preview sit inside the same glass,
+/// above the field. The live typing line (TAM-133) is a
 /// small glass pill just above it.
 struct ComposerView: View {
   @Bindable var model: SessionDetailModel
@@ -17,10 +18,7 @@ struct ComposerView: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   /// Half the height of the one-line composer, so it is a capsule at every text size.
   @ScaledMetric(relativeTo: .body) private var lineRadius = 24.0
-  /// One line of the field's body text, so the glyph buttons line up with its last line at every text size. A
-  /// multi-line text field reports no line baselines to the layout, so the line is measured from its bottom.
-  @ScaledMetric(relativeTo: .body) private var lineHeight = 23.0
-  /// Scaled point size of the body draft font for off-view single-line width estimation in `ComposerInputLayout`.
+  /// The draft's font size, to measure the placeholder for `ComposerInputLayout`.
   @ScaledMetric(relativeTo: .body) private var bodyFontSize = 17.0
   @State private var showsModelPicker = false
   @FocusState private var focused: Bool
@@ -46,6 +44,8 @@ struct ComposerView: View {
         capsule
       }
     }
+    // The one move: the composer opens with the keyboard and closes when it has nothing left to hold.
+    .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: writing)
     .animation(reduceMotion ? nil : .snappy, value: model.hasDraftToSend)
     .animation(reduceMotion ? nil : .snappy, value: model.canInterrupt)
     .animation(reduceMotion ? nil : .snappy, value: voice?.isDictating == true)
@@ -69,7 +69,7 @@ struct ComposerView: View {
           .accessibilityIdentifier("composer-upload-status")
       }
       if !model.attachments.isEmpty {
-        AttachmentChips(model: model)
+        AttachmentChips(model: model, voice: voice)
           .padding(.horizontal, 6)
           .padding(.top, 4)
       }
@@ -95,10 +95,6 @@ struct ComposerView: View {
           InlineDictationBar(voice: voice)
         }
       } else {
-        if modelAboveField {
-          HStack(spacing: 4) { modelChip }
-            .padding(.horizontal, 10)
-        }
         inputRow
       }
       if !model.canCompose {
@@ -116,69 +112,96 @@ struct ComposerView: View {
     .accessibilityIdentifier("session-composer")
   }
 
-  private var singleLineFieldHeight: CGFloat {
-    max(44, lineHeight + Self.fieldPadding * 2)
+  private var composerShape: ComposerShape {
+    ComposerShape(maxRadius: expanded ? 24 : lineRadius + 2)
   }
 
-  private var composerShape: ComposerShape {
-    ComposerShape(maxRadius: typeSize.isAccessibilitySize || model.draft.contains("\n") ? 24 : lineRadius + 2)
+  /// The user is writing, or left something to send. The one switch between the two layouts: how long the draft is
+  /// and what the agent does never move anything.
+  static func isWriting(focused: Bool, draft: String, hasAttachments: Bool) -> Bool {
+    focused || !draft.isEmpty || hasAttachments
+  }
+
+  private var writing: Bool {
+    Self.isWriting(focused: focused, draft: model.draft, hasAttachments: !model.attachments.isEmpty)
+  }
+
+  /// One row has no room for the accessibility text sizes, so they always get the expanded layout.
+  private var expanded: Bool {
+    writing || typeSize.isAccessibilitySize
   }
 
   private var inputRow: some View {
     ComposerInputLayout(
-      forceStacked: typeSize.isAccessibilitySize || model.draft.contains("\n"),
-      singleLineHeight: singleLineFieldHeight,
-      hasLeadingGlyphs: hasLeadingGlyphs,
-      estimatedSingleLineWidth: ComposerInputLayout.estimatedSingleLineWidth(
-        for: model.draft, fontSize: bodyFontSize
-      )
+      expanded: expanded,
+      modelOnOwnRow: typeSize.isAccessibilitySize,
+      placeholderWidth: ComposerInputLayout.lineWidth(of: model.composerPlaceholder, fontSize: bodyFontSize),
+      compactButtonsWidth: model.canInterrupt ? 88 : 44
     ) {
-      HStack(spacing: 0) {
-        leadingControls
-      }
       draftField
+        .accessibilitySortPriority(1)
       HStack(spacing: 0) {
-        trailingControls
+        if model.canCompose || model.currentKeyTarget != nil {
+          AttachButton(model: model)
+        }
       }
+      HStack(spacing: 0) {
+        modelChip
+      }
+      // What joins while the composer opens moves with its group instead of waiting where the group ends up.
+      .geometryGroup()
+      buttons
+        .frame(width: ComposerInputLayout.buttonsWidth, alignment: .trailing)
+        .geometryGroup()
     }
   }
 
-  @ViewBuilder private var leadingControls: some View {
-    if model.canCompose || model.currentKeyTarget != nil {
-      AttachButton(model: model)
-    }
-    if !modelAboveField {
-      modelChip
+  /// Three fixed places from the trailing edge: Send or the microphone, the keyboard button, and Stop outermost, so it
+  /// can come and go without moving the other two.
+  private var buttons: some View {
+    HStack(spacing: 0) {
+      if model.canInterrupt {
+        stopButton
+      }
+      if writing {
+        ZStack {
+          if focused {
+            keyboardButton
+          } else if showsSend, let voice, model.canCompose, !model.isSending {
+            dictateButton(voice: voice)
+          }
+        }
+        .frame(width: 44, height: 44)
+      }
+      ZStack {
+        if showsSend {
+          sendButton
+        } else if let voice {
+          dictateButton(voice: voice)
+        } else {
+          voiceButton
+        }
+      }
+      .frame(width: 44, height: 44)
     }
   }
 
-  @ViewBuilder private var trailingControls: some View {
-    if focused {
-      Button { focused = false } label: {
-        ComposerPlainGlyph(symbol: "keyboard.chevron.compact.down")
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel("Dismiss keyboard")
-      .accessibilityIdentifier("composer-keyboard-done")
+  private var keyboardButton: some View {
+    Button { focused = false } label: {
+      ComposerPlainGlyph(symbol: "keyboard.chevron.compact.down")
     }
-    if model.canInterrupt {
-      stopButton
+    .buttonStyle(.plain)
+    .accessibilityLabel("Dismiss keyboard")
+    .accessibilityIdentifier("composer-keyboard-done")
+  }
+
+  private var voiceButton: some View {
+    Button(action: openVoice) {
+      ComposerPlainGlyph(symbol: "mic.fill")
     }
-    if showsSend {
-      if let voice, !focused, model.canCompose, !model.isSending {
-        dictateButton(voice: voice)
-      }
-      sendButton
-    } else if let voice {
-      dictateButton(voice: voice)
-    } else {
-      Button(action: openVoice) {
-        ComposerPlainGlyph(symbol: "mic.fill")
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel("Dictate")
-      .accessibilityIdentifier("composer-voice")
-    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("Dictate")
+    .accessibilityIdentifier("composer-voice")
   }
 
   @ViewBuilder private var modelChip: some View {
@@ -195,8 +218,7 @@ struct ComposerView: View {
             .accessibilityAddTraits(.isImage)
         }
       } else {
-        ModelPickerChip(session: session) { showsModelPicker = true }
-          .frame(maxWidth: modelAboveField ? nil : 116, alignment: .leading)
+        ModelPickerChip(session: session, compact: !expanded) { showsModelPicker = true }
       }
     } else if let session = model.session, let name = readOnlyModel {
       readOnlyModelChip(identity: AgentIdentity(session: session), name: name)
@@ -218,17 +240,11 @@ struct ComposerView: View {
     .padding(.horizontal, 9)
     .padding(.vertical, 5)
     .background(Palette.card, in: .capsule)
-    .frame(maxWidth: modelAboveField ? nil : 164, alignment: .leading)
-    .frame(minHeight: modelAboveField ? 32 : 44)
-    .padding(.leading, model.canCompose || model.currentKeyTarget != nil || modelAboveField ? 0 : 8)
+    .frame(minHeight: 44)
+    .padding(.leading, model.canCompose || model.currentKeyTarget != nil || typeSize.isAccessibilitySize ? 0 : 8)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Text(verbatim: "\(identity.name) model, " + name))
     .accessibilityIdentifier("session-model-chip")
-  }
-
-  /// Working sessions reserve the input row for the draft, Stop and Send beside the Voice button.
-  private var modelAboveField: Bool {
-    typeSize.isAccessibilitySize || model.canInterrupt
   }
 
   private var provider: AgentIdentity? {
@@ -243,10 +259,6 @@ struct ComposerView: View {
   private var readOnlyModel: String? {
     guard let session = model.session, session.source == "opencode" else { return nil }
     return AgentIdentity(session: session).model
-  }
-
-  private var hasLeadingGlyphs: Bool {
-    model.canCompose || model.currentKeyTarget != nil || provider != nil || readOnlyModel != nil
   }
 
   private var showsSend: Bool {
@@ -274,7 +286,6 @@ extension ComposerView {
     // Only the user's own edits go through `editDraft`, which mirrors them live (TAM-133). Return adds a line break
     // to the draft; it is never typed into the terminal and never sends.
     let fieldPadding = Self.fieldPadding
-    let currentLineHeight = lineHeight
     return TextField(
       model.composerPlaceholder,
       text: Binding(get: { model.draft }, set: { model.editDraft($0) }),
@@ -289,7 +300,6 @@ extension ComposerView {
     .lineLimit(1 ... (typeSize.isAccessibilitySize ? 3 : 6))
     .padding(.vertical, fieldPadding)
     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-    .alignmentGuide(.composerLine) { $0.height - fieldPadding - currentLineHeight / 2 }
     .focused($focused)
     .disabled(!model.canCompose)
     .accessibilityIdentifier("composer-field")
@@ -352,15 +362,4 @@ extension ComposerView {
       ? "Send uploads the file to the Mac and adds its path to your message."
       : "Send uploads \(count) files to the Mac and adds their paths to your message."
   }
-}
-
-extension VerticalAlignment {
-  /// The middle of the composer field's last line; the glyph buttons are centred on it (TAM-161).
-  private nonisolated enum ComposerLine: AlignmentID {
-    static func defaultValue(in dimensions: ViewDimensions) -> CGFloat {
-      dimensions[VerticalAlignment.center]
-    }
-  }
-
-  nonisolated static let composerLine = VerticalAlignment(ComposerLine.self)
 }

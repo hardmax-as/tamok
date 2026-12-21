@@ -123,6 +123,8 @@ struct AttachButton: View {
 /// them, instead of a line that is always shown.
 struct AttachmentChips: View {
   @Bindable var model: SessionDetailModel
+  var voice: VoiceModel?
+  @Environment(\.openAttachmentPreview) private var openPreview
   @State private var showsNote = false
 
   var body: some View {
@@ -205,16 +207,37 @@ struct AttachmentChips: View {
     .accessibilityIdentifier("attachment-repository-\(index)")
   }
 
+  /// The thumbnail and the name. The buttons after it have their own places, so removing a file never opens it.
+  private func previewButton(_ attachment: PendingAttachment, index: Int) -> some View {
+    Button {
+      // Nothing may listen or send by itself while the preview covers its controls.
+      if voice?.handsFreeMode == true {
+        voice?.pauseHandsFree()
+      }
+      openPreview(attachment.id)
+    } label: {
+      HStack(spacing: 6) {
+        AttachmentThumbnail(attachment: attachment)
+        Text(verbatim: attachment.repositoryPath ?? attachment.name)
+          .font(.hanken(.caption, weight: .medium))
+          .foregroundStyle(Palette.ink)
+          .lineLimit(1)
+          .truncationMode(.middle)
+          .frame(maxWidth: 120, alignment: .leading)
+      }
+      .frame(minHeight: 44)
+      .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .disabled(voice?.isDictating == true || voice?.isCountingDown == true)
+    .accessibilityLabel("Preview \(attachment.name)")
+    .accessibilityValue(attachment.repositoryPath ?? "")
+    .accessibilityIdentifier("attachment-preview-\(index)")
+  }
+
   private func chip(_ attachment: PendingAttachment, index: Int) -> some View {
-    HStack(spacing: 6) {
-      AttachmentThumbnail(attachment: attachment)
-      Text(verbatim: attachment.repositoryPath ?? attachment.name)
-        .accessibilityIdentifier("attachment-name-\(index)")
-        .font(.hanken(.caption, weight: .medium))
-        .foregroundStyle(Palette.ink)
-        .lineLimit(1)
-        .truncationMode(.middle)
-        .frame(maxWidth: 120, alignment: .leading)
+    HStack(spacing: 0) {
+      previewButton(attachment, index: index)
       if model.canSaveAttachmentsInRepository || attachment.repositoryTarget != nil {
         repositoryButton(attachment, index: index)
       }
@@ -226,8 +249,8 @@ struct AttachmentChips: View {
           .foregroundStyle(Palette.inkSecondary)
           .frame(width: 20, height: 20)
           .background(Palette.hairline, in: .circle)
-          .frame(width: 32, height: 44)
-          .contentShape(.rect.inset(by: -6))
+          .frame(width: 44, height: 44)
+          .contentShape(.rect)
       }
       .buttonStyle(.plain)
       .disabled(model.isSending)

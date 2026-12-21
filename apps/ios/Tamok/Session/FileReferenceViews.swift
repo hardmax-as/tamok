@@ -233,24 +233,21 @@ struct ThumbnailView: View {
   }
 }
 
-/// The preview sheet: an image at full size (pinch to zoom), or a text or Markdown file rendered read-only. Links
-/// in Markdown are shown as text and never opened.
+/// The preview sheet for a file the transcript names (`FilePreviewContent`). Links in Markdown are shown as text and
+/// never opened.
 struct FilePreviewSheet: View {
   let reference: FileReference
   let previews: FilePreviewCache
   var localPayload: FilePayload?
   @Environment(\.dismiss) private var dismiss
   @State private var payload: FilePayload?
-  @State private var decodedImage: UIImage?
-  @State private var imageDecoded = false
   @State private var failure: String?
-  @State private var zoom = 1.0
 
   var body: some View {
     NavigationStack {
       Group {
         if let payload {
-          content(payload)
+          FilePreviewContent(payload: payload)
         } else if let failure {
           EmptyStateView(title: "Can't show this file", symbol: "eye.slash", message: failure)
             .accessibilityIdentifier("file-preview-error")
@@ -271,79 +268,15 @@ struct FilePreviewSheet: View {
     .accessibilityIdentifier("file-preview")
     .task {
       do {
-        let loaded = if let localPayload {
+        payload = if let localPayload {
           localPayload
         } else {
           try await previews.loadFile(reference.path)
-        }
-        payload = loaded
-        if loaded.kind == .image {
-          let image = await Self.decodeImage(loaded.data)
-          guard !Task.isCancelled else { return }
-          decodedImage = image
-          imageDecoded = true
         }
       } catch {
         failure = (error as? ConnectionError)?.filePreviewMessage ?? "The file could not be read."
       }
     }
-  }
-
-  @concurrent
-  private nonisolated static func decodeImage(_ data: Data) async -> UIImage? {
-    UIImage(data: data)
-  }
-
-  @ViewBuilder
-  private func content(_ payload: FilePayload) -> some View {
-    switch payload.kind {
-    case .image:
-      if let decodedImage {
-        ScrollView([.horizontal, .vertical]) {
-          Image(uiImage: decodedImage)
-            .resizable()
-            .scaledToFit()
-            .containerRelativeFrame(.horizontal) { width, _ in width * zoom }
-            .gesture(MagnifyGesture().onChanged { zoom = min(max($0.magnification, 1), 6) })
-        }
-        .accessibilityIdentifier("file-preview-image")
-      } else if !imageDecoded {
-        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-      } else {
-        EmptyStateView(title: "Can't show this image", symbol: "photo", message: "The image could not be decoded.")
-      }
-    case .markdown, .text:
-      ScrollView {
-        VStack(alignment: .leading, spacing: 12) {
-          text(payload)
-            .font(payload.kind == .markdown ? .hanken(.body) : .mono(.caption))
-            .foregroundStyle(Palette.ink)
-            .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
-          if payload.truncated {
-            Text("Only the first \(WireLimits.maxTextPreviewBytes / 1024) KB are shown.")
-              .font(.hanken(.caption))
-              .foregroundStyle(Palette.inkSecondary)
-          }
-        }
-        .padding(16)
-      }
-      .accessibilityIdentifier("file-preview-text")
-    case .pdf:
-      PDFPreview(data: payload.data)
-        .accessibilityIdentifier("file-preview-pdf")
-    case .unknown:
-      EmptyStateView(title: "No preview", symbol: "doc", message: "Tamok previews images, PDFs and text files.")
-    }
-  }
-
-  private func text(_ payload: FilePayload) -> Text {
-    // A preview cut at its byte limit may end inside a character: drop up to three bytes until it decodes.
-    let string = (0 ... 3).lazy.compactMap { String(bytes: payload.data.dropLast($0), encoding: .utf8) }.first ?? ""
-    guard payload.kind == .markdown else {
-      return Text(verbatim: string)
-    }
-    return Text(MarkdownPreview.attributed(string))
   }
 }
 

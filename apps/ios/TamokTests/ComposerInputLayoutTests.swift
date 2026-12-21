@@ -1,146 +1,131 @@
-import CoreGraphics
-import Foundation
+import SwiftUI
 @testable import Tamok
 import TamokProtocol
 import Testing
+import UIKit
 
 @Suite(.timeLimit(.minutes(5)))
 struct ComposerInputLayoutTests {
-  @Test func shortSingleLineDraftStaysInline() {
-    let layout = ComposerInputLayout(forceStacked: false, singleLineHeight: 44, hasLeadingGlyphs: true)
-    let result = layout.placement(for: .init(
-      totalWidth: 360,
-      leadingSize: CGSize(width: 140, height: 44),
-      trailingSize: CGSize(width: 44, height: 44),
-      inlineFieldSize: CGSize(width: 172, height: 44),
-      stackedFieldSize: CGSize(width: 336, height: 44)
-    ))
-    #expect(!result.stacked)
-    #expect(result.size.height == 44)
-    #expect(result.leading.minX == 0)
-    #expect(result.field.minX == 142)
-    #expect(result.field.width == 172)
-    #expect(result.trailing.maxX == 360)
+  private let glyph = CGSize(width: 44, height: 44)
+
+  private func placement(
+    _ layout: ComposerInputLayout, field: CGFloat = 44, total: CGFloat = 360
+  ) -> ComposerInputLayout.Placement {
+    let buttons = CGSize(width: ComposerInputLayout.buttonsWidth, height: 44)
+    let model = CGSize(width: min(120, layout.modelWidth(total: total, attach: 44)), height: 44)
+    return layout.placement(total: total, field: field, attach: glyph, model: model, buttons: buttons)
   }
 
-  @Test func wrappedMultiLineDraftSwitchesToFullWidthStackedAboveControls() {
-    let layout = ComposerInputLayout(forceStacked: false, singleLineHeight: 44, hasLeadingGlyphs: true)
-    let result = layout.placement(for: .init(
-      totalWidth: 360,
-      leadingSize: CGSize(width: 140, height: 44),
-      trailingSize: CGSize(width: 88, height: 44),
-      inlineFieldSize: CGSize(width: 128, height: 68),
-      stackedFieldSize: CGSize(width: 336, height: 68),
-      fieldAlignmentY: 56
-    ))
-    #expect(result.stacked)
-    #expect(result.field == CGRect(x: 12, y: 0, width: 336, height: 68))
-    #expect(result.leading == CGRect(x: 0, y: 68, width: 140, height: 44))
-    #expect(result.trailing == CGRect(x: 272, y: 68, width: 88, height: 44))
-    #expect(result.size == CGSize(width: 360, height: 112))
-  }
-
-  @Test func forceStackedForAccessibilityOrNewlineAlwaysStacks() {
-    let layout = ComposerInputLayout(forceStacked: true, singleLineHeight: 44, hasLeadingGlyphs: true)
-    let result = layout.placement(for: .init(
-      totalWidth: 360,
-      leadingSize: CGSize(width: 44, height: 44),
-      trailingSize: CGSize(width: 44, height: 44),
-      inlineFieldSize: CGSize(width: 268, height: 44),
-      stackedFieldSize: CGSize(width: 336, height: 44)
-    ))
-    #expect(result.stacked)
-    #expect(result.field.minY == 0)
-    #expect(result.field.width == 336)
-    #expect(result.leading.minY == 44)
-    #expect(result.trailing.minY == 44)
-  }
-
-  @Test func narrowInlineSlotStacksBeforeSqueezingField() {
-    let layout = ComposerInputLayout(forceStacked: false, singleLineHeight: 44, hasLeadingGlyphs: true)
-    let stacked = layout.shouldStack(for: .init(
-      totalWidth: 320,
-      leadingSize: CGSize(width: 160, height: 44),
-      trailingSize: CGSize(width: 88, height: 44),
-      inlineFieldSize: CGSize(width: 68, height: 44),
-      stackedFieldSize: CGSize(width: 296, height: 44)
-    ))
-    #expect(stacked)
-  }
-
-  @Test func twoLineWrappedDraftStacksCleanlyAtDefaultThreshold() {
-    let layout = ComposerInputLayout(forceStacked: false, singleLineHeight: 44, hasLeadingGlyphs: true)
-    let result = layout.placement(for: .init(
-      totalWidth: 360,
-      leadingSize: CGSize(width: 140, height: 44),
-      trailingSize: CGSize(width: 44, height: 44),
-      inlineFieldSize: CGSize(width: 172, height: 58),
-      stackedFieldSize: CGSize(width: 336, height: 44)
-    ))
-    #expect(result.stacked)
-    #expect(result.field == CGRect(x: 12, y: 0, width: 336, height: 44))
-    #expect(result.leading.minY == 44)
-    #expect(result.trailing.minY == 44)
-  }
-
-  @Test func nonFiniteAndNonPositiveProposalsProduceFiniteNonNegativeGeometry() {
-    let layout = ComposerInputLayout(forceStacked: false, singleLineHeight: .nan, hasLeadingGlyphs: true)
-    let inf = CGFloat.infinity
-    let nan = CGFloat.nan
-    let badWidths: [CGFloat] = [inf, -inf, nan, 0, -10]
-    for badWidth in badWidths {
-      #expect(ComposerInputLayout.sanitizedWidth(badWidth) == 360)
-      let result = layout.placement(for: .init(
-        totalWidth: badWidth,
-        leadingSize: CGSize(width: inf, height: nan),
-        trailingSize: CGSize(width: -4, height: inf),
-        inlineFieldSize: CGSize(width: nan, height: -12),
-        stackedFieldSize: CGSize(width: inf, height: nan),
-        leadingAlignmentY: nan,
-        fieldAlignmentY: inf,
-        trailingAlignmentY: -inf
-      ))
-      #expect(result.size.width.isFinite && result.size.width >= 0)
-      #expect(result.size.height.isFinite && result.size.height >= 0)
-      for rect in [result.leading, result.field, result.trailing] {
-        #expect(rect.minX.isFinite && rect.minY.isFinite)
-        #expect(rect.width.isFinite && rect.width >= 0)
-        #expect(rect.height.isFinite && rect.height >= 0)
+  /// The heights of an empty draft or one line, two lines and six lines, with the agent idle and working (Stop shows).
+  @Test func whileWritingOnlyTheFieldsHeightChanges() {
+    let first = placement(ComposerInputLayout(expanded: true))
+    #expect(first.field == CGRect(x: 12, y: 0, width: 336, height: 44))
+    for height: CGFloat in [44, 67, 159] {
+      for compactButtons: CGFloat in [44, 88] {
+        let next = placement(ComposerInputLayout(expanded: true, compactButtonsWidth: compactButtons), field: height)
+        #expect(next.field == CGRect(x: 12, y: 0, width: 336, height: height))
+        // Measured from the bottom edge, which stays on the keyboard.
+        for part in [\ComposerInputLayout.Placement.attach, \.model, \.buttons] {
+          #expect(next[keyPath: part].offsetBy(dx: 0, dy: -next.size.height) == first[keyPath: part].offsetBy(
+            dx: 0, dy: -first.size.height
+          ))
+        }
       }
     }
   }
 
-  @Test func cacheConsumesPlacementOnceWithinHalfPointAndInvalidatesCleanly() {
-    let layout = ComposerInputLayout(forceStacked: false, singleLineHeight: 44, hasLeadingGlyphs: true)
-    let expected = layout.placement(for: .init(
-      totalWidth: 360,
-      leadingSize: CGSize(width: 44, height: 44),
-      trailingSize: CGSize(width: 88, height: 44),
-      inlineFieldSize: CGSize(width: 224, height: 44),
-      stackedFieldSize: CGSize(width: 336, height: 44)
-    ))
-    var cache = ComposerInputLayout.Cache()
-    #expect(cache.takeReusablePlacement(for: 360) == nil)
-    cache.store(width: .nan, placement: expected)
-    #expect(cache.takeReusablePlacement(for: 360) == nil)
+  @Test func theModelNeverReachesAPlaceForAButton() {
+    #expect(ComposerInputLayout(expanded: true).modelWidth(total: 320, attach: 44) == 144)
+    #expect(ComposerInputLayout(expanded: true, compactButtonsWidth: 88).modelWidth(total: 320, attach: 44) == 144)
+  }
 
-    // Consumes once at matching width and immediately invalidates so stale sizes cannot persist.
-    cache.store(width: 360, placement: expected)
-    #expect(cache.takeReusablePlacement(for: 360.4) == expected)
-    #expect(cache.takeReusablePlacement(for: 360) == nil)
+  @Test func openingTheComposerMovesNoButtonSideways() {
+    let compact = placement(ComposerInputLayout(expanded: false, placeholderWidth: 150))
+    let expanded = placement(ComposerInputLayout(expanded: true))
+    #expect(compact.buttons.minX == expanded.buttons.minX && compact.buttons.width == expanded.buttons.width)
+    #expect(compact.attach.minX == expanded.attach.minX && compact.model.minX == expanded.model.minX)
+  }
 
-    // Mismatched or non-finite widths miss and clear the cached entry.
-    cache.store(width: 360, placement: expected)
-    #expect(cache.takeReusablePlacement(for: 361) == nil)
-    #expect(cache.takeReusablePlacement(for: 360) == nil)
+  @Test func compactGivesThePlaceholderItsWidthBeforeTheModel() {
+    for buttons: CGFloat in [44, 88] {
+      let result = placement(ComposerInputLayout(
+        expanded: false, placeholderWidth: 150, compactButtonsWidth: buttons
+      ))
+      #expect(result.size.height == 44)
+      #expect(result.field.width >= 150)
+      #expect(result.model.minX == result.attach.maxX && result.field.minX >= result.model.maxX)
+      #expect(result.buttons.maxX == 360 && result.field.maxX <= 360 - buttons)
+    }
+  }
 
-    cache.store(width: 360, placement: expected)
-    #expect(cache.takeReusablePlacement(for: .infinity) == nil)
-    #expect(cache.takeReusablePlacement(for: 360) == nil)
+  @Test func accessibilitySizesGiveTheModelItsOwnRow() {
+    let layout = ComposerInputLayout(expanded: true, modelOnOwnRow: true)
+    let result = layout.placement(
+      total: 360, field: 100, attach: glyph, model: CGSize(width: 300, height: 80), buttons: CGSize(
+        width: 132,
+        height: 44
+      )
+    )
+    #expect(result.model.minY == 100 && result.attach.minY == 180 && result.buttons.minY == 180)
+    #expect(result.size.height == 224)
+  }
 
-    cache.store(width: 360, placement: expected)
-    cache.invalidate()
-    #expect(cache.takeReusablePlacement(for: 360) == nil)
+  @Test func theLayoutFollowsFocusAndContentOnly() {
+    func writing(_ focused: Bool, _ draft: String, _ attachments: Bool) -> Bool {
+      ComposerView.isWriting(focused: focused, draft: draft, hasAttachments: attachments)
+    }
+    #expect(!writing(false, "", false))
+    #expect(writing(true, "", false), "focus opens the composer")
+    #expect(writing(false, "Draft", false), "a draft keeps it open without focus")
+    #expect(writing(false, "", true), "so does a file")
+  }
+
+  /// The live text view in the real composer: the column the text wraps in is the same for every draft, and Stop
+  /// coming or going does not change it.
+  @Test func theTextColumnIsTheSameForEveryDraft() throws {
+    var columns: Set<CGRect> = []
+    for state in [ComposerSnapshotTests.Case.empty, .working] {
+      for draft in ["A", "One word more", String(repeating: "wide words ", count: 4), "1\n2\n3\n4\n5\n6"] {
+        let model = ComposerSnapshotTests.model(state)
+        model.draft = draft
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 400))
+        window.rootViewController = UIHostingController(rootView: ComposerSnapshotTests.scene(model))
+        window.isHidden = false
+        window.layoutIfNeeded()
+        let text = try #require(Self.textView(in: window), "the vertical TextField is a UITextView")
+        let frame = text.convert(text.bounds, to: window)
+        columns.insert(CGRect(x: frame.minX.rounded(), y: 0, width: frame.width.rounded(), height: 0))
+        window.isHidden = true
+      }
+    }
+    #expect(columns.count == 1, "\(columns)")
+  }
+
+  /// On a 3x screen, where the 2x snapshots cannot tell: with room for it, the closed composer draws the model's name
+  /// just as the open one does, instead of leaving a gap where it was measured.
+  @Test(arguments: ["claude-sonnet-4-6", "claude-opus-4-6", "claude-haiku-4-5"])
+  func theClosedComposerDrawsTheNameItMadeRoomFor(name: String) throws {
+    var session = try #require(ComposerSnapshotTests.model(.attachments).session)
+    session.model = SessionModel(name: name)
+    let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+    #expect(scene.screen.scale == 3)
+    let images = [true, false].map { compact in
+      let window = UIWindow(windowScene: scene)
+      window.frame = CGRect(x: 0, y: 0, width: 300, height: 60)
+      window.windowLevel = .alert
+      window.rootViewController = UIHostingController(rootView: ModelPickerChip(session: session, compact: compact) {})
+      window.isHidden = false
+      window.layoutIfNeeded()
+      defer { window.isHidden = true }
+      return UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+        window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+      }.pngData()
+    }
+    #expect(images[0] != nil && images[0] == images[1])
+  }
+
+  private static func textView(in view: UIView) -> UITextView? {
+    (view as? UITextView) ?? view.subviews.lazy.compactMap { textView(in: $0) }.first
   }
 
   @Test func usageStripWorstLevelTracksHighestSeverity() {
@@ -160,51 +145,5 @@ struct ComposerInputLayoutTests {
     #expect(
       UsageStrip.worstLevel(limits: UsageLimits(windows: [normal, warning, critical], asOf: now), now: now) == .critical
     )
-  }
-
-  @Test func offViewWidthEstimationDrivesSingleProbeStackingMonotonically() {
-    #expect(ComposerInputLayout.estimatedSingleLineWidth(for: "", fontSize: 17) == 0)
-    let shortWidth = ComposerInputLayout.estimatedSingleLineWidth(for: "Hi", fontSize: 17)
-    let longText = "This is a continuous three-line message with no newlines that used to hang TextKit"
-    let longWidth = ComposerInputLayout.estimatedSingleLineWidth(for: longText, fontSize: 17)
-    #expect(shortWidth > 0 && shortWidth < 80)
-    #expect(longWidth > 300)
-
-    let shortLayout = ComposerInputLayout(
-      forceStacked: false, singleLineHeight: 44, hasLeadingGlyphs: true, estimatedSingleLineWidth: shortWidth
-    )
-    #expect(!shortLayout.shouldStackBeforeProbingField(availableInlineWidth: 180))
-
-    let longLayout = ComposerInputLayout(
-      forceStacked: false, singleLineHeight: 44, hasLeadingGlyphs: true, estimatedSingleLineWidth: longWidth
-    )
-    #expect(longLayout.shouldStackBeforeProbingField(availableInlineWidth: 180))
-
-    // Growing a draft character by character flips inline -> stacked at most once (zero oscillation).
-    var stackedSeen = false
-    var prefix = ""
-    for char in longText {
-      prefix.append(char)
-      let width = ComposerInputLayout.estimatedSingleLineWidth(for: prefix, fontSize: 17)
-      let layout = ComposerInputLayout(
-        forceStacked: false, singleLineHeight: 44, hasLeadingGlyphs: true, estimatedSingleLineWidth: width
-      )
-      let stacked = layout.shouldStackBeforeProbingField(availableInlineWidth: 160)
-      if stackedSeen {
-        #expect(stacked, "once wrapped past inline width, further typing must stay stacked")
-      }
-      if stacked {
-        stackedSeen = true
-      }
-    }
-    #expect(stackedSeen)
-
-    // Non-finite font size or text width sanitizes cleanly.
-    let nanFontWidth = ComposerInputLayout.estimatedSingleLineWidth(for: "Hello", fontSize: .nan)
-    #expect(nanFontWidth.isFinite && nanFontWidth > 0)
-    let nanLayout = ComposerInputLayout(
-      forceStacked: false, singleLineHeight: 44, hasLeadingGlyphs: true, estimatedSingleLineWidth: .nan
-    )
-    #expect(!nanLayout.shouldStackBeforeProbingField(availableInlineWidth: 180))
   }
 }

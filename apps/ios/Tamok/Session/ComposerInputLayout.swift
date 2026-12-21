@@ -1,137 +1,83 @@
 import SwiftUI
 import UIKit
 
-/// Keeps `[leadingControls, draftField, trailingControls]` in one stable view-tree position while switching
-/// between an inline single-line pill and a full-width stacked layout (TAM-272), so `TextField` never loses
-/// keyboard focus when a draft wraps or adds a newline.
+/// The composer's two arrangements of the same four views, `[field, attach, model, buttons]`, so the text field keeps
+/// its identity, and with it the keyboard, when the composer opens.
+///
+/// - Compact: one row, attach, model, field, buttons. The placeholder gets its width before the model does.
+/// - Expanded: the field on top at full width, and attach, model and buttons on the row below. Everything on that row
+///   has a fixed place: neither the draft nor the agent's state moves or resizes anything but the field's height.
 nonisolated struct ComposerInputLayout: Layout {
-  struct Metrics {
-    let totalWidth: CGFloat
-    let leadingSize: CGSize
-    let trailingSize: CGSize
-    let inlineFieldSize: CGSize
-    let stackedFieldSize: CGSize
-    var leadingAlignmentY: CGFloat = 22
-    var fieldAlignmentY: CGFloat = 22
-    var trailingAlignmentY: CGFloat = 22
-  }
-
   struct Placement: Equatable {
-    let stacked: Bool
-    let size: CGSize
-    let leading: CGRect
-    let field: CGRect
-    let trailing: CGRect
+    var size: CGSize
+    var field: CGRect
+    var attach: CGRect
+    var model: CGRect
+    var buttons: CGRect
   }
 
-  struct Cache: Equatable {
-    var lastWidth: CGFloat?
-    var lastPlacement: Placement?
+  let expanded: Bool
+  /// At the accessibility text sizes the model gets its own row between the field and the buttons.
+  var modelOnOwnRow = false
+  /// The width the placeholder needs in the compact row.
+  var placeholderWidth: CGFloat = 0
+  /// The part of `buttonsWidth` that has buttons in it in the compact row. The rest belongs to the field.
+  var compactButtonsWidth: CGFloat = 44
 
-    mutating func invalidate() {
-      lastWidth = nil
-      lastPlacement = nil
-    }
+  /// Stop, the keyboard button and Send. The group is this wide in both layouts and whether or not all three show, so
+  /// it only ever moves up and down, and a button that joins is in its place from the start.
+  static let buttonsWidth: CGFloat = 132
+  static let fieldInset: CGFloat = 12
+  private static let rowHeight: CGFloat = 44
 
-    mutating func takeReusablePlacement(for width: CGFloat) -> Placement? {
-      defer { invalidate() }
-      guard let lastWidth, let lastPlacement, width.isFinite, abs(lastWidth - width) < 0.5 else { return nil }
-      return lastPlacement
-    }
-
-    mutating func store(width: CGFloat, placement: Placement) {
-      guard width.isFinite, width > 0 else { return }
-      lastWidth = width
-      lastPlacement = placement
-    }
-  }
-
-  let forceStacked: Bool
-  let singleLineHeight: CGFloat
-  let hasLeadingGlyphs: Bool
-  /// Off-view single-line text width of the current draft, used to decide inline vs. stacked before
-  /// probing `subviews[1]` so the live `UITextView` is measured at most once per layout pass.
-  var estimatedSingleLineWidth: CGFloat = 0
-  var inlineTextMargin: CGFloat = 8
-  var stackedThreshold: CGFloat = 1.2
-  var stackedHorizontalPadding: CGFloat = 12
-  var minInlineFieldWidth: CGFloat = 80
-
-  /// Pure off-view single-line text width using Hanken Grotesk metrics (zero `UITextView` probing).
+  /// The width of one line of `text` in the composer's font, measured without the live text view.
   @MainActor
-  static func estimatedSingleLineWidth(for text: String, fontSize: CGFloat) -> CGFloat {
-    guard !text.isEmpty else { return 0 }
-    let safeSize = fontSize.isFinite && fontSize > 0 ? fontSize : 17
+  static func lineWidth(of text: String, fontSize: CGFloat) -> CGFloat {
     let descriptor = UIFontDescriptor(fontAttributes: [.family: Typography.family])
-    let custom = UIFont(descriptor: descriptor, size: safeSize)
-    let font = custom.familyName == Typography.family ? custom : UIFont.systemFont(ofSize: safeSize)
-    let width = (text as NSString).size(withAttributes: [.font: font]).width
-    return sanitizedDimension(ceil(width))
+    return ceil((text as NSString).size(withAttributes: [.font: UIFont(descriptor: descriptor, size: fontSize)]).width)
   }
 
-  static func sanitizedWidth(_ raw: CGFloat?, fallback: CGFloat = 360) -> CGFloat {
-    guard let raw, raw.isFinite, raw > 0 else { return fallback }
-    return raw
-  }
-
-  static func sanitizedDimension(_ value: CGFloat, fallback: CGFloat = 0) -> CGFloat {
-    value.isFinite && value >= 0 ? value : fallback
-  }
-
-  static func sanitizedSize(_ size: CGSize) -> CGSize {
-    CGSize(width: sanitizedDimension(size.width), height: sanitizedDimension(size.height))
-  }
-
-  static func sanitizedAlignment(_ value: CGFloat, fallbackHeight: CGFloat) -> CGFloat {
-    value.isFinite ? value : fallbackHeight / 2
-  }
-
-  private var safeSingleLineHeight: CGFloat {
-    singleLineHeight.isFinite && singleLineHeight > 0 ? singleLineHeight : 44
-  }
-
-  func inlineFieldWidth(totalWidth: CGFloat, leadingWidth: CGFloat, trailingWidth: CGFloat) -> CGFloat {
-    let width = Self.sanitizedDimension(totalWidth)
-    let leading = Self.sanitizedDimension(leadingWidth)
-    let trailing = Self.sanitizedDimension(trailingWidth)
-    let leadingPad: CGFloat = hasLeadingGlyphs ? 2 : 14
-    return width - leading - trailing - leadingPad - 2
-  }
-
-  /// Deterministic width-only stacking decision evaluated before probing `subviews[1]`, guaranteeing
-  /// at most one `sizeThatFits` probe on the live `UITextView` per layout pass and zero oscillation.
-  func shouldStackBeforeProbingField(availableInlineWidth: CGFloat) -> Bool {
-    if forceStacked {
-      return true
+  /// The widest the model may be. Expanded, it does not depend on which buttons show.
+  func modelWidth(total: CGFloat, attach: CGFloat) -> CGFloat {
+    if modelOnOwnRow {
+      return max(0, total - Self.fieldInset)
     }
-    let safeAvailable = Self.sanitizedDimension(availableInlineWidth)
-    if safeAvailable < minInlineFieldWidth {
-      return true
-    }
-    let safeTextWidth = Self.sanitizedDimension(estimatedSingleLineWidth)
-    let safeMargin = Self.sanitizedDimension(inlineTextMargin)
-    return safeTextWidth > max(0, safeAvailable - safeMargin)
+    let taken = expanded ? Self.buttonsWidth : compactButtonsWidth + placeholderWidth + Self.fieldInset
+    return max(0, total - attach - taken)
   }
 
-  func shouldStack(for metrics: Metrics) -> Bool {
-    let clean = sanitized(metrics)
-    let available = inlineFieldWidth(
-      totalWidth: clean.totalWidth,
-      leadingWidth: clean.leadingSize.width,
-      trailingWidth: clean.trailingSize.width
+  /// The field's place across the composer, known before its height.
+  func fieldSpan(total: CGFloat, attach: CGFloat, model: CGFloat) -> (x: CGFloat, width: CGFloat) {
+    if expanded {
+      return (Self.fieldInset, max(0, total - 2 * Self.fieldInset))
+    }
+    let x = attach + model > 0 ? attach + model + 2 : 14
+    return (x, max(0, total - x - compactButtonsWidth - 2))
+  }
+
+  func placement(total: CGFloat, field: CGFloat, attach: CGSize, model: CGSize, buttons: CGSize) -> Placement {
+    let span = fieldSpan(total: total, attach: attach.width, model: model.width)
+    let ownRow = expanded && modelOnOwnRow
+    let modelRow = ownRow ? model.height : 0
+    let controls = max(Self.rowHeight, attach.height, buttons.height, ownRow ? 0 : model.height)
+    let row = expanded ? controls : max(controls, field)
+    let rowTop = expanded ? field + modelRow : 0
+    func onRow(_ x: CGFloat, _ size: CGSize) -> CGRect {
+      CGRect(origin: CGPoint(x: x, y: rowTop + (row - size.height) / 2), size: size)
+    }
+    return Placement(
+      size: CGSize(width: total, height: rowTop + row),
+      field: CGRect(x: span.x, y: expanded ? 0 : (row - field) / 2, width: span.width, height: field),
+      attach: onRow(0, attach),
+      model: ownRow
+        ? CGRect(origin: CGPoint(x: Self.fieldInset / 2, y: field), size: model) : onRow(attach.width, model),
+      buttons: onRow(total - buttons.width, buttons)
     )
-    if shouldStackBeforeProbingField(availableInlineWidth: available) {
-      return true
-    }
-    return clean.inlineFieldSize.height > safeSingleLineHeight * stackedThreshold
   }
 
-  func placement(for metrics: Metrics) -> Placement {
-    let clean = sanitized(metrics)
-    if shouldStack(for: clean) {
-      return stackedPlacement(for: clean)
-    }
-    return inlinePlacement(for: clean)
+  /// The live text view is measured once per pass: `placeSubviews` reuses what `sizeThatFits` found.
+  struct Cache {
+    var placement: Placement?
   }
 
   func makeCache(subviews _: Subviews) -> Cache {
@@ -139,166 +85,44 @@ nonisolated struct ComposerInputLayout: Layout {
   }
 
   func updateCache(_ cache: inout Cache, subviews _: Subviews) {
-    cache.invalidate()
+    cache.placement = nil
   }
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
-    guard subviews.count == 3 else { return .zero }
-    let explicitWidth = proposal.width.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
-    let width = explicitWidth ?? 360
-    let result = measure(width: width, subviews: subviews)
-    if let explicitWidth {
-      cache.store(width: explicitWidth, placement: result)
-    } else {
-      cache.invalidate()
-    }
-    return result.size
+    let width = proposal.width.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? 360
+    let placement = measure(width: width, subviews: subviews)
+    cache.placement = placement
+    return placement.size
   }
 
   func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
-    guard subviews.count == 3, bounds.width.isFinite, bounds.width > 0 else { return }
-    let result = cache.takeReusablePlacement(for: bounds.width) ?? measure(width: bounds.width, subviews: subviews)
-    let originX = bounds.minX.isFinite ? bounds.minX : 0
-    let originY = bounds.minY.isFinite ? bounds.minY : 0
-    subviews[0].place(
-      at: CGPoint(x: originX + result.leading.minX, y: originY + result.leading.minY),
-      proposal: ProposedViewSize(result.leading.size)
-    )
-    subviews[1].place(
-      at: CGPoint(x: originX + result.field.minX, y: originY + result.field.minY),
-      proposal: ProposedViewSize(result.field.size)
-    )
-    subviews[2].place(
-      at: CGPoint(x: originX + result.trailing.minX, y: originY + result.trailing.minY),
-      proposal: ProposedViewSize(result.trailing.size)
-    )
-  }
-}
-
-private nonisolated extension ComposerInputLayout {
-  func sanitized(_ metrics: Metrics) -> Metrics {
-    let leadingSize = Self.sanitizedSize(metrics.leadingSize)
-    let trailingSize = Self.sanitizedSize(metrics.trailingSize)
-    let inlineFieldSize = Self.sanitizedSize(metrics.inlineFieldSize)
-    let stackedFieldSize = Self.sanitizedSize(metrics.stackedFieldSize)
-    return Metrics(
-      totalWidth: Self.sanitizedWidth(metrics.totalWidth, fallback: 360),
-      leadingSize: leadingSize,
-      trailingSize: trailingSize,
-      inlineFieldSize: inlineFieldSize,
-      stackedFieldSize: stackedFieldSize,
-      leadingAlignmentY: Self.sanitizedAlignment(metrics.leadingAlignmentY, fallbackHeight: leadingSize.height),
-      fieldAlignmentY: Self.sanitizedAlignment(metrics.fieldAlignmentY, fallbackHeight: inlineFieldSize.height),
-      trailingAlignmentY: Self.sanitizedAlignment(metrics.trailingAlignmentY, fallbackHeight: trailingSize.height)
-    )
-  }
-
-  func stackedPlacement(for metrics: Metrics) -> Placement {
-    let fieldWidth = max(0, metrics.totalWidth - stackedHorizontalPadding * 2)
-    let fieldRect = CGRect(
-      x: stackedHorizontalPadding, y: 0, width: fieldWidth, height: metrics.stackedFieldSize.height
-    )
-    let controlsHeight = max(metrics.leadingSize.height, metrics.trailingSize.height)
-    let controlsTop = fieldRect.maxY
-    let leadingRect = CGRect(
-      x: 0,
-      y: controlsTop + (controlsHeight - metrics.leadingSize.height) / 2,
-      width: metrics.leadingSize.width,
-      height: metrics.leadingSize.height
-    )
-    let trailingRect = CGRect(
-      x: max(leadingRect.maxX, metrics.totalWidth - metrics.trailingSize.width),
-      y: controlsTop + (controlsHeight - metrics.trailingSize.height) / 2,
-      width: metrics.trailingSize.width,
-      height: metrics.trailingSize.height
-    )
-    return Placement(
-      stacked: true,
-      size: CGSize(width: metrics.totalWidth, height: controlsTop + controlsHeight),
-      leading: leadingRect,
-      field: fieldRect,
-      trailing: trailingRect
-    )
-  }
-
-  func inlinePlacement(for metrics: Metrics) -> Placement {
-    let leadingPad: CGFloat = hasLeadingGlyphs ? 2 : 14
-    let fieldWidth = max(
-      0,
-      inlineFieldWidth(
-        totalWidth: metrics.totalWidth,
-        leadingWidth: metrics.leadingSize.width,
-        trailingWidth: metrics.trailingSize.width
+    guard bounds.width.isFinite, bounds.width > 0 else { return }
+    var placement = measured(cache, width: bounds.width) ?? measure(width: bounds.width, subviews: subviews)
+    cache.placement = nil
+    placement.size = bounds.size
+    let frames = [placement.field, placement.attach, placement.model, placement.buttons]
+    for (subview, frame) in zip(subviews, frames) {
+      subview.place(
+        at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size)
       )
-    )
-    let anchor = max(metrics.leadingAlignmentY, max(metrics.fieldAlignmentY, metrics.trailingAlignmentY))
-    let leadingY = anchor - metrics.leadingAlignmentY
-    let fieldY = anchor - metrics.fieldAlignmentY
-    let trailingY = anchor - metrics.trailingAlignmentY
-    let height = max(
-      leadingY + metrics.leadingSize.height,
-      max(fieldY + metrics.inlineFieldSize.height, trailingY + metrics.trailingSize.height)
-    )
-    let leadingRect = CGRect(x: 0, y: leadingY, width: metrics.leadingSize.width, height: metrics.leadingSize.height)
-    let fieldRect = CGRect(
-      x: metrics.leadingSize.width + leadingPad, y: fieldY, width: fieldWidth, height: metrics.inlineFieldSize.height
-    )
-    let trailingRect = CGRect(
-      x: max(fieldRect.maxX + 2, metrics.totalWidth - metrics.trailingSize.width),
-      y: trailingY,
-      width: metrics.trailingSize.width,
-      height: metrics.trailingSize.height
-    )
-    return Placement(
-      stacked: false,
-      size: CGSize(width: metrics.totalWidth, height: height),
-      leading: leadingRect,
-      field: fieldRect,
-      trailing: trailingRect
-    )
-  }
-
-  func measure(width: CGFloat, subviews: Subviews) -> Placement {
-    let safeWidth = Self.sanitizedWidth(width, fallback: 360)
-    let leadingSize = Self.sanitizedSize(subviews[0].sizeThatFits(.unspecified))
-    let trailingSize = Self.sanitizedSize(subviews[2].sizeThatFits(.unspecified))
-    let available = inlineFieldWidth(
-      totalWidth: safeWidth,
-      leadingWidth: leadingSize.width,
-      trailingWidth: trailingSize.width
-    )
-    let stackedWidth = max(0, safeWidth - stackedHorizontalPadding * 2)
-    if shouldStackBeforeProbingField(availableInlineWidth: available) {
-      let stackedFieldSize = Self.sanitizedSize(
-        subviews[1].sizeThatFits(ProposedViewSize(width: stackedWidth, height: nil))
-      )
-      return stackedPlacement(for: Metrics(
-        totalWidth: safeWidth, leadingSize: leadingSize, trailingSize: trailingSize,
-        inlineFieldSize: .zero, stackedFieldSize: stackedFieldSize
-      ))
     }
-    let inlineWidth = max(0, available)
-    let inlineFieldSize = Self.sanitizedSize(
-      subviews[1].sizeThatFits(ProposedViewSize(width: inlineWidth, height: nil))
-    )
-    let leadingDims = subviews[0].dimensions(in: ProposedViewSize(leadingSize))
-    let fieldDims = subviews[1].dimensions(in: ProposedViewSize(width: inlineWidth, height: inlineFieldSize.height))
-    let trailingDims = subviews[2].dimensions(in: ProposedViewSize(trailingSize))
-    return inlinePlacement(for: Metrics(
-      totalWidth: safeWidth,
-      leadingSize: leadingSize,
-      trailingSize: trailingSize,
-      inlineFieldSize: inlineFieldSize,
-      stackedFieldSize: .zero,
-      leadingAlignmentY: Self.sanitizedAlignment(
-        leadingDims[VerticalAlignment.composerLine], fallbackHeight: leadingSize.height
-      ),
-      fieldAlignmentY: Self.sanitizedAlignment(
-        fieldDims[VerticalAlignment.composerLine], fallbackHeight: inlineFieldSize.height
-      ),
-      trailingAlignmentY: Self.sanitizedAlignment(
-        trailingDims[VerticalAlignment.composerLine], fallbackHeight: trailingSize.height
-      )
-    ))
+  }
+
+  private func measured(_ cache: Cache, width: CGFloat) -> Placement? {
+    cache.placement.flatMap { abs($0.size.width - width) < 0.5 ? $0 : nil }
+  }
+
+  private func measure(width: CGFloat, subviews: Subviews) -> Placement {
+    guard subviews.count == 4 else {
+      return Placement(size: .zero, field: .zero, attach: .zero, model: .zero, buttons: .zero)
+    }
+    let attach = subviews[1].sizeThatFits(.unspecified)
+    let buttons = subviews[3].sizeThatFits(.unspecified)
+    let modelWidth = modelWidth(total: width, attach: attach.width)
+    var model = subviews[2].sizeThatFits(ProposedViewSize(width: modelWidth, height: nil))
+    model.width = min(model.width, max(modelWidth, Self.rowHeight))
+    let span = fieldSpan(total: width, attach: attach.width, model: model.width)
+    let field = subviews[0].sizeThatFits(ProposedViewSize(width: span.width, height: nil)).height
+    return placement(total: width, field: field, attach: attach, model: model, buttons: buttons)
   }
 }

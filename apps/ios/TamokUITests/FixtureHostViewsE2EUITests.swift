@@ -122,8 +122,8 @@ final class FixtureHostViewsE2EUITests: TimedUITestCase {
     XCTAssertGreaterThan(menu.frame.width, app.frame.width / 2)
     XCTAssertLessThanOrEqual(menu.frame.maxX, pin.frame.minX)
     XCTAssertGreaterThanOrEqual(pin.frame.height, 44)
-    // This working session leaves the draft's row free for Stop and Send.
-    XCTAssertLessThanOrEqual(chip.frame.maxY, element(app, "composer-field").frame.minY + 1)
+    // Idle, the composer is one row: the model, then the field.
+    XCTAssertLessThanOrEqual(chip.frame.maxX, element(app, "composer-field").frame.minX + 1)
     for control in [menu, chip] {
       XCTAssertTrue(control.isHittable)
       XCTAssertGreaterThanOrEqual(control.frame.width, 44)
