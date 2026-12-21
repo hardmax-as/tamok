@@ -2,8 +2,14 @@
 
 ## Unreleased
 
+## 0.3.5
+
 - Sessions started with the standalone `rosta new` CLI now appear as tabs under their worktree without a manual **Refresh**: Workspace scans both its own and the standalone rosta session folder (never the live folders when `TAMOK_DATA_DIR` or a keeper folder is set) and watches them with kqueue instead of polling. A keeper that refuses Workspace's attach now says so and names the `rosta attach` command instead of showing "Terminal disconnected".
 - Interrupting an agent during heavy redraw no longer leaves a rosta tab on "Terminal disconnected" while the session runs on. The keeper holds a keystroke the program has no room for instead of dropping the tab's connection, and when the keeper drops a viewer that fell behind, Workspace reattaches the same tab within about a second and repaints its screen. It shows the disconnected state only when the session is gone or keeps dropping the viewer, and says so when another viewer, such as `rosta attach` in a terminal, has taken control.
+- Dragging a terminal tab by its title now reorders it, moves it to another split, or tears it off into its own window. Before, only the tab's padding and icons started a drag, so plain shell tabs could not be reordered.
+- The sidebar's working ring stays on while Claude Code subagents or background tasks still run after the main agent stops, and `agy` tabs keep their Gemini mark and ring after Antigravity updates itself in place.
+- The **Usage Limits** bar shows the last known reading (`Last 42%`) at launch and while a probe is slow, instead of flashing `Unknown`.
+- Workspace checks for updates every four hours instead of once a day. Automatic downloads stay off.
 
 ## 0.3.4
 

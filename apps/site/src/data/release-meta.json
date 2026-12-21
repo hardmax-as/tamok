@@ -1,4 +1,9 @@
 {
+  "workspace-0.3.5": {
+    "date": "2026-12-21",
+    "title": "Drag Tabs by Title, Live External rosta Sessions & Reattach After Heavy Redraw",
+    "summary": "Reorder and tear off tabs by dragging their titles, see rosta sessions started outside Workspace without a refresh, keep tabs attached when an interrupted agent redraws heavily, keep sidebar rings on for Claude subagents and self-updated agy, and show the last known usage instead of Unknown."
+  },
   "workspace-0.3.3": {
     "date": "2026-12-19",
     "title": "Hierarchical Notification Rules, Ping Once When Done & Resilient Usage Bar",
