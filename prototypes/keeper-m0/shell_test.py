@@ -12,6 +12,8 @@ import tempfile
 import time
 import unittest
 
+import ctypes
+
 from compare import lib, verify_executable
 
 KEEPER = Path(os.environ["EVIDENCE"]).resolve() / "zig-keeper"
@@ -23,6 +25,36 @@ def frame(op, x=0, y=0):
 
 def wide_attach(cols=120, rows=40):
     return bytes((1, ord("N"), 0, 0, cols >> 8, cols & 0xff, rows >> 8, rows & 0xff))
+
+
+def wide_resize(cols, rows):
+    return bytes((1, ord("Q"), 0, 0, cols >> 8, cols & 0xff, rows >> 8, rows & 0xff))
+
+
+class Terminal:
+    """A viewer's own terminal, which can have another size than the session."""
+
+    def __init__(self, cols, rows):
+        self.screen = lib.screen_new(cols, rows)
+
+    def resize(self, cols, rows):
+        lib.screen_resize(self.screen, cols, rows)
+
+    def write(self, data):
+        lib.screen_write(self.screen, data, len(data))
+
+    def state(self):
+        """The rows without trailing blanks, and the cursor."""
+        text = ctypes.create_string_buffer(65536)
+        n = lib.screen_text(self.screen, text, len(text))
+        assert n >= 0
+        rows = [row.rstrip() for row in text.raw[:n].decode().split("\n")]
+        while rows and not rows[-1]:
+            rows.pop()
+        return rows, lib.screen_cursor(self.screen)
+
+    def close(self):
+        lib.screen_free(self.screen)
 
 
 def type_bytes(sock, data):
@@ -483,6 +515,198 @@ class Shell(ShellFixture):
             type_bytes(again, b"stty echo; exit 0\r")
             receive(again)
         self.assertEqual(keeper.wait(timeout=5), 0)
+
+    # Every row is drawn to the session's full width, then a second pass draws each row from the third column
+    # and leaves the first two alone, as a program does that repaints only what it changed.
+    FULL = r"""python3 -c 'import os
+c, r = os.get_terminal_size()
+print("\x1b[?1049h" + "".join(f"\x1b[{y};1H" + chr(97 + y % 26) * c for y in range(r - 1, 0, -1)) + f"\x1b[{r};3Hfull-{c}", end="", flush=True)
+input()
+print("".join(f"\x1b[{y};3Hrow {y}\x1b[K" for y in range(1, r)) + f"\x1b[{r};3Hpart-ok", end="", flush=True)
+input()'"""
+
+    def grid(self, cols, rows):
+        """The session's screen as a new viewer of the same size gets it."""
+        terminal = Terminal(cols, rows)
+        self.addCleanup(terminal.close)
+        with closing(self.attach(frame("S"))) as snap:
+            terminal.write(receive(snap)[8:])
+        return terminal.state()
+
+    def assert_shows_grid(self, terminal, read, cols, rows, marker):
+        """Feeds the viewer's stream to its terminal until the terminal shows what the grid holds."""
+        deadline = time.monotonic() + 5
+        while True:
+            read(terminal)
+            grid = self.grid(cols, rows)
+            if (marker in "\n".join(grid[0]) and terminal.state() == grid) or time.monotonic() > deadline:
+                break
+        self.assertIn(marker, "\n".join(grid[0]))
+        self.assertEqual(terminal.state(), grid)
+
+    @staticmethod
+    def read_socket(sock):
+        def read(terminal):
+            while select.select([sock], [], [], .1)[0]:
+                data = sock.recv(65536)
+                if not data:
+                    raise EOFError("viewer dropped")
+                terminal.write(data)
+        return read
+
+    def test_a_narrower_viewer_keeps_no_leftovers_after_the_size_comes_back(self):
+        self.start()
+        (self.path / "draw").write_text(self.FULL)
+        with closing(self.controller_connection(wide_attach(157, 40))) as owner:
+            self.assertEqual(owner.recv(4), frame("G"))
+            receive(owner, b"rosta$ ")
+            narrow = Terminal(157, 40)
+            self.addCleanup(narrow.close)
+            with closing(self.attach(frame("A", 157, 40))) as viewer:
+                read = self.read_socket(viewer)
+                read(narrow)
+                owner.sendall(wide_resize(159, 40))
+                type_bytes(owner, b". ./draw\r")
+                receive(owner, b"full-159")
+                read(narrow)
+                # Lines of 159 columns wrap in a terminal of 157, which is what the size change back must undo.
+                self.assertNotEqual(narrow.state(), self.grid(157, 40))
+                owner.sendall(wide_resize(157, 40))
+                type_bytes(owner, b"\r")
+                receive(owner, b"part-ok")
+                self.assert_shows_grid(narrow, read, 157, 40, "part-ok")
+
+    def test_a_resize_inside_an_escape_sequence_repaints_after_it(self):
+        # Drawn between the two halves, the repaint would cut the sequence and leave its end on the screen as text.
+        self.start()
+        with closing(self.controller_connection(wide_attach(157, 40))) as owner:
+            self.assertEqual(owner.recv(4), frame("G"))
+            terminal = Terminal(157, 40)
+            self.addCleanup(terminal.close)
+            terminal.write(receive(owner, b"rosta$ "))
+            type_bytes(owner, b"stty -echo; printf 'first%s\\033[3' -half; read x; printf '1mred%s\\n' -text\r")
+            terminal.write(receive(owner, b"first-half\x1b[3"))
+            terminal.resize(150, 40)
+            owner.sendall(wide_resize(150, 40))
+            self.assertFalse(select.select([owner], [], [], .4)[0], "repainted inside the sequence")
+            type_bytes(owner, b"\r")
+            self.assert_shows_grid(terminal, self.read_socket(owner), 150, 40, "first-halfred-text")
+
+    def test_a_resize_does_not_cost_a_slow_viewer_its_connection(self):
+        # While the viewer reads nothing, the socket and the queue hold the program's redraw or the repaint, not both.
+        self.start()
+        (self.path / "draw").write_text(r"""python3 -c 'import os
+def draw(end):
+    c, r = os.get_terminal_size()
+    print("\x1b[?1049h\x1b[H" + "".join(f"\x1b[{y};1H" + "".join(f"\x1b[38;2;{x};{y};200m{end[0] * 3}" for x in range(100, 100 + c // 3))
+        for y in range(1, r)) + f"\x1b[0m\x1b[{r};3H" + end, end="", flush=True)
+draw("dense")
+input()
+draw("again")
+input()'""")
+        with closing(self.controller_connection(wide_attach(156, 40))) as owner:
+            self.assertEqual(owner.recv(4), frame("G"))
+            terminal = Terminal(156, 40)
+            self.addCleanup(terminal.close)
+            terminal.write(receive(owner, b"rosta$ "))
+            type_bytes(owner, b"stty -echo; . ./draw\r")
+            read = self.read_socket(owner)
+            self.assert_shows_grid(terminal, read, 156, 40, "dense")
+            terminal.resize(150, 40)
+            owner.sendall(wide_resize(150, 40))
+            time.sleep(.3)
+            # The keeper reads no input from a viewer it still has output for, so another connection sends Return.
+            with closing(self.controller_connection(frame("R", 0, 1))) as sender:
+                self.assertEqual(receive(sender, frame("G")), frame("G"))
+                sender.sendall(b"\r")
+                self.assertEqual(receive(sender), frame("T"))
+            time.sleep(.5)
+            self.assert_shows_grid(terminal, read, 150, 40, "again")
+
+    def attached_terminal(self, cols, rows):
+        """The native `rosta-attach` in a terminal whose size the test changes in two steps, as an emulator does:
+        first its own grid, then the PTY's."""
+        import pty
+        attach = Path(self.binary).with_name("rosta-attach")
+        if self.mode != "--shell" or not attach.is_file():
+            self.skipTest("rosta-attach needs the plain shell keeper and its own binary")
+        master, slave = pty.openpty()
+        self.addCleanup(os.close, master)
+        self.set_pty_size(master, cols, rows)
+        client = subprocess.Popen([str(attach), "--connect", str(self.endpoint)],
+                                  stdin=slave, stdout=slave, stderr=slave, start_new_session=True)
+        os.close(slave)
+        self.addCleanup(stop_process, client)
+        terminal = Terminal(cols, rows)
+        self.addCleanup(terminal.close)
+
+        def read(terminal):
+            while select.select([master], [], [], .1)[0]:
+                terminal.write(os.read(master, 65536))
+
+        self.assert_shows_grid(terminal, read, cols, rows, "rosta$")
+        return client, master, terminal, read
+
+    @staticmethod
+    def set_pty_size(fd, cols, rows):
+        import fcntl, struct, termios
+        fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+
+    def test_output_between_the_halves_of_a_wide_resize_reaches_the_controller(self):
+        self.start()
+        with closing(self.controller_connection(wide_attach(157, 40))) as owner:
+            self.assertEqual(owner.recv(4), frame("G"))
+            receive(owner, b"rosta$ ")
+            type_bytes(owner, b"stty -echo; sleep .5; printf 'mid%s\\n' dle\r")
+            half = wide_resize(159, 40)
+            owner.sendall(half[:4])
+            receive(owner, b"middle")
+            owner.sendall(half[4:])
+            type_bytes(owner, b"stty size\r")
+            receive(owner, b"40 159")
+
+    def test_a_resize_is_not_a_screen_dump_in_a_read_only_progressive_stream(self):
+        # `rosta tail` prints this stream as a log.
+        self.start()
+        with closing(self.controller_connection(wide_attach(120, 40))) as owner:
+            self.assertEqual(owner.recv(4), frame("G"))
+            receive(owner, b"rosta$ ")
+            type_bytes(owner, b"stty -echo; printf 'before%s\\n' -tail\r")
+            receive(owner, b"before-tail")
+            with closing(self.attach(frame("F"))) as tail:
+                receive(tail, b"\x01E")
+                owner.sendall(wide_resize(100, 40))
+                type_bytes(owner, b"printf 'after%s\\n' -resize\r")
+                self.assertNotIn(b"before-tail", receive(tail, b"after-resize"))
+
+    def test_rosta_attach_keeps_no_leftovers_from_output_that_crossed_a_resize(self):
+        self.start()
+        (self.path / "draw").write_text(self.FULL)
+        client, master, terminal, read = self.attached_terminal(159, 40)
+        # The terminal is already narrower when the lines drawn for the old width reach it.
+        terminal.resize(157, 40)
+        os.write(master, b". ./draw\r")
+        deadline = time.monotonic() + 5
+        while "full-159" not in "\n".join(self.grid(159, 40)[0]) and time.monotonic() < deadline:
+            pass
+        read(terminal)
+        self.set_pty_size(master, 157, 40)
+        client.send_signal(signal.SIGWINCH)
+        os.write(master, b"\r")
+        self.assert_shows_grid(terminal, read, 157, 40, "part-ok")
+
+    def test_rosta_attach_keeps_no_leftovers_from_a_resize_that_ends_at_the_old_size(self):
+        self.start()
+        (self.path / "draw").write_text(self.FULL)
+        client, master, terminal, read = self.attached_terminal(159, 40)
+        os.write(master, b". ./draw\r")
+        self.assert_shows_grid(terminal, read, 159, 40, "full-159")
+        # The terminal cuts its rows and is back before the client reads the new size: the session never changed.
+        terminal.resize(157, 40)
+        terminal.resize(159, 40)
+        self.assertNotEqual(terminal.state(), self.grid(159, 40))
+        client.send_signal(signal.SIGWINCH)
+        self.assert_shows_grid(terminal, read, 159, 40, "full-159")
 
     def test_shell_exit_code(self):
         keeper = self.start()

@@ -44,6 +44,9 @@ if [ "$mode" != swift ]; then
     done
     # A visit takes bounded steps through a fragmented and sparse address space.
     "$stage/blank-pages-check" bounds 0
+    # A terminal that followed the output at another size shows the grid again after a repaint, for every seed.
+    clang -O2 -Wall -Wextra -Werror -I"$vt/Headers" repaint_check.c "$lib" -lc++ -o "$stage/repaint-check"
+    "$stage/repaint-check" 2000
     if [ "$mode" = universal ]; then
         clang -O2 -Wall -Wextra -Werror -arch arm64 -arch x86_64 rosta_attach.c -o "$stage/rosta-attach"
         mv -f "$stage/rosta-attach" "$EVIDENCE/rosta-attach"

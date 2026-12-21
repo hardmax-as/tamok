@@ -65,6 +65,10 @@ int write_viewer(int fd, const uint8_t *buf, int size);
 int capture_snapshot(uint8_t *bytes, int cap);
 int send_snapshot(int fd);
 int capture_active_grid(uint8_t *buf, int cap, uint8_t *cols, uint8_t *rows);
+// The cleared and redrawn grid for a viewer that is already streaming. -2: try after more output. -1: does not fit.
+// `wraps` when the viewer is known to be as wide as the grid.
+int capture_repaint(uint8_t *buf, int cap, bool wraps);
+unsigned grid_size(void); // columns << 16 | rows
 int send_preview(int fd, const uint8_t *buf, int len, int room);
 int read_frame(int fd, uint8_t *frame, int used);
 int resize_grid(int cols, int rows);
