@@ -29,6 +29,22 @@ struct WebSocketTransportErrorTests {
     ) == .closed)
   }
 
+  /// The host unpaired this device while it was connected: the user must pair again, and retrying is pointless.
+  @Test func anUnpairedDeviceIsUnauthorizedAndOtherPolicyClosesAreNot() {
+    func mapped(_ code: URLSessionWebSocketTask.CloseCode, _ reason: String?) -> ConnectionError {
+      WebSocketTransport.mapError(
+        NSError(domain: NSPOSIXErrorDomain, code: Int(ENOTCONN)), httpStatus: 101, closeCode: code,
+        closeReason: reason.map { Data($0.utf8) }, closedByClient: false
+      )
+    }
+    let unpaired = mapped(.policyViolation, "device unpaired")
+    #expect(unpaired == .unauthorized)
+    #expect(unpaired.message == "The host no longer accepts this device. Pair again.")
+    #expect(mapped(.policyViolation, "hello timeout") == .transport("closed (1008: hello timeout)"))
+    #expect(mapped(.policyViolation, nil) == .transport("closed (1008)"))
+    #expect(mapped(.internalServerError, "device unpaired") == .transport("closed (1011: device unpaired)"))
+  }
+
   @Test func preservesAbnormalServerCloseCodeAndSanitizesReason() {
     let generic = NSError(domain: NSPOSIXErrorDomain, code: Int(ENOTCONN))
     let withReason = WebSocketTransport.mapError(

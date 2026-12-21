@@ -116,8 +116,11 @@ struct RememberedWorkspaceTests {
     try await wait { saved.store.connection.isLive }
     let connection = try #require(saved.connection)
     // A device that revokes itself never gets its reply: the host checks pairing before every outgoing frame, drops
-    // the queued `settings` and `writeResult` once the revocation is saved, and closes the connection.
-    await #expect(throws: ConnectionError.closed) { try await connection.revokeDevice(deviceID) }
+    // the queued `settings` and `writeResult` once the revocation is saved, and closes the connection as unpaired.
+    // Workspace says to pair again at once, without a retry first.
+    await #expect(throws: ConnectionError.unauthorized) { try await connection.revokeDevice(deviceID) }
+    try await wait { saved.store.connection == .unauthorized }
+    #expect(saved.status == "Pair again using Add Remote Mac.")
     await saved.setConnected(false)
     await saved.setConnected(true)
     try await wait { saved.store.connection == .unauthorized }

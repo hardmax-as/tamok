@@ -59,11 +59,13 @@ struct LiveDraftTrackerTests {
     #expect(tracker.pause == nil)
   }
 
-  /// A lost answer may hide a typed edit. The tracker assumes it landed; the host's own record decides.
-  @Test func aLostAnswerCountsAsMaybeTyped() throws {
+  /// A lost answer may hide a typed edit. The tracker assumes it landed; the host's own record decides. The same goes
+  /// for an edit on its way when the host unpairs the device: the host may type it and then close.
+  @Test(arguments: [ConnectionError.timeout, .closed, .unauthorized])
+  func aLostAnswerCountsAsMaybeTyped(error: ConnectionError) throws {
     var tracker = LiveDraftTracker()
     let edit = try tracker.edit("Hello", terminal)
-    tracker.fail(edit, error: .timeout)
+    tracker.fail(edit, error: error)
     #expect(tracker.mayHaveTyped)
     #expect(tracker.pause == nil)
     let next = try tracker.edit("Hello you", terminal)

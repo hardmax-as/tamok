@@ -85,8 +85,8 @@ public nonisolated struct LiveDraftTracker: Equatable, Sendable, Codable {
     guard draft.id == id, let pending, pending.seq == draft.seq else { return }
     self.pending = nil
     switch error {
-    case .notConnected, .invalidHostURL, .unauthorized:
-      // Never sent.
+    case .notConnected, .invalidHostURL:
+      // Never sent. An edit that ends with `.unauthorized` was on its way when the host unpaired this device.
       break
     case let .server(wire) where wire.noSessionInput == true:
       switch wire.code {
