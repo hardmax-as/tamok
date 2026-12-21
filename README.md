@@ -114,14 +114,14 @@ Clean isolated profiles, **50 balanced AC-power rounds** (500 measurements, 0 fa
 | Tamok Workspace | Native SwiftUI + AppKit | 1 | 46.2 MiB (`±0.14`) | 0.04 % | 0.5 |
 | Tamok full stack *(Workspace + `tamok-host`)* | Native Swift | 2 | 51.2 MiB | 0.90 % | 2.5 |
 | SupaCode | Native SwiftUI + `libghostty` | 1 | 83.1 MiB (`±0.06`) | 0.18 % | 6.4 |
+| OpenCode Desktop 2.6.6⁶ | Native Rust | 1 | 85.1 MiB³ (`±1.85`) | 0.44 % | 13.3 |
 | Herdr | Native SwiftUI / Rust | 1 | 88.6 MiB² (`±0.04`) | 0.40 % | 9.3 |
 | cmux | Native AppKit + `libghostty` | 2 | 243.6 MiB (`±1.43`) | 3.12 % | 138.9 |
-| OpenCode Desktop 2.5.1⁶ | Electron | 5 | 256.4 MiB³ (`±1.14`) | 1.34 % | 44.9 |
 | Paradev | Electron | 7 | 544.6 MiB (`±0.91`) | 0.51 % | 103.8 |
 | Daintree | Electron | 8 | 604.2 MiB⁴ (`±3.27`) | 1.55 % | 104.1 |
 | Orca | Electron | 7 | 870.9 MiB⁵ (`±6.36`) | 17.60 % | 242.2 |
 
-² Plus a 2.2 MiB child process. ³ Plus 32.6 MiB child process. ⁴ Plus 8.6 MiB child processes. ⁵ Plus 18.7 MiB child processes. ⁶ OpenCode 2.6.0 replaced Electron with a native Rust app on 17 December 2026. These figures are for 2.5.1; the new app has not been measured. [OpenCode 2.6.0](https://opencode.ai/changelog/v2.6.0) Clean idle `tamok-host` measured 5.0 MiB median (1 process); the live host watching active sessions measured 25.2 MiB. [Full 50-round table, CIs and caveats](docs/M1-BENCHMARKS.md#clean-profile-desktop-footprint)
+² Plus a 2.2 MiB child process. ³ Plus 28.6 MiB in two child processes. ⁴ Plus 8.6 MiB child processes. ⁵ Plus 18.7 MiB child processes. ⁶ Measured separately on 21 December 2026 with the same method, over 10 rounds. OpenCode 2.6.0 replaced Electron with a native Rust app on 17 December; 2.5.1, the last Electron version, used 256.4 MiB in the 50-round suite and 254.4 MiB in this one. [OpenCode 2.6.0](https://opencode.ai/changelog/v2.6.0) Clean idle `tamok-host` measured 5.0 MiB median (1 process); the live host watching active sessions measured 25.2 MiB. [Full 50-round table, CIs and caveats](docs/M1-BENCHMARKS.md#clean-profile-desktop-footprint)
 
 ## Works With
 
