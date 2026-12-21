@@ -2,8 +2,13 @@
 
 ## Unreleased
 
+## 0.3.6
+
+- Messages from the phone are typed only if the agent, conversation and shell you saw there still run in the terminal, and never into an open prompt or dialog. The bundled host checks again as it types. This needs Tamok for iPhone 1.0.8.
+- Photo and file uploads from Tamok for iPhone 1.0.8 continue where they stopped after a dropped connection, instead of starting over.
 - Model and effort switches from the phone are refused when the terminal's input line already has text in it, instead of sending the command as a message. This covers Claude Code and Codex. Codex sessions in cmux can no longer switch from the phone, because cmux does not show whether the line is empty; switch in the terminal there.
 - When this Mac is unpaired from a host it is connected to, Workspace asks you to pair again at once. Before, an action in progress could end with "Connection problem: closed (1008: device unpaired)".
+- Fixed iPhone pairing and the Njunis install getting stuck when a helper such as `tailscale` or `hdiutil` never answered or its exit went unnoticed. Both now end with an error after a time limit.
 
 ## 0.3.5
 

@@ -1,6 +1,6 @@
 ---
 import icon from "../../../ios/Tamok/Assets.xcassets/AppIcon.appiconset/icon-1024.png?url";
-import ogNight from "../assets/night.webp?url";
+import shareImage from "../assets/share.jpg?url";
 import "../site.css";
 
 interface Props {
@@ -15,7 +15,7 @@ const siteOrigin = Astro.site ?? new URL("https://tamok.dev");
 const rawPath = canonicalPath ?? Astro.url.pathname;
 const normalizedPath = rawPath === "/" ? "/" : rawPath.replace(/\/+$/, "");
 const canonicalUrl = new URL(normalizedPath, siteOrigin).href;
-const ogImageUrl = new URL(ogNight, siteOrigin).href;
+const ogImageUrl = new URL(shareImage, siteOrigin).href;
 const sectionPrefix = isHome ? "" : "/";
 const currentPath = normalizedPath;
 ---
@@ -34,9 +34,11 @@ const currentPath = normalizedPath;
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="Tamokdalen Polar Night mountain backdrop for Tamok on iPhone and Mac"
+      content="Tamok: all your coding agents, in your pocket. The iPhone inbox with sessions that need you."
     />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
