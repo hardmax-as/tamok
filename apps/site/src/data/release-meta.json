@@ -1,4 +1,9 @@
 {
+  "workspace-0.3.7": {
+    "date": "2026-12-21",
+    "title": "Kimi Code Sessions with Status and Chat",
+    "summary": "Kimi Code sessions show their title, model, state and chat, and you can reply and interrupt from the phone. Tamok does not type while one of Kimi's prompts or panels is open."
+  },
   "workspace-0.3.6": {
     "date": "2026-12-21",
     "title": "Safer Messages from the Phone, Resumed Uploads & Guarded Model Switches",
