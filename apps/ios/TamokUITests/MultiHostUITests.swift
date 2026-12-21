@@ -13,24 +13,17 @@ final class MultiHostUITests: TimedUITestCase {
     // By machine → multiplexer session.
     let picker = app.otherElements["inbox-mode-picker"]
     picker.buttons["Hosts"].tapWhenReady()
-    XCTAssertTrue(element(app, "group-machine:demo-mbp").waitForExistence(timeout: ElementReadiness.timeout))
-    XCTAssertTrue(element(app, "group-machine:demo-mini").waitForExistence(timeout: ElementReadiness.timeout))
-    XCTAssertTrue(
-      element(app, "worktree-machine:demo-mbp:zmx").waitForExistence(timeout: ElementReadiness.timeout),
-      "the laptop's zmx sessions"
-    )
+    // The expanded Today card and the usage strip can keep groups out of the lazy list until it scrolls.
+    scrollIntoTheList(element(app, "group-machine:demo-mbp"), in: app, "the laptop")
+    scrollIntoTheList(element(app, "worktree-machine:demo-mbp:zmx"), in: app, "the laptop's zmx sessions")
+    scrollIntoTheList(element(app, "group-machine:demo-mini"), in: app, "the Mac mini")
 
     // The same checkout path and name on both machines is one folder.
+    XCTAssertTrue(InboxUITestNavigation.reveal(picker, in: app, startingWith: .towardHeader))
     picker.buttons["Folders"].tapWhenReady()
-    let webshop = element(app, "group-repo:/Users/demo/dev/webshop")
-    XCTAssertTrue(webshop.waitForExistence(timeout: ElementReadiness.timeout))
-    XCTAssertTrue(element(app, "session-mini-e2e").waitForExistence(timeout: ElementReadiness.timeout))
-    // The expanded Today card and the usage strip can keep the last groups out of the lazy list until it scrolls.
-    let homelab = element(app, "group-repo:/Users/demo/dev/homelab")
-    XCTAssertTrue(
-      InboxUITestNavigation.reveal(homelab, in: app, startingWith: .towardLater, requiresHitTesting: false),
-      "the Mac mini's own repo"
-    )
+    scrollIntoTheList(element(app, "group-repo:/Users/demo/dev/webshop"), in: app, "the shared folder")
+    scrollIntoTheList(element(app, "session-mini-e2e"), in: app, "the Mac mini's session in it")
+    scrollIntoTheList(element(app, "group-repo:/Users/demo/dev/homelab"), in: app, "the Mac mini's own repo")
 
     // Settings lists both machines, each with its own screen.
     XCTAssertTrue(InboxUITestNavigation.reveal(picker, in: app, startingWith: .towardHeader))
@@ -47,12 +40,10 @@ final class MultiHostUITests: TimedUITestCase {
 
   func testActingOnOneMachineLeavesTheOtherAlone() {
     let app = launch()
-    let row = element(app, "session-mini-backup")
-    XCTAssertTrue(row.waitForExistence(timeout: 15))
+    InboxUITestNavigation.revealSession(app, "mini-backup")
     let laptopParser = element(app, "session-demo-parser")
     XCTAssertTrue(laptopParser.label.contains("Working"), laptopParser.label)
-    row.tap()
-    XCTAssertTrue(element(app, "session-status").waitForExistence(timeout: 10))
+    InboxUITestNavigation.openSession(app, "mini-backup")
     XCTAssertTrue(
       app.staticTexts["Check that last night's backups ran and are restorable."]
         .waitForExistence(timeout: 10),
@@ -73,18 +64,17 @@ final class MultiHostUITests: TimedUITestCase {
     let laptopRow = element(app, "session-demo-auth")
     let miniRow = element(app, "session-mini-backup")
     XCTAssertTrue(laptopRow.waitForExistence(timeout: ElementReadiness.timeout))
-    XCTAssertTrue(
-      miniRow.waitForExistence(timeout: ElementReadiness.timeout),
-      "the Mac mini's sessions are in the same inbox"
-    )
     // Each row gets its machine badge, and each pill its state, as that machine's snapshot arrives.
     XCTAssertTrue(waitFor(laptopRow, "label CONTAINS \"Robin's MacBook Pro\""), laptopRow.label)
+    scrollIntoTheList(miniRow, in: app, "the Mac mini's sessions are in the same inbox")
     XCTAssertTrue(waitFor(miniRow, "label CONTAINS 'Mac mini'"), miniRow.label)
-    let miniPill = app.buttons["connection-pill-demo-mini"]
-    XCTAssertTrue(waitFor(miniPill, "label CONTAINS ', Live'"), miniPill.label)
 
     // The pills open a sheet with each machine's latency and power.
-    element(app, "connection-pills").tapWhenReady()
+    let pills = element(app, "connection-pills")
+    XCTAssertTrue(InboxUITestNavigation.reveal(pills, in: app, startingWith: .towardHeader))
+    let miniPill = app.buttons["connection-pill-demo-mini"]
+    XCTAssertTrue(waitFor(miniPill, "label CONTAINS ', Live'"), miniPill.label)
+    pills.tapWhenReady()
     XCTAssertTrue(element(app, "connection-banner-demo-mbp").waitForExistence(timeout: ElementReadiness.timeout))
     XCTAssertTrue(element(app, "connection-banner-demo-mini").waitForExistence(timeout: ElementReadiness.timeout))
     XCTAssertTrue(waitFor(element(app, "connection-banner-demo-mbp"), "label CONTAINS '82 %'"), "laptop battery")
@@ -114,6 +104,12 @@ final class MultiHostUITests: TimedUITestCase {
     done.tapWhenReady()
     XCTAssertTrue(done.waitForNonExistence(timeout: ElementReadiness.timeout))
     XCTAssertEqual(picker.frame.minY, pickerTop, accuracy: 1, "closing details keeps the picker ready to tap")
+  }
+
+  private func scrollIntoTheList(_ target: XCUIElement, in app: XCUIApplication, _ message: String) {
+    XCTAssertTrue(
+      InboxUITestNavigation.reveal(target, in: app, startingWith: .towardLater, requiresHitTesting: false), message
+    )
   }
 
   private func launch() -> XCUIApplication {

@@ -13,12 +13,17 @@ final class ToolGroupUITests: TimedUITestCase {
     XCTAssertTrue(transcript.waitForExistence(timeout: 10))
     pauseFollowing(app, transcript)
     let header = element(app, "transcript-tool-p9")
-    for _ in 0 ..< 6 where !header.waitUntilHittable(timeout: 2) {
-      transcript.swipeDown(velocity: .slow)
-    }
+    scrollUp(to: header, in: transcript, app)
     header.tapWhenReady()
     let log = element(app, "transcript-tool-result-p10")
     XCTAssertTrue(log.waitForExistence(timeout: 5), "the group expands")
+    // A long output starts shortened. Show all of it, so the group is longer than the screen.
+    let showAll = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Show full output'")).firstMatch
+    for _ in 0 ..< 4 where !showAll.waitUntilHittable(timeout: 2) {
+      transcript.swipeUp(velocity: .slow)
+    }
+    showAll.tapWhenReady()
+    XCTAssertTrue(showAll.waitForNonExistence(timeout: 5), "the whole output shows")
 
     // Scroll into the long log: the header stays at the top while the content runs under it.
     let content = element(app, "transcript-tool-content-p9")
@@ -64,16 +69,12 @@ final class ToolGroupUITests: TimedUITestCase {
     XCTAssertTrue(transcript.waitForExistence(timeout: 10))
     pauseFollowing(app, transcript)
     let below = element(app, "transcript-tool-p9")
-    for _ in 0 ..< 6 where !below.waitUntilHittable(timeout: 2) {
-      transcript.swipeDown(velocity: .slow)
-    }
+    scrollUp(to: below, in: transcript, app)
     below.tapWhenReady()
     XCTAssertTrue(element(app, "transcript-tool-result-p10").waitForExistence(timeout: 5))
 
     let header = element(app, "transcript-tool-p6")
-    for _ in 0 ..< 6 where !header.waitUntilHittable(timeout: 2) {
-      transcript.swipeDown(velocity: .slow)
-    }
+    scrollUp(to: header, in: transcript, app)
     header.tapWhenReady()
     let output = element(app, "transcript-tool-output-p7")
     XCTAssertTrue(output.waitForExistence(timeout: 5), "the group expands")
@@ -110,9 +111,7 @@ final class ToolGroupUITests: TimedUITestCase {
     XCTAssertTrue(transcript.waitForExistence(timeout: 10))
     pauseFollowing(app, transcript)
     let header = element(app, "transcript-tool-p3")
-    for _ in 0 ..< 6 where !header.waitUntilHittable(timeout: 2) {
-      transcript.swipeDown(velocity: .slow)
-    }
+    scrollUp(to: header, in: transcript, app)
     XCTAssertEqual(header.value as? String, "Collapsed")
     header.tapWhenReady()
     let output = element(app, "transcript-tool-output-p4")
@@ -125,6 +124,19 @@ final class ToolGroupUITests: TimedUITestCase {
     XCTAssertTrue(header.waitUntilSettled())
     XCTAssertEqual(header.value as? String, "Collapsed")
     XCTAssertEqual(header.frame.minY, before, accuracy: 1, "collapsing from the header keeps it where it was")
+  }
+
+  /// Scrolls towards older messages until the whole group header is below the floating mode switch. XCTest calls a
+  /// header behind the switch hittable, but a tap there reaches the switch.
+  private func scrollUp(to header: XCUIElement, in transcript: XCUIElement, _ app: XCUIApplication) {
+    for _ in 0 ..< 6 {
+      if header.waitUntilHittable(timeout: 2), header.frame.minY >= sessionModeSwitch(app).frame.maxY {
+        return
+      }
+      transcript.swipeDown(velocity: .slow)
+    }
+    XCTAssertTrue(header.waitUntilHittable(), "the group header is on screen")
+    XCTAssertGreaterThanOrEqual(header.frame.minY, sessionModeSwitch(app).frame.maxY, "and clear of the mode switch")
   }
 
   /// Drags the transcript down a little so it stops following the bottom and the live card stops moving it.

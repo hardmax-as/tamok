@@ -220,9 +220,10 @@ final class SessionViewUITests: TimedUITestCase {
     XCTAssertTrue(picker.waitForExistence(timeout: 5))
     let toBottom = element(app, "chat-to-bottom")
     let initialTop = picker.frame.minY
+    let start = middleOfTheVisibleChat(app, below: picker)
     // The button scales in once the transcript stops following, so wait for it rather than check at once.
     for _ in 0 ..< 4 where !toBottom.waitUntilHittable(timeout: 3) {
-      transcript.swipeDown()
+      start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 240)))
     }
     XCTAssertTrue(toBottom.waitUntilHittable(timeout: 10), "scrolling up shows the jump-to-bottom button")
     XCTAssertFalse(toBottom.frame.intersects(element(app, "session-composer").frame), "the composer leaves it clear")
@@ -262,6 +263,16 @@ final class SessionViewUITests: TimedUITestCase {
     XCTAssertTrue(toBottom.waitUntilHittable(timeout: 10), "the transcript kept its scroll position")
   }
 
+  /// At the largest text size the header, the subagents bar and the composer leave a narrow strip of chat, and a swipe
+  /// from the transcript's centre lands on the bar. This is where a reader would put the finger.
+  private func middleOfTheVisibleChat(_ app: XCUIApplication, below picker: XCUIElement) -> XCUICoordinate {
+    let top = max(picker.frame.maxY, element(app, "subagents-toggle").frame.maxY)
+    let bottom = element(app, "session-composer").frame.minY
+    XCTAssertGreaterThan(bottom - top, 88, "some of the chat stays readable at the largest text size")
+    return app.coordinate(withNormalizedOffset: .zero)
+      .withOffset(CGVector(dx: app.frame.midX, dy: (top + bottom) / 2))
+  }
+
   private func checkScrolledInboxAndStatusBar(_ app: XCUIApplication) {
     let groups = element(app, "inbox-group-menu")
     XCTAssertTrue(element(app, "session-demo-auth").waitForExistence(timeout: 15))
@@ -282,8 +293,7 @@ final class SessionViewUITests: TimedUITestCase {
   /// every step after a tap waits for the screen it expects instead of checking at once.
   func testPushIntoAnotherSessionThenBackGoesToTheInbox() {
     let app = launch(["-TamokSimulatedPushAfterOpen", Self.reference("demo-cache")])
-    XCTAssertTrue(element(app, "session-demo-auth").waitForExistence(timeout: 15))
-    element(app, "session-demo-auth").tap()
+    InboxUITestNavigation.openSession(app, "demo-auth")
     XCTAssertTrue(element(app, "approval-allow").waitForExistence(timeout: 10), "session A is open")
     XCTAssertTrue(app.navigationBars["Fix login redirect loop"].waitForExistence(timeout: 5))
     shot(app, "38-session-a")

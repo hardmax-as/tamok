@@ -8,13 +8,17 @@ extension FixtureHostE2EUITests {
     ])
     let broadcast = app.buttons["broadcast-open"]
     let settings = app.buttons["settings-button"]
-    let search = app.buttons["inbox-search-reveal"]
+    let search = app.buttons["inbox-search-toggle"]
     let field = app.textFields["inbox-search"]
     XCTAssertTrue(broadcast.waitForExistence(timeout: 15))
-    XCTAssertTrue(InboxUITestNavigation.reveal(search, in: app, startingWith: .towardLater))
+    // Broadcast leaves no room for the bar's own Search button: the toolbar's magnifying glass brings an open field
+    // back once it has scrolled away. Return puts the keyboard out of the way.
+    InboxUITestNavigation.openSearch(app).typeText("\n")
+    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
     let menu = app.descendants(matching: .any)["inbox-group-menu"].firstMatch
     XCTAssertTrue(InboxUITestNavigation.reveal(menu, in: app, startingWith: .towardLater))
     XCTAssertFalse(field.isHittable)
+    XCTAssertFalse(app.buttons["inbox-search-reveal"].exists)
     let controls = [
       broadcast, app.buttons["inbox-to-top"], menu,
       app.descendants(matching: .any)["inbox-header-compact"].firstMatch, search, settings,
@@ -22,8 +26,6 @@ extension FixtureHostE2EUITests {
     for control in controls {
       XCTAssertTrue(control.isHittable, control.identifier)
     }
-    XCTAssertGreaterThanOrEqual(search.frame.width + 0.0001, 44)
-    XCTAssertGreaterThanOrEqual(search.frame.height + 0.0001, 44)
     // Native toolbar accessibility frames can encompass more than the visible glass button.
     // Capture the actual bar and exercise the outer controls before revealing search.
     let attachment = XCTAttachment(screenshot: app.screenshot())
@@ -39,7 +41,7 @@ extension FixtureHostE2EUITests {
     let done = app.buttons["settings-done"]
     XCTAssertTrue(done.waitForExistence(timeout: 5))
     done.tap()
-    XCTAssertTrue(InboxUITestNavigation.reveal(search, in: app, startingWith: .towardLater))
+    XCTAssertTrue(done.waitForNonExistence(timeout: 5), "Settings has closed before the next tap")
     XCTAssertFalse(field.isHittable)
     search.tap()
     XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))

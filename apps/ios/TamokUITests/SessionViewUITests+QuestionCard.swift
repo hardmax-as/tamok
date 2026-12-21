@@ -3,9 +3,7 @@ import XCTest
 extension SessionViewUITests {
   func testPendingQuestionKeepsTheComposerClosedAndTheCustomKeyboardDismisses() {
     let app = launch()
-    let row = element(app, "session-demo-cache")
-    XCTAssertTrue(row.waitForExistence(timeout: 15))
-    row.tap()
+    InboxUITestNavigation.openSession(app, "demo-cache")
     XCTAssertTrue(element(app, "composer-pending").waitForExistence(timeout: 10))
     element(app, "composer-pending").tap()
     XCTAssertFalse(element(app, "composer-field").exists)

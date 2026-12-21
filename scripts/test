@@ -108,10 +108,15 @@ stamp="$dd/results/ios-test-build.key"
 rm -f "$stamp"
 build_key=$(scripts/ios-test-build inputs "$destination")
 echo "== xcodebuild test ($destination) → $result"
+status=0
 xcodebuild test -project apps/ios/Tamok.xcodeproj -scheme Tamok \
   -destination "$destination" \
   -derivedDataPath "$dd" -resultBundlePath "$result" -quiet \
-  -skipPackagePluginValidation "$@"
+  -skipPackagePluginValidation "$@" || status=$?
+if [ "$status" -ne 0 ]; then
+  scripts/xcresult-failures "$result" >&2 || true
+  exit "$status"
+fi
 # Publish the pre-build key only after the test action succeeds. Later edits invalidate it.
 scripts/ios-test-build record "$dd" "$build_key"
 shots="$dd/screenshots/$(basename "$result" .xcresult)"
