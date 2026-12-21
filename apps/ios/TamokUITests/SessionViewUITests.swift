@@ -23,7 +23,7 @@ final class SessionViewUITests: TimedUITestCase {
     // screen and holds still.
     let start = element(app, "transcript").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
     let end = start.withOffset(CGVector(dx: 0, dy: 90))
-    for _ in 0 ..< 3 where !element(app, "chat-to-bottom").waitUntilHittable(timeout: 3) {
+    ElementReadiness.attempt(3, until: element(app, "chat-to-bottom").waitUntilHittable(timeout: 3)) {
       start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
     }
     element(app, "live-card-toggle").tapWhenReady()
@@ -42,7 +42,7 @@ final class SessionViewUITests: TimedUITestCase {
     let transcript = element(app, "transcript")
     let toBottom = element(app, "chat-to-bottom")
     transcript.swipeDown(velocity: .slow)
-    for _ in 0 ..< 3 where !toBottom.waitUntilHittable(timeout: 3) {
+    ElementReadiness.attempt(3, until: toBottom.waitUntilHittable(timeout: 3)) {
       transcript.swipeDown(velocity: .slow)
     }
     XCTAssertTrue(toBottom.waitUntilHittable(timeout: 10), "a drag up pauses follow-bottom")
@@ -76,7 +76,7 @@ final class SessionViewUITests: TimedUITestCase {
 
   // MARK: TAM-17
 
-  func testStopInterruptsTheAgentThenSendsTheText() {
+  func testStopInterruptsTheAgentThenSendsTheText() throws {
     let app = launch()
     InboxUITestNavigation.openSession(app, "demo-parser")
     XCTAssertTrue(element(app, "composer-stop").waitForExistence(timeout: 10), "stop shows while the agent works")
@@ -92,7 +92,11 @@ final class SessionViewUITests: TimedUITestCase {
     let sent = app.staticTexts["Keep the old API"]
     XCTAssertTrue(interrupted.waitForExistence(timeout: 5))
     XCTAssertTrue(sent.waitForExistence(timeout: 5))
-    XCTAssertLessThan(interrupted.frame.minY, sent.frame.minY, "the agent stops before the text arrives")
+    // Both positions from one snapshot: the chat still scrolls the new rows in, so two reads can disagree.
+    let transcript = try element(app, "transcript").snapshot()
+    let stopped = try XCTUnwrap(transcript.frame(ofText: "Interrupted by user"))
+    let arrived = try XCTUnwrap(transcript.frame(ofText: "Keep the old API"))
+    XCTAssertLessThan(stopped.minY, arrived.minY, "the agent stops before the text arrives")
     let done = app.descendants(matching: .any).matching(identifier: "session-status")
       .matching(NSPredicate(format: "label == 'Done'")).firstMatch
     XCTAssertTrue(done.waitForExistence(timeout: 10))
@@ -222,7 +226,7 @@ final class SessionViewUITests: TimedUITestCase {
     let initialTop = picker.frame.minY
     let start = middleOfTheVisibleChat(app, below: picker)
     // The button scales in once the transcript stops following, so wait for it rather than check at once.
-    for _ in 0 ..< 4 where !toBottom.waitUntilHittable(timeout: 3) {
+    ElementReadiness.attempt(4, until: toBottom.waitUntilHittable(timeout: 3)) {
       start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 240)))
     }
     XCTAssertTrue(toBottom.waitUntilHittable(timeout: 10), "scrolling up shows the jump-to-bottom button")
@@ -312,7 +316,11 @@ final class SessionViewUITests: TimedUITestCase {
 
 extension SessionViewUITests {
   private func waitForFinalDemoSentence(_ reply: XCUIElement) -> Bool {
-    waitFor(reply, "label ENDSWITH %@", "the public API stays as it was.", timeout: 12)
+    // Not an XCTest expectation: after a check that fails it writes a description of the element, which on a hosted CI
+    // Mac takes most of the wait while the reply is still streaming.
+    waitUntil(timeout: ElementReadiness.timeout) {
+      reply.exists && reply.label.hasSuffix("the public API stays as it was.")
+    }
   }
 
   /// Tells the app to route its simulated push now (`SimulatedPushTrigger` in the app, DEBUG only). The test

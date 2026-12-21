@@ -10,7 +10,7 @@ final class FeatureAnnouncementUITests: TimedUITestCase {
     XCTAssertTrue(settings.waitForExistence(timeout: 15))
     settings.tap()
     let notes = app.buttons["announcements-open"]
-    for _ in 0 ..< 8 where !notes.isHittable {
+    ElementReadiness.attempt(8, until: notes.isHittable) {
       app.swipeUp()
     }
     XCTAssertTrue(notes.isHittable)

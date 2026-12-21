@@ -48,7 +48,7 @@ final class InboxHeaderUITests: TimedUITestCase {
     XCTAssertTrue(picker.waitForExistence(timeout: 15))
     let menu = element(app, "inbox-group-menu")
     XCTAssertFalse(menu.isHittable)
-    for _ in 0 ..< 5 where !menu.isHittable {
+    ElementReadiness.attempt(5, until: menu.isHittable) {
       scrollInbox(app, upward: true)
     }
     XCTAssertTrue(menu.isHittable)
@@ -66,10 +66,10 @@ final class InboxHeaderUITests: TimedUITestCase {
     XCTAssertLessThanOrEqual(menu.frame.maxX, details.frame.minX)
     menu.tap()
     for name in ["Status", "Folders", "Recent", "Hosts", "Agents"] {
-      XCTAssertTrue(app.buttons[name].firstMatch.isHittable, name)
+      XCTAssertTrue(app.buttons[name].firstMatch.waitUntilHittable(), name)
     }
     app.buttons["Agents"].firstMatch.tap()
-    for _ in 0 ..< 5 where !menu.isHittable {
+    ElementReadiness.attempt(5, until: menu.isHittable) {
       scrollInbox(app, upward: true)
     }
     XCTAssertEqual(menu.value as? String, "Agents")
@@ -119,7 +119,7 @@ final class InboxHeaderUITests: TimedUITestCase {
     done.tap()
     XCTAssertTrue(done.waitForNonExistence(timeout: 5))
 
-    for _ in 0 ..< 4 where !wordmark.isHittable {
+    ElementReadiness.attempt(4, until: wordmark.isHittable) {
       scrollInbox(app, upward: false)
     }
     XCTAssertTrue(wordmark.isHittable)

@@ -40,7 +40,7 @@ final class SoftEdgeScreensUITests: TimedUITestCase {
     app.navigationBars["Robin's MacBook Pro"].buttons.element(boundBy: 0).tap()
     XCTAssertTrue(hostSettings.waitForNonExistence(timeout: 5))
     let show = element(app, "settings-show-onboarding")
-    for _ in 0 ..< 6 where !show.waitUntilHittable(timeout: 2) {
+    ElementReadiness.attempt(6, until: show.waitUntilHittable(timeout: 2)) {
       form.swipeUp(velocity: .slow)
     }
     show.tap()
@@ -57,7 +57,7 @@ final class SoftEdgeScreensUITests: TimedUITestCase {
     element(app, "connection-sheet-done").tap()
     app.otherElements["inbox-mode-picker"].buttons["Folders"].tap()
     let start = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "idle-start-/")).firstMatch
-    for _ in 0 ..< 8 where !start.waitUntilHittable(timeout: 3) {
+    ElementReadiness.attempt(8, until: start.waitUntilHittable(timeout: 3)) {
       element(app, "inbox").swipeUp()
     }
     start.tap()

@@ -166,7 +166,7 @@ final class OnboardingUITests: TimedUITestCase {
   /// instead of `isHittable`, which records a failure for rows whose activation point is not ready yet.
   private func scroll(_ app: XCUIApplication, to target: XCUIElement) {
     let form = app.collectionViews.firstMatch
-    for _ in 0 ..< 8 where !onScreen(app, target) {
+    ElementReadiness.attempt(8, until: onScreen(app, target)) {
       form.swipeUp(velocity: .slow)
     }
     XCTAssertTrue(onScreen(app, target), "\(target) is not on screen")

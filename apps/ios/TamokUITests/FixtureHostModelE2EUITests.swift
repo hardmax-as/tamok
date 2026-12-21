@@ -41,7 +41,7 @@ final class FixtureHostModelE2EUITests: TimedUITestCase {
     app.segmentedControls["model-setting"].buttons["Effort"].tap()
     element(app, "model-option-low").tap()
     let switchButton = element(app, "model-switch")
-    for _ in 0 ..< 3 where !switchButton.isHittable {
+    ElementReadiness.attempt(3, until: switchButton.isHittable) {
       app.swipeUp()
     }
     switchButton.tap()
@@ -87,7 +87,7 @@ final class FixtureHostModelE2EUITests: TimedUITestCase {
     XCTAssertEqual(result.label, "Change confirmed by the agent.")
     app.segmentedControls["model-setting"].buttons["Effort"].tap()
     element(app, "model-option-low").tap()
-    for _ in 0 ..< 3 where !switchButton.isHittable {
+    ElementReadiness.attempt(3, until: switchButton.isHittable) {
       app.swipeUp()
     }
     switchButton.tap()

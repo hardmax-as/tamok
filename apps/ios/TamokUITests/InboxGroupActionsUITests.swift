@@ -61,7 +61,7 @@ final class InboxGroupActionsUITests: TimedUITestCase {
     let button = app.otherElements["inbox-mode-picker"].buttons[mode]
     let inbox = app.scrollViews["inbox"]
     // Returning to the top exposes the picker without dragging the nested Today pager.
-    for _ in 0 ..< 4 where !button.isHittable {
+    ElementReadiness.attempt(4, until: button.isHittable) {
       let start = inbox.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.2))
       let end = inbox.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.9))
       start.press(forDuration: 0.05, thenDragTo: end)

@@ -69,7 +69,7 @@ extension FixtureHostE2EUITests {
     // The native toolbar can retain an accessibility element even while its compact control is transparent.
     let start = inbox.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.9))
     let end = inbox.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.2))
-    for _ in 0 ..< 3 where banner.isHittable {
+    ElementReadiness.attempt(3, until: !banner.isHittable) {
       start.press(forDuration: 0.05, thenDragTo: end)
     }
     XCTAssertFalse(banner.isHittable, "the expanded connection must scroll out before opening compact details")

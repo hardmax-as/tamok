@@ -23,8 +23,28 @@ enum ElementReadiness {
         return false
       }
       // Lets the run loop and the app proceed between polls.
-      _ = XCTWaiter().wait(for: [XCTestExpectation(description: "poll")], timeout: poll)
+      pause()
     }
+  }
+
+  /// Runs `action` until `condition` holds, at most `attempts` times, and reports whether it held.
+  ///
+  /// `for _ in 0 ..< 8 where !element.waitUntilHittable()` reads the same but never stops early: `where` only skips
+  /// the body, so an element that is ready on the first pass is still asked about seven more times. Those queries take
+  /// milliseconds on a fast Mac and over four seconds each on a hosted CI Mac.
+  @discardableResult
+  static func attempt(_ attempts: Int, until condition: @autoclosure () -> Bool, _ action: () -> Void) -> Bool {
+    for _ in 0 ..< attempts {
+      if condition() {
+        return true
+      }
+      action()
+    }
+    return condition()
+  }
+
+  static func pause() {
+    _ = XCTWaiter().wait(for: [XCTestExpectation(description: "poll")], timeout: poll)
   }
 }
 
@@ -45,7 +65,7 @@ extension XCUIElement {
   /// until its deadline. Every other issue still fails the test.
   var isSettledAndHittable: Bool {
     let window = XCUIApplication().windows.firstMatch
-    guard let frame = settledFrame(timeout: 2), window.exists, window.frame.intersects(frame), exists else {
+    guard exists, let frame = settledFrame(timeout: 2), window.exists, window.frame.intersects(frame), exists else {
       return false
     }
     var hittable = false
@@ -65,24 +85,30 @@ extension XCUIElement {
     return hittable && !undetermined
   }
 
-  /// The element's frame once it is the same on two consecutive polls. Reads it from a snapshot, which throws
+  /// The element's frame once it is the same on two consecutive reads. Reads it from a snapshot, which throws
   /// instead of failing the test when a form recycles the element between polls.
+  ///
+  /// Always reads at least twice, whatever the timeout. On a hosted CI Mac one read of a sheet over the inbox can take
+  /// more than two seconds; a deadline checked after the first read then made every element on it look unsettled.
   private func settledFrame(timeout: TimeInterval) -> CGRect? {
-    var previous: CGRect?
-    var settled: CGRect?
-    _ = ElementReadiness.wait(timeout: timeout) {
-      guard let frame = try? snapshot().frame, !frame.isEmpty else {
-        previous = nil
-        return false
+    let deadline = Date().addingTimeInterval(timeout)
+    var previous = currentFrame
+    repeat {
+      ElementReadiness.pause()
+      let frame = currentFrame
+      if let frame, frame == previous {
+        return frame
       }
-      defer { previous = frame }
-      if frame == previous {
-        settled = frame
-        return true
-      }
-      return false
-    }
-    return settled
+      previous = frame
+    } while Date() < deadline
+    return nil
+  }
+
+  /// The frame now, or nil while the element is missing or empty. Asks `exists` first: a snapshot of a missing element
+  /// searches the whole hierarchy three times before it throws.
+  private var currentFrame: CGRect? {
+    guard exists, let frame = try? snapshot().frame, !frame.isEmpty else { return nil }
+    return frame
   }
 
   /// Until the element has settled on screen and is hittable.
@@ -106,5 +132,15 @@ extension XCUIElement {
     let predicate = NSPredicate(format: format, argumentArray: arguments)
     let expectation = XCTNSPredicateExpectation(predicate: predicate, object: self)
     return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
+  }
+}
+
+extension XCUIElementSnapshot {
+  /// The frame of the first text in this snapshot with exactly this label.
+  func frame(ofText label: String) -> CGRect? {
+    if elementType == .staticText, self.label == label {
+      return frame
+    }
+    return children.lazy.compactMap { $0.frame(ofText: label) }.first
   }
 }

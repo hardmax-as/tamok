@@ -95,7 +95,7 @@ final class FixtureHostOnboardingE2EUITests: TimedUITestCase {
     let pairedIdentifier = pairedMachine.identifier
     let pairedLabel = pairedMachine.label
     let today = app.segmentedControls["settings-today-page"].buttons["Today"]
-    for _ in 0 ..< 10 where !visible(app, today) {
+    ElementReadiness.attempt(10, until: visible(app, today)) {
       settingsList(app).swipeUp()
     }
     today.tapWhenReady()
@@ -165,7 +165,7 @@ final class FixtureHostOnboardingE2EUITests: TimedUITestCase {
 
   private func showDemoOnboarding(_ app: XCUIApplication) {
     let show = element(app, "settings-show-onboarding")
-    for _ in 0 ..< 10 where !visible(app, show) {
+    ElementReadiness.attempt(10, until: visible(app, show)) {
       settingsList(app).swipeUp()
     }
     XCTAssertTrue(visible(app, show))

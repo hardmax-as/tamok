@@ -84,7 +84,7 @@ final class SubagentUITests: TimedUITestCase {
     shot(app, "46-active-subagents-with-finished-disclosure")
     show.tap()
     let old = element(app, "subagent-demo-finished-1")
-    for _ in 0 ..< 5 where !old.isHittable {
+    ElementReadiness.attempt(5, until: old.isHittable) {
       element(app, "subagents-list").swipeUp()
     }
     XCTAssertTrue(old.exists)

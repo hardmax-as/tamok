@@ -158,7 +158,8 @@ final class PolishUITests: TimedUITestCase {
     reveal(macBook) { form.swipeDown(velocity: .slow) }
     XCTAssertTrue(element(app, "settings-host-demo-mini").exists)
     let demoMode = app.switches["settings-demo-toggle"]
-    XCTAssertTrue(demoMode.isHittable)
+    // The sheet itself is still springing back from the last downward swipe.
+    XCTAssertTrue(demoMode.waitUntilHittable())
     XCTAssertEqual(demoMode.value as? String, "1")
     element(app, "settings-done").tap()
     XCTAssertTrue(element(app, "session-demo-auth").waitForExistence(timeout: 5))
@@ -173,7 +174,7 @@ final class PolishUITests: TimedUITestCase {
     XCTAssertFalse(row.label.contains("`"))
     shot(app, "polish-inbox-light")
     let parser = element(app, "session-demo-parser")
-    for _ in 0 ..< 6 where !parser.isHittable {
+    ElementReadiness.attempt(6, until: parser.isHittable) {
       element(app, "inbox").swipeUp()
     }
     XCTAssertEqual(element(app, "activity-demo-parser").label, "$ swift test --filter ConfigParserTests")
@@ -189,7 +190,7 @@ final class PolishUITests: TimedUITestCase {
 
   private func openChat(_ app: XCUIApplication) {
     let row = element(app, "session-demo-parser")
-    for _ in 0 ..< 6 where !row.isHittable {
+    ElementReadiness.attempt(6, until: row.isHittable) {
       element(app, "inbox").swipeUp()
     }
     row.tap()
@@ -225,6 +226,16 @@ final class PolishUITests: TimedUITestCase {
     if tip.exists {
       tip.tap()
     }
+    // The keyboard can be up before the composer has begun to open, and until then every frame in it holds still. Its
+    // own accessibility frame can keep the old height after it has opened, so look at a control instead.
+    let attach = element(app, "composer-attach")
+    XCTAssertTrue(ElementReadiness.wait { isBelowField(attach, app) }, "the composer opens a row below the field")
+    XCTAssertTrue(attach.waitUntilHittable())
+  }
+
+  /// The open composer's controls share a row below the field; in the compact one they stand beside it.
+  private func isBelowField(_ control: XCUIElement, _ app: XCUIApplication) -> Bool {
+    control.frame.minY >= element(app, "composer-field").frame.maxY - 1
   }
 
   private func assertKeyboardDismissed(_ app: XCUIApplication) {
@@ -236,13 +247,8 @@ final class PolishUITests: TimedUITestCase {
   /// Swipes until `target` is hittable. Asks for hittability only once the row has settled on screen: a `hittable`
   /// query on a row the form has not laid out records "Activation point invalid" and fails the test.
   private func reveal(_ target: XCUIElement, swipe: () -> Void) {
-    for _ in 0 ..< 8 {
-      if target.waitUntilHittable(timeout: 2) {
-        return
-      }
-      swipe()
-    }
-    XCTFail("Expected to reach the Settings row")
+    let reached = ElementReadiness.attempt(8, until: target.waitUntilHittable(timeout: 2), swipe)
+    XCTAssertTrue(reached, "Expected to reach the Settings row")
   }
 
   private func element(_ app: XCUIApplication, _ id: String) -> XCUIElement {
@@ -260,16 +266,17 @@ final class PolishUITests: TimedUITestCase {
 extension PolishUITests {
   /// While writing, the field has the full width and attach, model, Stop and Send share the row below it.
   private func assertInputRow(_ app: XCUIApplication, around field: XCUIElement) {
-    let composer = element(app, "session-composer")
-    XCTAssertTrue(element(app, "composer-send").waitUntilSettled())
-    XCTAssertTrue(composer.frame.contains(field.frame), "composer \(composer.frame), draft \(field.frame)")
+    let send = element(app, "composer-send")
+    XCTAssertTrue(send.waitUntilSettled())
+    // Not against the composer's own frame: its accessibility frame can keep its compact height for the whole
+    // test while the field and every control report where they are drawn. The row below the field is checked below.
     XCTAssertGreaterThanOrEqual(field.frame.width, app.frame.width * 0.8, "the field has the full width")
     XCTAssertFalse(app.buttons["composer-dictate"].exists)
     var previousEdge = app.frame.minX
     for id in ["composer-attach", "session-model-chip", "composer-stop", "composer-keyboard-done", "composer-send"] {
       let control = element(app, id)
-      XCTAssertTrue(control.isHittable, id)
-      XCTAssertTrue(composer.frame.contains(control.frame), id)
+      XCTAssertTrue(control.waitUntilHittable(), id)
+      XCTAssertTrue(app.frame.contains(control.frame), id)
       XCTAssertGreaterThanOrEqual(control.frame.minX, previousEdge - 1, id)
       // Frames can come back a hair under 44 (43.99999999999994) when the row sits at a fractional offset.
       XCTAssertGreaterThanOrEqual(control.frame.width, 44 - 0.01, id)
@@ -285,11 +292,9 @@ extension PolishUITests {
     let app = launch()
     openChat(app)
     let field = element(app, "composer-field")
-    let compact = element(app, "session-composer").frame.height
+    XCTAssertFalse(isBelowField(element(app, "composer-attach"), app), "one row until the field has the focus")
     focusComposer(app)
-    let last = element(app, "composer-keyboard-done")
-    XCTAssertTrue(last.waitUntilSettled())
-    XCTAssertGreaterThan(element(app, "session-composer").frame.height, compact, "focus opens the composer")
+    XCTAssertTrue(element(app, "composer-keyboard-done").waitUntilSettled())
     let ids = ["composer-attach", "session-model-chip", "composer-stop", "composer-keyboard-done"]
     func frames() -> [CGRect] {
       ids.map { element(app, $0).frame }
@@ -312,6 +317,26 @@ extension PolishUITests {
       XCTAssertEqual(field.frame.maxY, column.maxY, accuracy: 0.5, "the text grows upwards")
     }
     shot(app, "composer-long-draft")
+  }
+
+  /// Drags the draft back to its top and taps its first line, at fixed screen positions: looking the focused text
+  /// field up again between gestures can scroll its insertion point back into view before the tap reaches the earlier
+  /// line. Each drag holds still at its end, so the text view does not coast on while the tap lands.
+  private func tapFirstLineAfterScrollingToTheTop(_ field: XCUIElement, _ app: XCUIApplication) {
+    let frame = field.frame
+    let origin = app.coordinate(withNormalizedOffset: .zero)
+    func point(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+      origin.withOffset(CGVector(dx: frame.minX + x * frame.width, dy: frame.minY + y * frame.height))
+    }
+    for _ in 0 ..< 3 {
+      point(0.6, 0.16).press(
+        forDuration: 0.05,
+        thenDragTo: point(0.6, 0.90),
+        withVelocity: .slow,
+        thenHoldForDuration: 0.3
+      )
+    }
+    point(0.3, 0.09).tap()
   }
 
   private func assertSame(_ old: CGRect, _ new: CGRect, _ message: String) {
@@ -349,17 +374,7 @@ extension PolishUITests {
     field.typeText("!")
     let draft = "A\n" + wrapped + "\nC\nD\nE\nF\nG\nH\nI\nJ!"
     XCTAssertEqual(field.value as? String, draft)
-    // Drag and tap at fixed screen positions. Looking the focused text field up again between gestures
-    // can scroll its insertion point back into view before the tap reaches the earlier line.
-    let frame = field.frame
-    let origin = app.coordinate(withNormalizedOffset: .zero)
-    func point(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
-      origin.withOffset(CGVector(dx: frame.minX + x * frame.width, dy: frame.minY + y * frame.height))
-    }
-    for _ in 0 ..< 3 {
-      point(0.6, 0.16).press(forDuration: 0.05, thenDragTo: point(0.6, 0.90))
-    }
-    point(0.3, 0.09).tap()
+    tapFirstLineAfterScrollingToTheTop(field, app)
     app.typeText("1")
     let edited = field.value as? String ?? ""
     XCTAssertTrue(edited.components(separatedBy: "\n").first?.contains("1") == true, "Edited draft: \(edited)")

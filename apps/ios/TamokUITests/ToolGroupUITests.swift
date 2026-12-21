@@ -17,17 +17,22 @@ final class ToolGroupUITests: TimedUITestCase {
     header.tapWhenReady()
     let log = element(app, "transcript-tool-result-p10")
     XCTAssertTrue(log.waitForExistence(timeout: 5), "the group expands")
-    // A long output starts shortened. Show all of it, so the group is longer than the screen.
+    // A long output starts shortened. Show all of it, so the group is longer than the screen. The transcript runs on
+    // under the floating composer, where XCTest still calls the button hittable but a tap reaches the composer.
     let showAll = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Show full output'")).firstMatch
-    for _ in 0 ..< 4 where !showAll.waitUntilHittable(timeout: 2) {
+    let composerTop = element(app, "session-composer").frame.minY
+    let isClear = ElementReadiness.attempt(
+      4, until: showAll.waitUntilHittable(timeout: 2) && showAll.frame.maxY < composerTop
+    ) {
       transcript.swipeUp(velocity: .slow)
     }
+    XCTAssertTrue(isClear, "the button is above the composer")
     showAll.tapWhenReady()
     XCTAssertTrue(showAll.waitForNonExistence(timeout: 5), "the whole output shows")
 
     // Scroll into the long log: the header stays at the top while the content runs under it.
     let content = element(app, "transcript-tool-content-p9")
-    for _ in 0 ..< 4 where content.frame.minY >= header.frame.maxY - 1 {
+    ElementReadiness.attempt(4, until: content.frame.minY < header.frame.maxY - 1) {
       transcript.swipeUp(velocity: .slow)
     }
     XCTAssertTrue(header.waitUntilHittable(timeout: 5), "the header stays on screen")
@@ -143,7 +148,7 @@ final class ToolGroupUITests: TimedUITestCase {
   private func pauseFollowing(_ app: XCUIApplication, _ transcript: XCUIElement) {
     let start = transcript.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
     let end = start.withOffset(CGVector(dx: 0, dy: 90))
-    for _ in 0 ..< 3 where !element(app, "chat-to-bottom").waitUntilHittable(timeout: 3) {
+    ElementReadiness.attempt(3, until: element(app, "chat-to-bottom").waitUntilHittable(timeout: 3)) {
       start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
     }
   }

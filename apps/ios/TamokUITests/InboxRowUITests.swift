@@ -39,7 +39,7 @@ final class InboxRowUITests: TimedUITestCase {
     shot(app, "30-inbox-rows")
 
     let parser = element(app, "session-demo-parser")
-    for _ in 0 ..< 6 where !parser.isHittable {
+    ElementReadiness.attempt(6, until: parser.isHittable) {
       app.swipeUp()
     }
     XCTAssertEqual(element(app, "activity-demo-parser").label, "$ swift test --filter ConfigParserTests")

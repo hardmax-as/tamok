@@ -53,7 +53,7 @@ final class AppearanceUITests: TimedUITestCase {
   private func revealAppearance(_ option: String = "System", in app: XCUIApplication) {
     let button = app.segmentedControls["settings-appearance"].buttons[option]
     XCTAssertTrue(element(app, "settings-done").waitForExistence(timeout: 5))
-    for _ in 0 ..< 8 where !button.exists || !button.isHittable {
+    ElementReadiness.attempt(8, until: button.exists && button.isHittable) {
       app.collectionViews.firstMatch.swipeUp(velocity: .slow)
     }
   }

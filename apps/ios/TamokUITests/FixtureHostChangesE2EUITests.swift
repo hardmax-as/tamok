@@ -7,6 +7,9 @@ import XCTest
 @MainActor
 final class FixtureHostChangesE2EUITests: TimedUITestCase {
   private var host = FixtureHost.unset
+  /// How long the app itself waits for a commit or a push. A commit starts dozens of processes; on a hosted CI Mac with
+  /// a Simulator running each takes 0.5 to 1 s to start, and a whole commit took 7 to 37 s.
+  private let gitWrite: TimeInterval = 70
 
   override func setUp() async throws {
     continueAfterFailure = false
@@ -57,18 +60,21 @@ final class FixtureHostChangesE2EUITests: TimedUITestCase {
     dismissKeyboardTip(app)
     element(app, "commit-button").tap()
     // The host commits the stamps the phone saw and names the commit it made.
-    let result = NSPredicate(
-      format: "label BEGINSWITH %@ AND label ENDSWITH %@",
-      "Committed 2 files as ",
-      "one middleware"
-    )
-    let named = XCTNSPredicateExpectation(predicate: result, object: element(app, "changes-result"))
-    XCTAssertEqual(XCTWaiter().wait(for: [named], timeout: 10), .completed)
+    let result = element(app, "changes-result")
+    let refusal = element(app, "changes-error")
+    XCTAssertTrue(ElementReadiness.wait(timeout: gitWrite) { result.exists || refusal.exists }, "no answer")
+    XCTAssertFalse(refusal.exists, refusal.exists ? "refused: \(refusal.label)" : "")
+    XCTAssertTrue(result.label.hasPrefix("Committed 2 files as "), result.label)
+    XCTAssertTrue(result.label.hasSuffix("one middleware"), result.label)
     XCTAssertTrue(waitForLabel(element(app, "changes-dirty"), "1 changed file"))
     XCTAssertTrue(waitForLabel(element(app, "changes-upstream"), "2 ahead, 0 behind origin/feat/auth"))
     shot(app, "e2e-16-committed")
     element(app, "push-button").tap()
-    XCTAssertTrue(waitForLabel(element(app, "changes-upstream"), "0 ahead, 0 behind origin/feat/auth"))
+    XCTAssertTrue(waitForLabel(
+      element(app, "changes-upstream"),
+      "0 ahead, 0 behind origin/feat/auth",
+      timeout: gitWrite
+    ))
     shot(app, "e2e-17-pushed")
 
     let state = try await host.state()
@@ -158,7 +164,13 @@ final class FixtureHostChangesE2EUITests: TimedUITestCase {
   private func openChanges(_ app: XCUIApplication) {
     InboxUITestNavigation.openSession(app, "fixture:auth")
     app.buttons["Changes"].firstMatch.tap()
-    XCTAssertTrue(waitForLabel(element(app, "changes-dirty"), "3 changed files", timeout: 15))
+    let dirty = element(app, "changes-dirty")
+    let unavailable = element(app, "changes-unavailable")
+    XCTAssertTrue(
+      ElementReadiness.wait { dirty.exists },
+      "no changes. " + unavailable.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: ". ")
+    )
+    XCTAssertEqual(dirty.label, "3 changed files")
   }
 
   private func dismissKeyboardTip(_ app: XCUIApplication) {

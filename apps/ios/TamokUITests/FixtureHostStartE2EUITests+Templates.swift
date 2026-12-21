@@ -149,7 +149,7 @@ extension FixtureHostStartE2EUITests {
   /// presentation recorded "Activation point invalid".
   private func reveal(_ target: XCUIElement, in container: XCUIElement) {
     let keyboard = XCUIApplication().keyboards.firstMatch
-    for _ in 0 ..< 6 where !target.waitUntilHittable(timeout: 3) {
+    let reached = ElementReadiness.attempt(6, until: target.waitUntilHittable(timeout: 3)) {
       if keyboard.exists {
         let start = container.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.32))
         let end = container.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08))
@@ -158,7 +158,7 @@ extension FixtureHostStartE2EUITests {
         container.swipeUp()
       }
     }
-    XCTAssertTrue(target.waitUntilHittable())
+    XCTAssertTrue(reached || target.waitUntilHittable())
   }
 
   /// The start sheet's form, the list that `reveal` scrolls.

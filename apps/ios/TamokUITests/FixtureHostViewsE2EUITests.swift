@@ -204,7 +204,7 @@ final class FixtureHostViewsE2EUITests: TimedUITestCase {
   }
 
   private func scrollTo(_ target: XCUIElement, in app: XCUIApplication) {
-    for _ in 0 ..< 6 where !target.isHittable {
+    ElementReadiness.attempt(6, until: target.isHittable) {
       element(app, "inbox").swipeUp()
     }
   }
