@@ -57,9 +57,10 @@ struct RepositoryAttachmentModelTests {
       == "/Users/me/dev/app/attachments/a-very-long-design-name-that-differs-only-near-the-end-v1.png")
   }
 
-  /// Review 16: after a lost save reply the retry must name the same operation, so the host answers with the first
+  /// Review 16: after a lost save reply the repeated save must name the same operation, so the host answers with the
+  /// first
   /// result instead of colliding with the file it already wrote.
-  @Test func aRetriedSendNamesTheSameSaveOperation() async throws {
+  @Test func aRepeatedSaveNamesTheSameOperation() async throws {
     let store = HostStore()
     store.apply(.snapshot(seq: 1, sessions: [session(cwd: "/Users/me/dev/app")]))
     store.setConnection(.live)
@@ -71,8 +72,7 @@ struct RepositoryAttachmentModelTests {
     model.toggleRepository(id)
     model.draft = "Implement this"
     await model.send()
-    #expect(model.attachments.first?.id == id, "the file is back in the composer")
-    await model.send()
+    #expect(model.outbox.first?.state == .delivered, "the send repeats the save by itself")
     let operations = client.calls.compactMap { call -> String? in
       if case let .store(_, _, operation) = call {
         operation
@@ -81,6 +81,7 @@ struct RepositoryAttachmentModelTests {
       }
     }
     #expect(operations == [id.uuidString, id.uuidString])
+    #expect(client.uploadedBytes.count == 1, "only the save is repeated")
   }
 
   @Test func anOlderHostAdvertisingOnlyPathBasedSavesOffersNoDestination() {

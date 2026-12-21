@@ -42,14 +42,22 @@ Fifty balanced alternating-order rounds (**500 measurements total, 0 failures**,
 | **`tamok-host`** *(clean idle, 0 sessions)* | Native Swift | 1 | 5.0 (`4.98 ± 0.02`) | `4.9–5.0` | — | 0.86 % | 1.9 / s | 35/50 |
 | `tamok-host` *(live daemon, active sessions)* | Native Swift | 1 | 25.2 (`23.37 ± 0.70`) | `20.5–25.3` | — | 4.72 % | 15.3 / s | 38/50 |
 | SupaCode `0.11.6` *(disposable home)* | Native SwiftUI + `libghostty` | 1 | 83.1 (`83.09 ± 0.06`) | `83.0–83.2` | 0.0 | 0.18 % | 6.4 / s | 37/50 |
+| OpenCode Desktop `2.6.6` *(isolated XDG + home, 10 rounds)*² | Native Rust | 1 | 85.1 (`84.50 ± 1.85`) | `84.5–85.3` | 28.6 | 0.44 % | 13.3 / s | 7/10 |
 | Herdr `0.1.21` *(fresh empty workspace)*¹ | Native SwiftUI / Rust | 1 | 88.6 (`88.62 ± 0.04`) | `88.5–88.7` | 2.2 | 0.40 % | 9.3 / s | 34/50 |
 | cmux `0.65.2` *(default empty workspace)* | Native AppKit + `libghostty` | 2 | 243.6 (`243.14 ± 1.43`) | `238.0–246.9` | 0.0 | 3.12 % | 138.9 / s | 33/50 |
-| OpenCode Desktop `2.5.1` *(isolated XDG + home)* | Electron 44.9.1 | 5 | 256.4 (`257.86 ± 1.14`) | `255.1–259.8` | 32.6 | 1.34 % | 44.9 / s | 35/50 |
 | Paradev `2.0.16` *(clean `--user-data-dir`)* | Electron | 7 | 544.6 (`545.16 ± 0.91`) | `543.4–547.1` | 0.0 | 0.51 % | 103.8 / s | 25/50 |
 | Daintree `0.54.0` *(clean `--user-data-dir`)* | Electron | 8 | 604.2 (`603.24 ± 3.27`) | `598.1–607.9` | 8.6 | 1.55 % | 104.1 / s | 35/50 |
 | Orca `1.4.280` *(clean `--user-data-dir`)* | Electron | 7 | 870.9 (`869.16 ± 6.36`) | `852.6–889.0` | 18.7 | 17.60 % | 242.2 / s | 33/50 |
 
-**OpenCode Desktop:** OpenCode 2.6.0 replaced Electron with a native Rust app on 17 December 2026. These figures are for 2.5.1; the new app has not been measured. [OpenCode 2.6.0](https://opencode.ai/changelog/v2.6.0)
+² **OpenCode Desktop:** OpenCode 2.6.0 replaced Electron with a native Rust app on 17 December 2026, after the 50-round suite had measured 2.5.1. On 21 December, `2.6.6` was measured in ten rounds with the same runner, settle time and sample length, in alternating order with two controls. Both controls landed within 3 % of the 50-round figures. [OpenCode 2.6.0](https://opencode.ai/changelog/v2.6.0)
+
+| 10 rounds, 21 December 2026 | Procs | Median RAM excl. children (MiB, mean ± 95 % CI) | Range (MiB) | Children RAM (MiB) | Idle CPU (%) | Idle wakeups / s | Quiet rounds (`comparable`) |
+|---|---:|---:|---:|---:|---:|---:|:---:|
+| OpenCode Desktop `2.6.6` (Rust) | 1 | 85.1 (`84.50 ± 1.85`) | `80.2–89.2` | 28.6 | 0.44 % | 13.3 / s | 7/10 |
+| Control: OpenCode Desktop `2.5.1` (Electron) | 5 | 254.4 (`255.05 ± 3.51`) | `247.7–266.7` | 41.9 | 1.59 % | 40.2 / s | 6/10 |
+| Control: Tamok Workspace `0.3.1` | 1 | 47.4 (`47.42 ± 0.45`) | `46.4–48.3` | 0.0 | 0.04 % | 0.5 / s | 7/10 |
+
+In the 50-round suite of 17 December, OpenCode Desktop `2.5.1` had a median of 256.4 MiB (`257.86 ± 1.14`), plus 32.6 MiB in children.
 
 ¹ **Load invariance & caveat:** Filtering strictly to quiet `comparable: true` rounds (`load1m < 3.75`) shifts medians by less than 0.3 % (`Tamok Workspace 46.20`, `tamok-host 4.99`, `SupaCode 83.12`, `Herdr 88.61`, `cmux 242.83`, `OpenCode 255.99`, `Paradev 544.79`, `Daintree 606.19`, `Orca 873.83 MiB`). Combined idle Tamok full stack (Workspace + `tamok-host`) measured **51.2 MiB** across 2 processes (`71.4 MiB` with the live host watching active sessions). Clean-profile idle RAM captures baseline runtime overhead; see the 16-tab workload below for active multi-tab behavior.
 

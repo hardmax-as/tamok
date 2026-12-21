@@ -14,11 +14,14 @@ public extension HostConnection {
   /// Send for a live draft: the host completes the input line and presses Enter (after Esc when `interrupt`).
   /// `requestId`: the caller's ID for this message, kept across its attempts (TAM-182); a new one when nil.
   func submitLiveDraft(
-    _ draft: LiveDraft, typed: Bool, interrupt: Bool, sessionId: String, requestId: String? = nil
+    _ draft: LiveDraft, typed: Bool, interrupt: Bool, sessionId: String, requestId: String? = nil,
+    recipient: TextRecipient? = nil
   ) async throws(ConnectionError) {
     let id = requestId ?? Self.requestId()
     try await write(
-      .submitLiveDraft(requestId: id, sessionId: sessionId, draft: draft, typed: typed, interrupt: interrupt),
+      .submitLiveDraft(
+        requestId: id, sessionId: sessionId, draft: draft, typed: typed, interrupt: interrupt, recipient: recipient
+      ),
       id: id,
       pending: PendingWrite(
         id: id, sessionId: sessionId, kind: interrupt ? .interruptAndSend : .text, startedAt: now()

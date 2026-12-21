@@ -48,9 +48,10 @@ struct AttachmentModelTests {
     client.nextError = .timeout
     await model.send()
     #expect(client.calls == [.upload("a.jpg", 1, "s1")])
-    #expect(model.attachments.count == 1)
-    #expect(model.draft == "hi")
-    #expect(model.errorMessage == ConnectionError.timeout.message)
+    #expect(model.outbox.first?.files.count == 1 && model.outbox.first?.draft == "hi")
+    #expect(model.undecidedMessage?
+      .receiptRefusal == "The connection was lost during the upload. Retry continues where it stopped.")
+    #expect(model.attachments.isEmpty && model.draft.isEmpty && model.errorMessage == nil)
   }
 
   @Test func tooLargeAndTooManyFilesAreRefusedWhenPicked() {
@@ -222,7 +223,7 @@ private actor MultiChunkUploadTransport: HostTransport {
         await queue.push(.success(.attachmentStored(stored)))
       }
       await queue.push(.success(.writeResult(requestId: requestId, error: nil)))
-    case let .sendText(requestId, _, _):
+    case let .sendText(requestId, _, _, _):
       await queue.push(.success(.writeResult(requestId: requestId, error: nil)))
     default:
       break

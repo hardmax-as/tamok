@@ -98,14 +98,9 @@ extension SessionDetailModel {
     guard case let .server(wire) = error else { return }
     switch wire.noSessionInput {
     case true?:
-      // Text that appears under a running dictation would be sent along with it.
-      markNotSent(item, error, restoreDraft: !voiceDictating)
-      if item.state != .unconfirmed {
-        item.receiptRefusal = error.message
-      }
+      markNotSent(item, error)
     case false?:
       item.canCheckReceipt = false
-      item.files.removeAll()
       item.receiptRefusal = error.message
     case nil:
       item.unknownReceipts += 1

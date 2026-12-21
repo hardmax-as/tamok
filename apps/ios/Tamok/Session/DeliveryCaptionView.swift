@@ -8,6 +8,7 @@ struct DeliveryActions {
   var canSend = true
   var retry: (String) -> Void = { _ in }
   var sendAgain: (String) -> Void = { _ in }
+  var edit: (String) -> Void = { _ in }
   var dismiss: ((String) -> Void)?
 }
 
@@ -18,6 +19,7 @@ extension DeliveryActions {
       canSend: model.canDeliverNow,
       retry: { id in Task { await model.retry(id) } },
       sendAgain: { id in Task { await model.sendAgain(id) } },
+      edit: { id in model.editOutgoing(id) },
       dismiss: { id in model.dismissOutgoing(id) }
     )
   }
@@ -26,6 +28,8 @@ extension DeliveryActions {
 /// The outcome of a message in the user's terms. Every message ends as delivered, not sent, or impossible to confirm.
 nonisolated enum DeliveryOutcome: Equatable {
   case sending
+  /// "Uploading 2 of 4…"
+  case uploading(String)
   case stillSending
   case waitingToSend
   case delivered
@@ -34,8 +38,6 @@ nonisolated enum DeliveryOutcome: Equatable {
   /// The lookup waits for the connection.
   case waitingToCheck
   case notSent
-  /// Not sent because the agent's prompt changed first.
-  case promptChanged
   case unknown
 
   @MainActor
@@ -43,6 +45,8 @@ nonisolated enum DeliveryOutcome: Equatable {
     switch state {
     case .sending where !isLive:
       self = .waitingToSend
+    case .sending where message?.upload != nil:
+      self = .uploading(message?.upload?.status ?? "")
     case .sending:
       let age = message.map { now.timeIntervalSince($0.sentAt) } ?? 0
       self = age >= OutgoingMessage.slowSendDelay ? .stillSending : .sending
@@ -54,41 +58,49 @@ nonisolated enum DeliveryOutcome: Equatable {
       self = .unknown
     case .failed:
       self = .notSent
-    case .needsAttention:
-      self = .promptChanged
     }
   }
 
   var title: String {
     switch self {
     case .sending: "Sending…"
+    case let .uploading(status): status
     case .stillSending: "Still sending…"
     case .waitingToSend: "Waiting for connection…"
     case .delivered: "Delivered"
     case .checking: "Checking whether it arrived…"
     case .waitingToCheck: "Waiting for connection to check whether it arrived"
-    case .notSent, .promptChanged: "Not sent"
+    case .notSent: "Not sent"
     case .unknown: "Tamok can’t confirm this arrived"
     }
   }
 
-  /// The symbol before the title; nil shows progress.
-  var symbol: String? {
+  /// Something happens right now, so the symbol pulses.
+  var isWorking: Bool {
     switch self {
-    case .sending, .stillSending, .checking: nil
+    case .sending, .uploading, .stillSending, .checking: true
+    default: false
+    }
+  }
+
+  /// The symbol before the title.
+  var symbol: String {
+    switch self {
+    case .sending, .uploading, .stillSending: "arrow.up.circle.fill"
+    case .checking: "arrow.triangle.2.circlepath"
     case .waitingToSend, .waitingToCheck: "wifi.slash"
     case .delivered: "checkmark"
-    case .notSent, .promptChanged: "exclamationmark.circle.fill"
+    case .notSent: "exclamationmark.circle.fill"
     case .unknown: "questionmark.circle.fill"
     }
   }
 
   var identifier: String {
     switch self {
-    case .sending, .stillSending, .waitingToSend: "delivery-sending"
+    case .sending, .uploading, .stillSending, .waitingToSend: "delivery-sending"
     case .delivered: "delivery-delivered"
     case .checking, .waitingToCheck: "delivery-checking"
-    case .notSent, .promptChanged: "delivery-not-sent"
+    case .notSent: "delivery-not-sent"
     case .unknown: "delivery-unknown"
     }
   }
@@ -96,14 +108,14 @@ nonisolated enum DeliveryOutcome: Equatable {
   /// The user has to decide something.
   var isProblem: Bool {
     switch self {
-    case .notSent, .promptChanged, .unknown: true
+    case .notSent, .unknown: true
     default: false
     }
   }
 
   @MainActor var color: Color {
     switch self {
-    case .notSent, .promptChanged: Palette.failed
+    case .notSent: Palette.failed
     case .unknown: Palette.needsYou
     default: Palette.inkSecondary
     }
@@ -113,8 +125,6 @@ nonisolated enum DeliveryOutcome: Equatable {
     switch self {
     case .notSent:
       refusal ?? (isLive ? nil : "You can retry when the host is connected again.")
-    case .promptChanged:
-      refusal ?? "The agent’s prompt changed first. Review it before you send this."
     case .unknown:
       refusal ?? "Check the chat before you send it again."
     default:
@@ -174,6 +184,12 @@ struct DeliveryCaptionView: View {
       }
       .font(.hanken(outcome.isProblem ? .footnote : .caption, weight: outcome.isProblem ? .semibold : .medium))
       .foregroundStyle(outcome.color)
+      if case .uploading = outcome, let fraction = outgoing?.upload?.fraction {
+        ProgressView(value: min(max(fraction, 0), 1))
+          .tint(Palette.inkSecondary)
+          .frame(width: 140)
+          .accessibilityHidden(true)
+      }
       if let detail = outcome.detail(refusal: outgoing?.receiptRefusal, isLive: actions.isLive) {
         Text(verbatim: detail)
           .font(.hanken(.caption))
@@ -185,15 +201,11 @@ struct DeliveryCaptionView: View {
     .accessibilityIdentifier(outcome.identifier)
   }
 
-  @ViewBuilder
+  /// The pulse is a system symbol effect: it ends with the state, and iOS stops it while the row is off screen.
   private func mark(_ outcome: DeliveryOutcome) -> some View {
-    if let symbol = outcome.symbol {
-      Image(systemName: symbol).accessibilityHidden(true)
-    } else if reduceMotion {
-      Image(systemName: "arrow.triangle.2.circlepath").accessibilityHidden(true)
-    } else {
-      ProgressView().controlSize(.mini).accessibilityHidden(true)
-    }
+    Image(systemName: outcome.symbol)
+      .symbolEffect(.pulse, options: .repeat(.continuous), isActive: outcome.isWorking && !reduceMotion)
+      .accessibilityHidden(true)
   }
 
   @ViewBuilder
@@ -214,6 +226,10 @@ struct DeliveryCaptionView: View {
         .disabled(!actions.canSend)
         .accessibilityLabel("Retry sending message")
         .accessibilityIdentifier("delivery-retry")
+      DeliveryButton(title: "Edit", symbol: "pencil") { actions.edit(entryID) }
+        .accessibilityLabel("Edit message")
+        .accessibilityHint("Moves the text and files back to the message field.")
+        .accessibilityIdentifier("delivery-edit")
     } else if outcome == .unknown {
       DeliveryButton(title: "Send again", symbol: "arrow.clockwise") { confirmingSendAgain = true }
         .disabled(!actions.canSend)
@@ -263,6 +279,37 @@ struct DeliveryUpdates: ViewModifier {
     content
       .onChange(of: model.hostEntries, initial: true) { model.reconcile() }
       .onChange(of: model.store.liveID, initial: true) { model.resumeReceiptLookups() }
+  }
+}
+
+/// Above the controls in Terminal and Changes, where the message's bubble does not show: where to find a message that
+/// needs a decision.
+struct UnsentMessageBar: View {
+  let model: SessionDetailModel
+
+  var body: some View {
+    if model.mode != .chat, let message = model.undecidedMessage {
+      HStack(spacing: 8) {
+        Image(systemName: message.canRetry ? "exclamationmark.circle.fill" : "questionmark.circle.fill")
+          .foregroundStyle(message.canRetry ? Palette.failed : Palette.needsYou)
+          .accessibilityHidden(true)
+        Text(message.canRetry ? "A message was not sent" : "Tamok can’t confirm a message arrived")
+          .foregroundStyle(Palette.ink)
+          .frame(maxWidth: .infinity, alignment: .leading)
+        Button("Show", action: model.openApprovalInChat)
+          .fontWeight(.semibold)
+          .foregroundStyle(Palette.ink)
+          .frame(minWidth: 44, minHeight: 44)
+          .contentShape(.rect)
+          .accessibilityHint("Opens the message in Chat.")
+          .accessibilityIdentifier("delivery-show-unsent")
+      }
+      .font(.hanken(.footnote))
+      .buttonStyle(.plain)
+      .padding(.horizontal, 14)
+      .cardBackground(radius: 12)
+      .accessibilityElement(children: .contain)
+    }
   }
 }
 

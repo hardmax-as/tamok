@@ -77,14 +77,15 @@ struct SessionViewModelTests {
     #expect(client.calls.isEmpty)
   }
 
-  @Test func failedInterruptKeepsTheDraftAndExplains() async {
+  @Test func failedInterruptKeepsTheTextInItsBubbleAndExplains() async {
     let harness = make()
     let model = harness.model, client = harness.client
     client.nextError = .notConnected
     model.draft = "important"
     await model.stop()
-    #expect(model.draft == "important")
-    #expect(model.errorMessage == ConnectionError.notConnected.message)
+    #expect(model.outbox.first?.draft == "important")
+    #expect(model.undecidedMessage?.receiptRefusal == ConnectionError.notConnected.message)
+    #expect(model.draft.isEmpty && model.errorMessage == nil)
   }
 
   // MARK: Follow the bottom (TAM-40)

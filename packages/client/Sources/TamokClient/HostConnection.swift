@@ -9,11 +9,11 @@ public actor HostConnection {
   let store: HostStore
   public private(set) var terminalWindow: UUID?
   private let wantsTerminal: Bool
-  private let wantsSizeControl: Bool
+  let wantsSizeControl: Bool
   private let wantsAgentMarks: Bool
-  private var sizeClaim: UInt64 = 0
-  private var sizeRequestNumber: UInt64 = 0
-  private var sizeEpoch: UUID?
+  var sizeClaim: UInt64 = 0
+  var sizeRequestNumber: UInt64 = 0
+  var sizeEpoch: UUID?
   private let deviceId: String
   private let makeTransport: TransportFactory
   let configuration: Configuration
@@ -56,6 +56,8 @@ public actor HostConnection {
   var historyRequest: String?
   var historyReply: ServerFrame?
   var inFlight: Set<String> = []
+  /// Unfinished uploads by the caller's file ID (HostConnection+Attachments).
+  var uploads: [String: UploadProgress] = [:]
   private var waiting: [String: CheckedContinuation<Result<Void, ConnectionError>, Never>] = [:]
   private var early: [String: Result<Void, ConnectionError>] = [:]
   private var timeouts: [String: Task<Void, Never>] = [:]
@@ -316,24 +318,6 @@ extension HostConnection {
 // MARK: - Writes (only ever called from a user's tap)
 
 public extension HostConnection {
-  func nextSizeOwner(epoch: UUID, pane: UUID) -> SizeOwner {
-    sizeClaim += 1
-    return SizeOwner(epoch: epoch, pane: pane, claim: sizeClaim)
-  }
-
-  func sizeControl(_ action: SizeAction, owner: SizeOwner, sessionId: String) async throws(ConnectionError) {
-    guard wantsSizeControl, sizeEpoch == owner.epoch else {
-      throw .server(WireError(code: .stalePrompt, message: "Size control expired. Take control again."))
-    }
-    sizeRequestNumber += 1
-    let id = String(sizeRequestNumber)
-    try await write(
-      .sizeControl(requestId: id, sessionId: sessionId, owner: owner, action: action),
-      id: id,
-      pending: nil
-    )
-  }
-
   /// Sends `frame` and waits for the `writeResult` of `id`. `pending` is shown in the store while it runs
   /// (session writes only). `extraTimeout` extends the request timeout for writes the host takes time over.
   internal func write(

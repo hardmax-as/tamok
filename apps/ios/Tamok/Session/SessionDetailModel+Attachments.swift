@@ -16,6 +16,8 @@ struct PendingAttachment: Identifiable, Equatable {
   /// The session's folder when the user chose to save it there. The host refuses the save once the session is in
   /// another folder.
   var repositoryTarget: RepositoryAttachmentTarget?
+  /// Set once the host has the file (SessionDetailModel+Uploads.swift).
+  var stored: StoredUpload?
   var repositoryFolder: String? {
     repositoryTarget?.folder
   }
@@ -106,6 +108,7 @@ extension SessionDetailModel {
   /// "Save in the repository" on one chip: the chip then shows the exact path; a second tap keeps it on the host.
   func toggleRepository(_ id: UUID) {
     guard let index = attachments.firstIndex(where: { $0.id == id }) else { return }
+    attachments[index].stored?.inRepository = nil
     if attachments[index].repositoryTarget != nil {
       attachments[index].repositoryPath = nil
       attachments[index].repositoryTarget = nil

@@ -54,29 +54,51 @@ extension HostStore {
 public extension HostConnection {
   nonisolated static let maxAttachmentUploadAttempts = 3
   nonisolated static let attachmentChunkExtraTimeout: Duration = .seconds(20)
-  nonisolated static let attachmentReconnectWait: Duration = .seconds(8)
+  nonisolated static let attachmentReconnectWait: Duration = .seconds(30)
 
   /// Uploads one attached file in chunks, each after the previous one's `writeResult`, and returns where the host
   /// stored it. Only from the composer's Send tap. `progress` gets the fraction sent after each chunk.
-  /// Retries transient socket drops cleanly with a fresh `uploadId` because staging a file writes no session input.
+  ///
+  /// A dropped connection continues after the last confirmed chunk, which writes no session input. So does a later
+  /// call with the same `uploadId`, the caller's ID for the file. A host that no longer has the first part gets it
+  /// again.
   func uploadAttachment(
     name: String,
     data: Data,
     sessionId: String,
+    uploadId: String? = nil,
     progress: (@Sendable (Double) async -> Void)? = nil
   ) async throws(ConnectionError) -> StoredAttachment {
     guard !data.isEmpty, data.count <= WireLimits.maxAttachmentBytes else {
       throw .server(WireError(code: .tooLarge, message: AttachmentRules.tooLargeMessage))
     }
-    let cleanName = String(name.prefix(WireLimits.maxAttachmentNameCharacters))
-    for attempt in 1 ... Self.maxAttachmentUploadAttempts {
+    let file = UploadFile(
+      key: uploadId ?? Self.requestId(), name: String(name.prefix(WireLimits.maxAttachmentNameCharacters)),
+      data: data, sessionId: sessionId
+    )
+    // Nobody can continue an upload without an ID of its own once this call ends.
+    defer {
+      if uploadId == nil {
+        uploads[file.key] = nil
+      }
+    }
+    var failures = 0
+    while true {
       let attemptLiveID = liveID
+      let earlier = uploads[file.key]
+      let upload = earlier ?? UploadProgress(wireId: Self.requestId())
+      uploads[file.key] = upload
       do {
-        return try await uploadAttachmentOnce(name: cleanName, data: data, sessionId: sessionId, progress: progress)
+        return try await sendChunks(of: file, from: upload, progress: progress)
       } catch {
-        guard Self.isTransientUploadError(error),
-              attempt < Self.maxAttachmentUploadAttempts,
-              running,
+        if earlier != nil, case let .server(wire) = error, wire.code == .refused {
+          // The host no longer has the first part, or it is an older one that refuses a chunk it already has.
+          // The next attempt has an ID of its own, so a refusal of that one is final.
+          continue
+        }
+        // A slow link that still gets chunks through may drop any number of times.
+        failures = (uploads[file.key]?.confirmed ?? 0) > upload.confirmed ? 1 : failures + 1
+        guard Self.isTransientUploadError(error), failures < Self.maxAttachmentUploadAttempts, running,
               !Task.isCancelled
         else {
           throw error
@@ -89,39 +111,82 @@ public extension HostConnection {
         }
       }
     }
-    throw .notConnected
   }
 
-  private func uploadAttachmentOnce(
-    name: String,
-    data: Data,
-    sessionId: String,
-    progress: (@Sendable (Double) async -> Void)?
+  /// An upload the host has not finished: its ID on the wire, and how many bytes the host confirmed.
+  internal nonisolated struct UploadProgress {
+    var wireId: String
+    var confirmed = 0
+  }
+
+  private nonisolated struct UploadFile {
+    let key: String
+    let name: String
+    let data: Data
+    let sessionId: String
+  }
+
+  private func sendChunks(
+    of file: UploadFile, from upload: UploadProgress, progress: (@Sendable (Double) async -> Void)?
   ) async throws(ConnectionError) -> StoredAttachment {
-    let uploadId = Self.requestId()
-    var offset = 0
+    let data = file.data
+    var offset = upload.confirmed
     while true {
+      guard !Task.isCancelled else { throw .notConnected }
       let end = min(offset + WireLimits.attachmentChunkBytes, data.count)
       let chunk = AttachmentChunk(
-        uploadId: uploadId, name: name, totalBytes: data.count, offset: offset,
+        uploadId: upload.wireId, name: file.name, totalBytes: data.count, offset: offset,
         data: data.subdata(in: offset ..< end), isLast: end == data.count
       )
       let id = Self.requestId()
-      try await write(
-        .uploadAttachment(requestId: id, sessionId: sessionId, chunk: chunk),
-        id: id,
-        pending: nil,
-        extraTimeout: Self.attachmentChunkExtraTimeout
-      )
-      await progress?(Double(end) / Double(data.count))
+      do {
+        try await write(
+          .uploadAttachment(requestId: id, sessionId: file.sessionId, chunk: chunk),
+          id: id,
+          pending: nil,
+          extraTimeout: Self.attachmentChunkExtraTimeout
+        )
+      } catch {
+        if case .server = error {
+          // The host drops an upload it refuses.
+          uploads[file.key] = nil
+        }
+        throw error
+      }
       if chunk.isLast {
-        guard case let .attachmentStored(stored)? = await store.takeFileReply(id), stored.sessionId == sessionId else {
+        uploads[file.key] = nil
+        await progress?(1)
+        guard case let .attachmentStored(stored)? = await store.takeFileReply(id),
+              stored.sessionId == file.sessionId
+        else {
           throw .server(WireError(code: .adapterFailed, message: "The host did not say where it stored the file."))
         }
         return stored
       }
+      uploads[file.key]?.confirmed = end
+      await progress?(Double(end) / Double(data.count))
       offset = end
     }
+  }
+
+  /// Whether the host still has a file it stored earlier, by reading its last byte. The host deletes attachments after
+  /// a while; a file it no longer serves counts as gone.
+  func hasAttachment(_ file: StoredAttachment) async throws(ConnectionError) -> Bool {
+    let isText = file.kind == .text || file.kind == .markdown
+    let served = isText ? min(file.byteCount, WireLimits.maxTextPreviewBytes) : file.byteCount
+    guard served > 0 else { return false }
+    let id = Self.requestId()
+    let request = FileReadRequest(path: file.path, offset: served - 1)
+    do {
+      try await write(.readFile(requestId: id, sessionId: file.sessionId, request: request), id: id, pending: nil)
+    } catch {
+      if case .server = error {
+        return false
+      }
+      throw error
+    }
+    guard case let .fileContent(content)? = await store.takeFileReply(id) else { return false }
+    return content.totalBytes == served
   }
 
   private nonisolated static func isTransientUploadError(_ error: ConnectionError) -> Bool {

@@ -85,7 +85,7 @@ struct HostConnectionTests {
     #expect(await eventually { store.pendingWrites.count == 2 })
     let requestIds = await transport.sent.compactMap { frame -> (String, Bool)? in
       switch frame {
-      case let .sendText(id, _, _): (id, true)
+      case let .sendText(id, _, _, _): (id, true)
       case let .sendKey(id, _, _, _): (id, false)
       default: nil
       }

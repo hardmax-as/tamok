@@ -146,15 +146,15 @@ extension SessionDetailModel {
     (liveDraft.submission(text: text, instance: session?.terminalInstance ?? UUID()), liveDraft.mayHaveTyped)
   }
 
-  /// Send for the live draft: the host completes the input line and presses Enter. `requestId` is the message's,
+  /// Send for the live draft: the host completes the input line and presses Enter. The request's ID is
   /// kept across attempts (TAM-182).
   func submitLiveDraft(
-    _ submission: LiveDraft, typed: Bool, interrupt: Bool, requestId: String
+    _ submission: LiveDraft, typed: Bool, interrupt: Bool, request: ComposerRequest
   ) async throws(ConnectionError) {
     guard let client else { throw .notConnected }
     do {
       try await client.submitLiveDraft(
-        submission, typed: typed, interrupt: interrupt, sessionId: sessionId, requestId: requestId
+        submission, typed: typed, interrupt: interrupt, sessionId: sessionId, request: request
       )
     } catch {
       if case let .server(wire) = error, wire.code == .stalePrompt {
