@@ -147,7 +147,8 @@ struct ComposerView: View {
       HStack(spacing: 0) {
         modelChip
       }
-      buttons
+      // A button that joins while the composer opens rides along with the row instead of waiting where the row ends.
+      buttons.geometryGroup()
     }
   }
 
