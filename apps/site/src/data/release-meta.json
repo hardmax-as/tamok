@@ -1,4 +1,9 @@
 {
+  "workspace-0.3.6": {
+    "date": "2026-12-21",
+    "title": "Safer Messages from the Phone, Resumed Uploads & Guarded Model Switches",
+    "summary": "The Mac checks that the same agent and conversation is still there as it types a message from the phone, uploads continue after a dropped connection, and model switches are refused when the input line already has text."
+  },
   "workspace-0.3.5": {
     "date": "2026-12-21",
     "title": "Drag Tabs by Title, Live External rosta Sessions & Reattach After Heavy Redraw",
@@ -178,6 +183,11 @@
     "date": "2026-12-06",
     "title": "Initial Tamok Workspace Preview & Sparkle Updates",
     "summary": "First preview release bundling tamok-host with Local Host Setup, Tailscale pairing, and automatic Sparkle update checks."
+  },
+  "iphone-1.0.8": {
+    "date": "2026-12-21",
+    "title": "Delivery Status, Background Sending, a Steadier Composer & File Previews",
+    "summary": "See whether every message reached the agent, keep photos and files uploading after you leave the app, write in a composer that stays still, preview files before you send them, filter the inbox to active sessions, and get a Retry that answers."
   },
   "iphone-1.0.7": {
     "date": "2026-12-19",

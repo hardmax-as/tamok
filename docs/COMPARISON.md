@@ -2,7 +2,7 @@
 
 A developer can use all three layers in one session. On a Mac, Tamok Workspace opens the terminal, rosta (or zmx) keeps the shell alive and the paired iPhone shows the agent's conversation. Changing the phone app, the keeper or the desktop workspace answers a different question.
 
-The Tamok entries describe behavior on Workspace `0.3.4` (Universal2 macOS) and Tamok for iPhone `1.0.7`. The other entries describe the projects' own documentation, store listings and, for open-source projects, their source code, checked on 3 December 2026, with Pane, CodeAgentSwarm, Parallel Code and cmux added on 5 December 2026. [Cell sources](#cell-sources) lists the source behind each entry. Corrections and updates are welcome via GitHub Issues or pull requests.
+The Tamok entries describe behavior on Workspace `0.3.6` (Universal2 macOS) and Tamok for iPhone `1.0.8`. The other entries describe the projects' own documentation, store listings and, for open-source projects, their source code, checked on 3 December 2026, with Pane, CodeAgentSwarm, Parallel Code and cmux added on 5 December 2026. [Cell sources](#cell-sources) lists the source behind each entry. Corrections and updates are welcome via GitHub Issues or pull requests.
 
 ## Which Sessions Can I Reach From My Phone?
 

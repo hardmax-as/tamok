@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.0.8
+
+- Added a delivery status to every message you send. **Delivered** shows with a quiet check mark, and when an answer is lost on a bad network the app looks it up by itself once the Mac is back. A message that was not sent gives the reason with **Retry**, **Edit** and **Dismiss**, and Dismiss can be undone. When nobody can say whether it arrived, Tamok tells you that instead of guessing, and warns before you send it again. It never resends without a tap.
+- Added sending in the background: a message with photos or files keeps uploading after you leave the app, with iOS's own progress view where the system allows it. Retry reuses the files the Mac already has, and an upload that dropped continues where it stopped. Progress and failures show in one place, the message's own bubble.
 - Added an **Active** filter to the inbox, like Tamok Workspace's sidebar: a green dot and the live number of sessions that are working or need you (or whose subagents are still at work). One tap shows only those sessions in every grouping, with pinning, parking and search; **Clear** shows every session again. The choice is remembered on the device.
 - Fixed VoiceOver in Chat: messages now speak their text and then their time. Before, only the time was read.
 - VoiceOver now says which agent an inbox session runs, together with its model. Since 1.0.6 only the icon showed it.
@@ -11,6 +15,8 @@
 - When the phone is unpaired from a Mac while connected, it asks you to pair again at once. Before, a message or tap in progress could end with "Connection problem: closed (1008: device unpaired)".
 - The chat composer opens once, when you tap the field, and then stays still: the text has the full width on top, with `+`, the model and the buttons in fixed places below. Neither a longer text nor the agent starting or stopping moves them any more, and the placeholder is no longer cut off by the model name.
 - Tap a file in the composer to preview it before you send it: photos with zoom, PDFs and text. Swipe between the files; closing the preview brings back the draft and the keyboard. The remove button is now a full-size target.
+- Fixed "This prompt was already answered or has changed on the Mac" on ordinary messages sent as you left the app: the phone refused them itself. With Workspace 0.3.6 the Mac now checks, as it types, that the same agent and conversation is still there.
+- Fixed the app staying on the old connection for up to a minute after the iPhone moved between Wi-Fi and mobile data, when that connection answered late.
 
 ## 1.0.7
 

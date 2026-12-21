@@ -1,6 +1,6 @@
 ---
 import icon from "../../../ios/Tamok/Assets.xcassets/AppIcon.appiconset/icon-1024.png?url";
-import ogNight from "../assets/night.webp?url";
+import shareImage from "../assets/share.jpg?url";
 import "../site.css";
 import "../docs.css";
 import DocsTopbar from "../components/DocsTopbar.astro";
@@ -15,7 +15,7 @@ interface Props {
 const { title, description, canonicalPath } = Astro.props;
 const siteOrigin = Astro.site ?? new URL("https://tamok.dev");
 const canonicalUrl = new URL(canonicalPath, siteOrigin).href;
-const ogImageUrl = new URL(ogNight, siteOrigin).href;
+const ogImageUrl = new URL(shareImage, siteOrigin).href;
 ---
 
 <!doctype html>
@@ -32,6 +32,8 @@ const ogImageUrl = new URL(ogNight, siteOrigin).href;
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
