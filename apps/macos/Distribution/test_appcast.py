@@ -1,6 +1,7 @@
 """Exercise the local release staging step with a fixture generator and no signing credentials."""
 
 from pathlib import Path
+import re
 import runpy
 import tempfile
 import unittest
@@ -71,6 +72,26 @@ class AppcastTests(unittest.TestCase):
         self.assertIn('<a href="https://github.com/jane-doe">@jane-doe</a>', notes)
         self.assertIn("dev@example.com", notes)
         self.assertNotIn("https://github.com/example", notes)
+
+    def test_release_notes_show_markdown_as_text_styles(self):
+        notes = appcast["release_notes"](
+            "## 1\n- No manual **Refresh** after `rosta new <name>`: `**kept** @here` "
+            "([#2](https://github.com/hardmax-as/tamok/pull/2) by @octocat). 2 ** 3 < 9 & [x](javascript:a), "
+            "**Settings (`⌘,`)**, *soon*\n", "1",
+        )
+        self.assertIn("<strong>Settings (<code>⌘,</code>)</strong>, <em>soon</em>", notes)
+        self.assertIn("<strong>Refresh</strong>", notes)
+        self.assertIn("<code>rosta new &lt;name&gt;</code>", notes)
+        self.assertIn("<code>**kept** @here</code>", notes)
+        self.assertIn('<a href="https://github.com/hardmax-as/tamok/pull/2">#2</a>', notes)
+        self.assertIn('by <a href="https://github.com/octocat">@octocat</a>', notes)
+        self.assertIn("2 ** 3 &lt; 9 &amp; [x](javascript:a)", notes)
+
+    def test_every_published_section_renders_without_markdown_marks(self):
+        changelog = (Path(__file__).resolve().parents[1] / "CHANGELOG.md").read_text()
+        for version in re.findall(r"^## ([0-9.]+)$", changelog, flags=re.MULTILINE):
+            text = re.sub(r"<code>.*?</code>", "", appcast["release_notes"](changelog, version))
+            self.assertNotRegex(text, r"\*\*|`", version)
 
 
 class SparkleToolsTests(unittest.TestCase):
