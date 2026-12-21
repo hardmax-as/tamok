@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Model and effort switches from the phone are refused when the terminal's input line already has text in it, instead of sending the command as a message. This covers Claude Code and Codex.
+- Model and effort switches from the phone are refused when the terminal's input line already has text in it, instead of sending the command as a message. This covers Claude Code and Codex. Codex sessions in cmux can no longer switch from the phone, because cmux does not show whether the line is empty; switch in the terminal there.
 
 ## 0.3.5
 
