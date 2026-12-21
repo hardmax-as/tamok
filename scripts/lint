@@ -19,6 +19,7 @@ scripts/check-cbom
 /usr/bin/python3 -I scripts/tests/test_cbom.py
 /usr/bin/python3 -I scripts/tests/test_scope.py
 /usr/bin/python3 -I scripts/tests/test_package.py
+/usr/bin/python3 -I scripts/tests/test_xcresult_failures.py
 /usr/bin/python3 -I scripts/generate-third-party-notices --check
 /usr/bin/python3 -I scripts/tests/test_third_party_notices.py
 cmp -s docs/CLAUDE.md AGENTS.md || { echo "lint: AGENTS.md differs from docs/CLAUDE.md (cp docs/CLAUDE.md AGENTS.md)" >&2; exit 1; }
