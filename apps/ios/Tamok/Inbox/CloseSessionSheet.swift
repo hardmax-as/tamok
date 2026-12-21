@@ -32,10 +32,7 @@ struct CloseSessionSheet: View {
   }
 
   static func isActive(_ state: SessionState) -> Bool {
-    switch state {
-    case .working, .needsYou: true
-    case .idle, .done, .failed, .unknown: false
-    }
+    InboxActivity.isActive(state)
   }
 
   private var session: SessionSummary {

@@ -235,8 +235,8 @@ public enum SSHTunnelRunner {
     _ command: SSHTunnelCommand,
     output: (String) -> Void = { print($0) },
     locateSSH: (() -> String?)? = nil,
-    launch: ((String, [String]) throws -> Int32)? = nil
-  ) throws -> Int32 {
+    launch: ((String, [String]) async throws -> Int32)? = nil
+  ) async throws -> Int32 {
     if command.printOnly {
       output(command.spec.commandLine)
       return 0
@@ -248,7 +248,7 @@ public enum SSHTunnelRunner {
       throw SSHTunnelError.sshUnavailable
     }
     let execute = launch ?? runProcess
-    return try execute(executable, command.spec.arguments)
+    return try await execute(executable, command.spec.arguments)
   }
 
   private static func parsePort(option: String, value: String?) throws -> Int {
@@ -257,12 +257,11 @@ public enum SSHTunnelRunner {
     return number
   }
 
-  private static func runProcess(_ executable: String, _ arguments: [String]) throws -> Int32 {
+  /// ssh shares the terminal, and the tunnel lasts until ssh exits or the person stops it, so the wait has no deadline.
+  private static func runProcess(_ executable: String, _ arguments: [String]) async throws -> Int32 {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: executable)
     process.arguments = arguments
-    try process.run()
-    process.waitUntilExit()
-    return process.terminationStatus
+    return try await ChildProcess.launch(process).exitStatus(timeout: nil)
   }
 }

@@ -20,7 +20,7 @@ rosta attach my-session
 
 Listing reads the first status row from each available keeper. A shell without a status report appears with its session name, agent `terminal` and state `unknown`. History prints the retained plain text oldest first, including the current primary grid when available. Both commands work while another viewer controls the session. [Read-only and multi-page tests](rosta_test.py)
 
-The local attach request is `01 4c cols rows`. A keeper that grants it replies `01 47 00 00`, then streams the existing live screen format. A busy keeper replies `01 42 00 00` and closes. The granted client uses the existing `I` and `R` frames until disconnect. Attach requires a keeper built with this request. Older running sessions still support listing and, if they expose `history.v1`, history. [Keeper frame handler](keeper.zig) · [Grant tests](managed_test.py)
+The local attach request is `01 4c cols rows`. A keeper that grants it replies `01 47 00 00`, then streams the existing live screen format. A busy keeper replies `01 42 00 00` and closes. The granted client uses the existing `I` and `R` frames until disconnect. A program busy redrawing reads no input, so the PTY can have no room for an `I` byte. The keeper then holds that one byte and reads nothing more from the controller until the PTY takes it, so the controller stays attached and its input keeps its order in the bounded socket buffer (`Shell.test_input_while_the_child_does_not_read_keeps_the_controller`). Other input (`C`, `R`, `J`) waits behind the held byte. A zero-length write on each turn shows whether the waiting controller hung up, so a new attach is not refused behind a dead one (`Shell.test_a_controller_that_hangs_up_behind_a_held_key_frees_control`). When `rosta detach` (`X`) releases a terminal attach, the keeper drops that viewer's unsent output and ends its stream with `ESC ] 7502 ; released BEL`, which terminals ignore. It closes the connection once that is out, or after a second, so Tamok Workspace stays detached instead of reattaching (`Shell.test_raw_send_display_print_and_detach_frames`, `Shell.test_a_released_controller_gets_the_trailer_even_while_backed_up`). A screen viewer that falls a full 64 KiB output queue behind is still dropped, and a new attach gets the current grid (`Shell.test_a_stalled_controller_is_dropped_and_a_new_attach_repaints_the_screen`). Tamok Workspace reattaches then. Attach requires a keeper built with this request. Older running sessions still support listing and, if they expose `history.v1`, history. [Keeper frame handler](keeper.zig) · [Grant tests](managed_test.py)
 
 ## Start and reattach to a disposable shell (Zig only)
 
@@ -307,12 +307,13 @@ Use `compare.py swift --smoke` for a four-key functional check. A full echo run 
 - 4–14 viewer connections, each with a role: screen, terminal attach (`L`), watch, one-shot grid, keyboard grant, paste, status or an invalid frame;
 - PTY output with colours, cursor moves, wide and combining characters, terminal queries the keeper must answer, and sometimes a burst larger than a viewer's 64 KiB queue.
 
-Until 600 simulated milliseconds, reads and writes are partial, sockets return `EAGAIN`, readers are slow or stalled, and connections close abruptly. After that the faults stop, and a fresh connection must get the keyboard and deliver its turn.
+Until 600 simulated milliseconds, reads and writes are partial, sockets return `EAGAIN`, readers are slow or stalled, the PTY sometimes has no room for a screen keystroke, and connections close abruptly. After that the faults stop, and a fresh connection must get the keyboard and deliver its turn.
 
 A model of the protocol predicts every byte each viewer must receive. A second libghostty-vt terminal fed the same output supplies the screens. It is set up like the keeper's terminal: it tracks the first active row, as the keeper's history does, because libghostty grows a grid with a tracked row differently, and it reflows the primary screen with its scrollback limits lifted. The model never asks the keeper who owns input or which bytes a viewer is owed. After every event the simulator checks:
 
 - no viewer receives a byte out of order or twice, and the keeper's queue for a viewer holds exactly the bytes still owed;
 - at most one viewer holds input, and only that live viewer's bytes reach the PTY;
+- a keystroke the PTY had no room for reaches it before anything else from its owner, and the keeper reads nothing more from that owner meanwhile;
 - buffers stay within their bounds;
 - the keeper closes a connection only for a reason the model allows;
 - once the faults stop, every connected viewer receives everything, and the last keyboard turn arrives.

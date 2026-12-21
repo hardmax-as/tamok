@@ -24,7 +24,10 @@ struct InboxNavigationSnapshotTests {
       InboxExpandedHeader(progress: 0) {
         ConnectionBanner(state: .live, hostName: host, isDemo: false, retry: {})
       }
-      InboxControls(mode: .constant(.folder), sort: .constant(.defaultOrder), collapseAll: {}, expandAll: {})
+      InboxControls(
+        mode: .constant(.folder), sort: .constant(.defaultOrder), collapseAll: {}, expandAll: {},
+        activeFilter: (.constant(false), 12)
+      )
     }
     .environment(\._accessibilityReduceMotion, true)
     .tint(Palette.ink)
@@ -33,7 +36,24 @@ struct InboxNavigationSnapshotTests {
     .background(Palette.page)
     TamokSnapshot.assert(
       expanded, named: "at-top-\(name)", appearance: appearance, size: size,
-      height: size.isAccessibilitySize ? 340 : 235
+      height: size.isAccessibilitySize ? 410 : 280
     )
+  }
+
+  /// The Active filter off and on (with Clear), in both themes, at the default and an accessibility text size.
+  @Test(arguments: TamokSnapshot.Appearance.allCases, [DynamicTypeSize.large, .accessibility3])
+  func activeFilter(appearance: TamokSnapshot.Appearance, size: DynamicTypeSize) {
+    let name = "\(appearance.rawValue)-\(TamokSnapshot.name(size))"
+    for isOn in [false, true] {
+      let bar = InboxActiveFilterBar(isOn: .constant(isOn), activeCount: 12)
+        .environment(\._accessibilityReduceMotion, true)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Palette.page)
+      TamokSnapshot.assert(
+        bar, named: "\(isOn ? "on" : "off")-\(name)", appearance: appearance, size: size,
+        height: size.isAccessibilitySize ? 110 : 64
+      )
+    }
   }
 }

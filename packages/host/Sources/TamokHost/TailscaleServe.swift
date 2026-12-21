@@ -193,52 +193,47 @@ struct TailscaleCLI: Equatable {
     }
   }
 
-  func process(_ arguments: [String]) -> Process {
-    let process = Process()
-    process.executableURL = URL(fileURLWithPath: executable)
-    process.arguments = prefix + arguments
-    if prefix.isEmpty {
-      process.environment = ProcessInfo.processInfo.environment.merging(["TAILSCALE_BE_CLI": "1"]) { _, new in new }
-    }
-    return process
+  /// How long one command may run. `tailscale` answers from the local daemon in well under a second, but `serve`
+  /// can wait for HTTPS to be enabled in the admin console, and a stuck daemon would otherwise hold the command.
+  static let timeout = Duration.seconds(30)
+
+  func request(_ arguments: [String]) -> CommandRequest {
+    CommandRequest(
+      executable, prefix + arguments, timeout: Self.timeout, maxOutputBytes: 8 << 20,
+      environment: prefix.isEmpty ? ["TAILSCALE_BE_CLI": "1"] : [:]
+    )
   }
 
-  /// Standard output of a command that exited 0, or nil. Standard error is discarded.
-  func read(_ arguments: [String]) -> Data? {
-    let process = process(arguments)
-    let pipe = Pipe()
-    process.standardOutput = pipe
-    process.standardError = FileHandle.nullDevice
-    guard (try? process.run()) != nil else { return nil }
-    let data = pipe.fileHandleForReading.readDataToEndOfFile()
-    process.waitUntilExit()
-    return process.terminationStatus == 0 ? data : nil
+  /// Standard output of a command that exited 0 within `timeout`, or nil. Standard error is discarded.
+  func read(_ arguments: [String]) async -> Data? {
+    guard let result = try? await ProcessCommandRunner().run(request(arguments)), result.status == 0 else { return nil }
+    return result.stdout
   }
 }
 
 /// What `serve-route` and `pair` need from Tailscale. Tests replace the CLI.
 struct Tailscale {
-  var read: ([String]) -> Data?
-  var run: ([String]) -> Bool
+  var read: ([String]) async -> Data?
+  var run: ([String]) async -> Bool
 
-  init(read: @escaping ([String]) -> Data?, run: @escaping ([String]) -> Bool) {
+  init(read: @escaping ([String]) async -> Data?, run: @escaping ([String]) async -> Bool) {
     self.read = read
     self.run = run
   }
 
   init(cli: TailscaleCLI) {
     read = cli.read
-    run = { cli.read($0) != nil }
+    run = { await cli.read($0) != nil }
   }
 
   /// The live Serve configuration, read again for every decision.
-  func serveStatus() -> ServeStatus? {
-    read(["serve", "status", "--json"]).flatMap(ServeStatus.init(json:))
+  func serveStatus() async -> ServeStatus? {
+    await read(["serve", "status", "--json"]).flatMap(ServeStatus.init(json:))
   }
 
   /// This Mac's MagicDNS name from `tailscale status --json`, or nil.
-  func dnsName() -> String? {
-    guard let data = read(["status", "--json", "--peers=false"]),
+  func dnsName() async -> String? {
+    guard let data = await read(["status", "--json", "--peers=false"]),
           let status = try? JSONDecoder().decode(TailscaleStatus.self, from: data.prefix(8 * 1024 * 1024)),
           let name = status.selfNode?.dnsName?.lowercased(), !name.isEmpty else { return nil }
     return name.hasSuffix(".") ? String(name.dropLast()) : name

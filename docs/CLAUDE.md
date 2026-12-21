@@ -136,6 +136,14 @@ anything in the non-negotiables above.
 - **Hidden terminal memory:** Warm hidden terminals release Metal `CAMetalLayer` drawables (`HiddenDrawables`) and suspend occluded polling. Guard regressions with `./apps/macos/Benchmarks/test-memory-guard`.
 - **Test runners:** Run `apps/macos` tests with `--no-parallel`.
 
+### macOS process inspection
+- **Self-updating CLIs replace their binary in place.** `agy` rewrites `~/.local/bin/agy` when it updates, so
+  `proc_pidpath` fails with ENOENT for every process still running the old, unlinked file. Name such processes by the
+  exec path in `KERN_PROCARGS2` instead (`LocalTitleProcess.executableIdentity`, `AgyClassificationTests`).
+- **Deleting a running ad-hoc-signed binary kills it** (macOS 27.2): the process is SIGKILLed within about 0.15 s,
+  even with a hard link left, and lingers as a zombie under a parent that does not reap it. Tests that simulate an
+  in-place update must replace the file with `rename`, not `rm`.
+
 ## Two things that will bite you
 
 **The data formats move under you.** Coding agent CLIs ship frequent releases and experimental

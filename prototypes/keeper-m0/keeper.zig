@@ -26,6 +26,9 @@ pub const Launch = enum {
 };
 
 pub const OutputBuffer = [65536]u8;
+// `rosta detach` released this controller on purpose. A terminal attach stream ends with this OSC, which terminals
+// ignore, so a client that reattaches a dropped viewer (Tamok Workspace) knows to stay detached.
+pub const released_trailer = "\x1b]7502;released\x07";
 // Bound each background scrollback chunk so a 64 KiB viewer FIFO keeps >= 48 KiB headroom for live PTY bytes.
 const scrollback_chunk_cap: usize = 16384;
 const scrollback_max_rows: usize = 128;
@@ -72,6 +75,13 @@ pub const Viewer = struct {
     scrollback_done: bool = true,
     injected_len: usize = 0,
     detach_controller: bool = false,
+    // The controller's keystroke the PTY had no room for: a child busy redrawing reads no input. The keeper
+    // stops reading this viewer until the PTY takes the byte, so input stays in order in the bounded socket
+    // buffer instead of the controller being dropped.
+    pending_key: ?u8 = null,
+    // `rosta detach` released this screen viewer: it only drains the trailer, until `release_deadline`.
+    releasing: bool = false,
+    release_deadline: i64 = 0,
 
     fn flush(v: *Viewer) bool {
         const bytes = v.output[v.begin..v.end];
@@ -83,6 +93,20 @@ pub const Viewer = struct {
             v.end = 0;
         }
         return true;
+    }
+
+    // `rosta detach` released this controller. Its unsent output no longer matters: the trailer replaces it, and
+    // the viewer then only drains, so a backed-up socket still gets the trailer before the close.
+    fn release(v: *Viewer, slot: usize, controller: *?usize) void {
+        if (controller.* == slot) controller.* = null;
+        const now = milliseconds() orelse return v.detach(slot, controller);
+        if (v.mode != .screen or v.progressive) return v.detach(slot, controller);
+        @memcpy(v.output[0..released_trailer.len], released_trailer);
+        v.begin = 0;
+        v.end = released_trailer.len;
+        v.releasing = true;
+        v.release_deadline = now + release_ms;
+        if (!v.flush() or v.end == 0) v.detach(slot, controller);
     }
 
     fn sendSnapshot(v: *Viewer) bool {
@@ -466,7 +490,9 @@ pub const Viewer = struct {
             } else return false,
             'I' => {
                 if (launch == .fixture or controller.* != slot or frame[3] != 0) return false;
-                return c.write_pty(frame[2..3].ptr, 1) == 1;
+                const n = c.write_pty(frame[2..3].ptr, 1);
+                if (n == 0) v.pending_key = frame[2];
+                return n >= 0;
             },
             else => return false,
         }
@@ -687,12 +713,32 @@ pub fn runObserved(launch: Launch, comptime Observer: type) !void {
             }
         }
         const resume_slot = 2 + viewer_count;
-        var fds: [resume_slot + 1]c_int = @splat(-1);
+        // The PTY again, polled for room on its input queue while a held keystroke waits, so its output
+        // keeps being read meanwhile: a child blocked writing output would never read its input.
+        const key_slot = resume_slot + 1;
+        var fds: [key_slot + 1]c_int = @splat(-1);
         fds[0..2].* = .{ c.listener_fd(), c.pty_fd() };
         fds[resume_slot] = c.resume_inbox();
         // Screen input stays in its bounded socket buffer until the complete
         // protocol reply has reached the PTY. Watch attachments can proceed.
         var write_mask: c_uint = if (pending_reply.len != 0) 1 << 1 else 0;
+        // Only the controller can hold a key ('I' needs control), and it is not read meanwhile, so only a write
+        // shows that it hung up. Probe it while a new connection may ask for control, so that one is not
+        // refused as busy behind a dead controller.
+        var holder: ?usize = if (controller) |owner| (if (viewers[owner].pending_key != null) owner else null) else null;
+        if (holder) |owner| {
+            const asking = for (&viewers) |*v| {
+                if (v.fd >= 0 and v.mode == .connecting) break true;
+            } else false;
+            if (asking and c.write_viewer(viewers[owner].fd, viewers[owner].output, 0) < 0) {
+                viewers[owner].detach(owner, &controller);
+                holder = null;
+            }
+        }
+        if (holder != null and pending_reply.len == 0) {
+            fds[key_slot] = c.pty_fd();
+            write_mask |= 1 << key_slot;
+        }
         // Everything the last event asked for is done, and the PTY bytes it read are parsed.
         history.settle();
         var delay_ms = c.resume_timeout(history.flushForPoll());
@@ -708,10 +754,19 @@ pub fn runObserved(launch: Launch, comptime Observer: type) !void {
                 }
                 fds[i] = v.check.answer;
                 if (delay_ms < 0 or left < delay_ms) delay_ms = @intCast(left);
+            } else if (v.releasing) {
+                const left = v.release_deadline - (milliseconds() orelse v.release_deadline);
+                if (v.end == 0 or left <= 0) {
+                    v.detach(slot, &controller);
+                    continue;
+                }
+                write_mask |= @as(c_uint, 1) << @intCast(i);
+                fds[i] = v.fd;
+                if (delay_ms < 0 or left < delay_ms) delay_ms = @intCast(left);
             } else if (v.end != 0) {
                 write_mask |= @as(c_uint, 1) << @intCast(i);
                 fds[i] = v.fd;
-            } else if ((v.mode != .screen and v.mode != .input and v.mode != .raw_input) or pending_reply.len == 0) {
+            } else if (!waitsForPty(v, holder != null, pending_reply.len != 0)) {
                 fds[i] = v.fd;
                 if (v.mode == .screen and v.progressive and !v.scrollback_done) pending_scrollback = true;
             }
@@ -771,13 +826,19 @@ pub fn runObserved(launch: Launch, comptime Observer: type) !void {
                 if (n <= 0) break;
                 unread = output[0..@intCast(n)];
                 for (&viewers, 0..) |*v, i| {
-                    if (v.mode == .screen) {
+                    if (v.mode == .screen and !v.releasing) {
                         const ok = if (v.progressive) v.appendFramedOutput(unread) else v.appendOutput(unread);
                         if (!ok) v.detach(i, &controller);
                     }
                 }
                 // read_output has already fed these bytes to the grid.
                 noticeChange(&viewers, &controller);
+            },
+            key_slot => if (controller) |owner| {
+                if (viewers[owner].pending_key) |key| {
+                    // A closed slave takes no input: drop the key, as the pending reply above, before PTY EOF.
+                    if (c.write_pty(&.{key}, 1) != 0) viewers[owner].pending_key = null;
+                }
             },
             resume_slot => {
                 var body: [4097]u8 = undefined;
@@ -809,7 +870,7 @@ pub fn runObserved(launch: Launch, comptime Observer: type) !void {
                 if (viewers[i].injected_len > 0) {
                     const injected = viewers[i].output[0..viewers[i].injected_len];
                     for (&viewers, 0..) |*other, slot| {
-                        if (slot != i and other.mode == .screen) {
+                        if (slot != i and other.mode == .screen and !other.releasing) {
                             const ok = if (other.progressive) other.appendFramedOutput(injected) else other.appendOutput(injected);
                             if (!ok) other.detach(slot, &controller);
                         }
@@ -818,7 +879,7 @@ pub fn runObserved(launch: Launch, comptime Observer: type) !void {
                 }
                 if (viewers[i].detach_controller) {
                     if (controller) |owner| {
-                        if (owner != i) viewers[owner].detach(owner, &controller);
+                        if (owner != i) viewers[owner].release(owner, &controller);
                     }
                     for (&viewers, 0..) |*other, slot| {
                         if (slot != i and other.mode == .size) other.detach(slot, &controller);
@@ -843,10 +904,23 @@ pub fn runObserved(launch: Launch, comptime Observer: type) !void {
 // answer at this deadline has to reach it before that, or a session whose check keeps stalling
 // would never be listed.
 const check_ms = 1500;
+// A released controller that has not taken its trailer by then is closed anyway.
+const release_ms = 1000;
 const reap_ms = 50;
 // Long enough that a program which redraws at least every second keeps its pages, short enough
 // that a session waiting for its user gives them back within two seconds.
 const rest_ms = 1000;
+
+// Input bound for the PTY stays in its socket buffer while the PTY owes a terminal reply or a held keystroke.
+fn waitsForPty(v: *const Viewer, key_held: bool, reply_owed: bool) bool {
+    if (v.pending_key != null) return true;
+    return switch (v.mode) {
+        .screen => reply_owed,
+        .input, .raw_input => reply_owed or key_held,
+        .keyboard => key_held,
+        else => false,
+    };
+}
 
 fn milliseconds() ?i64 {
     const now = c.monotonic_ms();

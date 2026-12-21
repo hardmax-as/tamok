@@ -65,6 +65,13 @@ extension InboxView {
       }
     }
     .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: mode)
+    .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: filtersToActive)
+  }
+
+  /// The stored Active filter, paused while host groups are edited: editing needs the empty groups and idle
+  /// folders as drop targets.
+  var filtersToActive: Bool {
+    activeOnly && groupEditor == nil
   }
 
   var preferences: InboxPreferences {
@@ -81,7 +88,7 @@ extension InboxView {
   }
 
   func setGroupsCollapsed(_ collapsed: Bool, merged: MergedInbox) {
-    let (reordered, sections) = folderSnapshot(merged, now: Date())
+    let (reordered, sections) = folderSnapshot(merged, now: Date(), activeOnly: false)
     toggledGroups = HostedFolderSection.toggledGroups(
       toggledGroups, collapsed: collapsed, in: reordered.groups, sections: sections
     )
