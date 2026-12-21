@@ -301,3 +301,22 @@ private func expectedHello(lastSeq: UInt64?) -> Hello {
   hello.agentSearchVersion = 1
   return hello
 }
+
+extension HostConnectionTests {
+  /// Unpaired while connected: the tap in flight says to pair again, and the app stops retrying at once.
+  @Test func unpairingALiveConnectionFailsItsWriteAndStopsRetrying() async throws {
+    let factory = FakeHostFactory { _, _ in .snapshot(seq: 1, sessions: [Fixtures.session("a", .working)]) }
+    let store = HostStore()
+    let connection = makeConnection(factory, store: store)
+    await connection.start()
+    #expect(await eventually { store.connection == .live })
+    let write = Task { try await connection.sendText("once", sessionId: "a") }
+    #expect(await eventually { store.pendingWrites.count == 1 })
+    await factory.all[0].fail(.unauthorized)
+    await #expect(throws: ConnectionError.unauthorized) { try await write.value }
+    #expect(ConnectionError.unauthorized.mayHaveWrittenToSession, "the host may have typed it before it closed")
+    #expect(await eventually { store.connection == .unauthorized })
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(factory.all.count == 1)
+  }
+}
