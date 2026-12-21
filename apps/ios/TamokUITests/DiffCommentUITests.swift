@@ -80,10 +80,7 @@ final class DiffCommentUITests: TimedUITestCase {
   }
 
   private func openChanges(_ app: XCUIApplication) {
-    let row = element(app, "session-demo-auth")
-    XCTAssertTrue(row.waitForExistence(timeout: 15))
-    row.tap()
-    XCTAssertTrue(element(app, "session-status").waitForExistence(timeout: 10))
+    InboxUITestNavigation.openSession(app, "demo-auth")
     app.buttons["Changes"].firstMatch.tap()
     XCTAssertTrue(element(app, "changes-dirty").waitForExistence(timeout: 10), "the Changes tab loads")
   }

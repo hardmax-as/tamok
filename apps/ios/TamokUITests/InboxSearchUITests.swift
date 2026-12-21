@@ -124,7 +124,7 @@ final class InboxSearchUITests: TimedUITestCase {
   private func launch() -> XCUIApplication {
     continueAfterFailure = false
     let app = ReusableDemo.launch()
-    XCTAssertTrue(app.textFields["inbox-search"].waitForExistence(timeout: 15))
+    InboxUITestNavigation.openSearch(app)
     return app
   }
 

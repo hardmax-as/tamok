@@ -235,6 +235,7 @@ shots="$dd/screenshots/$(basename "$result" .xcresult)"
 mkdir -p "$shots"
 xcrun xcresulttool export attachments --path "$result" --output-path "$shots" >/dev/null 2>&1 || true
 if [ "$status" -ne 0 ]; then
+  scripts/xcresult-failures "$result" >&2 || true
   echo "e2e: failed (screenshots in $shots). Host logs (A, then B):" >&2
   tail -50 "$log" >&2
   tail -20 "$log_b" >&2

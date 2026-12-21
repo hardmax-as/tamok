@@ -68,8 +68,6 @@ final class InboxViewsUITests: TimedUITestCase {
     let app = launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
     let inbox = app.scrollViews["inbox"]
     let today = element(app, "today-card")
-    XCTAssertTrue(today.waitForExistence(timeout: 15))
-
     app.expandTodayIfNeeded()
     let start = inbox.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
     let end = inbox.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
@@ -98,14 +96,16 @@ final class InboxViewsUITests: TimedUITestCase {
 
     let ci = element(app, "session-demo-ci")
     revealHittable(ci, in: app, startingWith: .towardHeader)
-    ci.tap()
+    InboxUITestNavigation.openSession(app, "demo-ci")
     let headerPin = element(app, "session-pin-button")
     // Toolbar buttons drop their accessibility value; the label says what a tap does.
     XCTAssertTrue(headerPin.waitUntil("exists == true AND label == %@", "Pin"))
     headerPin.tapWhenReady()
     XCTAssertTrue(headerPin.waitUntil("label == %@", "Unpin"))
     app.navigationBars.buttons.element(boundBy: 0).tap()
-    let pinnedCI = element(app, "pinned-demo-ci")
+    // The Pinned group says it for its rows, so they carry no pin badge of their own.
+    let pinnedCI = app.buttons.matching(identifier: "session-demo-ci")
+      .matching(NSPredicate(format: "value == %@", "Pinned")).firstMatch
     revealIntersecting(pinnedCI, in: app, startingWith: .towardHeader)
     XCTAssertTrue(pinnedCI.exists)
 
@@ -117,7 +117,7 @@ final class InboxViewsUITests: TimedUITestCase {
     revealHittable(app.otherElements["inbox-mode-picker"].buttons["Folders"], in: app, startingWith: .towardHeader)
     revealHittable(pinnedRow, in: app, startingWith: .towardHeader)
     XCTAssertEqual(pinnedRow.value as? String, "Pinned")
-    let scrollAnchor = element(app, "today-card")
+    let scrollAnchor = element(app, "today-disclosure")
     let pinnedDocumentY = pinnedRow.frame.minY - scrollAnchor.frame.minY
     shot(app, "views-pinned")
     revealHittable(auth, in: app, startingWith: .towardLater)
@@ -133,7 +133,8 @@ final class InboxViewsUITests: TimedUITestCase {
     XCTAssertTrue(app.scrollViews["inbox"].frame.contains(rowCenter.screenPoint))
     rowCenter.press(forDuration: 1.0)
     tapPinMenuAction("Unpin", in: app)
-    XCTAssertTrue(element(app, "pinned-demo-ci").waitForNonExistence(timeout: 5))
+    XCTAssertTrue(pinnedGroup.waitForNonExistence(timeout: 5), "unpinning the last session removes the pinned group")
+    XCTAssertFalse(pinnedCI.exists)
   }
 
   func testSortIsRememberedAndTintedWhenNotTheDefault() {

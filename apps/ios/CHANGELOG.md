@@ -3,6 +3,10 @@
 ## Unreleased
 
 - Added an **Active** filter to the inbox, like Tamok Workspace's sidebar: a green dot and the live number of sessions that are working or need you (or whose subagents are still at work). One tap shows only those sessions in every grouping, with pinning, parking and search; **Clear** shows every session again. The choice is remembered on the device.
+- Fixed VoiceOver in Chat: messages now speak their text and then their time. Before, only the time was read.
+- VoiceOver now says which agent an inbox session runs, together with its model. Since 1.0.6 only the icon showed it.
+- Collapsing a long tool group from its pinned header brings you back to that group again, instead of leaving it hidden behind the session header or further up.
+- Fixed Search at large text sizes when the Broadcast button is shown: the second magnifying glass had no room and took no taps. The one in the toolbar now brings a scrolled-away search field back.
 - **Retry** now answers: on the "Can't reach" screen and on a dropped machine's banner it turns into **Connecting…** while the attempt runs, then says why it failed and when Tamok tries again. Tapping again no longer restarts an attempt that is under way, so a slow mobile connection gets the time it needs. Connecting that takes long says so and offers Retry, and a phone without a network says that instead. The wordmark and machine pill stay at the left edge in every state, and search is off while there is nothing to search.
 
 ## 1.0.7

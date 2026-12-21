@@ -175,13 +175,7 @@ final class ChangesUITests: TimedUITestCase {
   }
 
   private func openChanges(_ app: XCUIApplication, _ id: String) {
-    let row = element(app, "session-\(id)")
-    XCTAssertTrue(element(app, "session-demo-auth").waitForExistence(timeout: 15))
-    for _ in 0 ..< 6 where !row.isHittable {
-      element(app, "inbox").swipeUp()
-    }
-    row.tap()
-    XCTAssertTrue(element(app, "session-status").waitForExistence(timeout: 10))
+    InboxUITestNavigation.openSession(app, id)
     app.buttons["Changes"].firstMatch.tap()
     XCTAssertTrue(element(app, "changes-dirty").waitForExistence(timeout: 10), "the Changes tab loads")
   }

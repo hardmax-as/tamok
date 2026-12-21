@@ -107,13 +107,7 @@ final class FixtureHostChangesE2EUITests: TimedUITestCase {
   func testTheApprovalBannerOnTheChangesTabAllowsAndIsAudited() async throws {
     let auditBefore = try await host.state().audit.count
     let app = launchPaired()
-    let row = element(app, "session-fixture:tests")
-    XCTAssertTrue(row.waitForExistence(timeout: 15))
-    for _ in 0 ..< 4 where !row.isHittable {
-      element(app, "inbox").swipeUp()
-    }
-    row.tap()
-    XCTAssertTrue(element(app, "session-status").waitForExistence(timeout: 10))
+    InboxUITestNavigation.openSession(app, "fixture:tests")
     app.buttons["Changes"].firstMatch.tap()
     XCTAssertTrue(element(app, "changes-unavailable").waitForExistence(timeout: 10))
     XCTAssertTrue(element(app, "approval-banner").waitForExistence(timeout: 10))
@@ -162,10 +156,7 @@ final class FixtureHostChangesE2EUITests: TimedUITestCase {
   }
 
   private func openChanges(_ app: XCUIApplication) {
-    let row = element(app, "session-fixture:auth")
-    XCTAssertTrue(row.waitForExistence(timeout: 15))
-    row.tap()
-    XCTAssertTrue(element(app, "session-status").waitForExistence(timeout: 10))
+    InboxUITestNavigation.openSession(app, "fixture:auth")
     app.buttons["Changes"].firstMatch.tap()
     XCTAssertTrue(waitForLabel(element(app, "changes-dirty"), "3 changed files", timeout: 15))
   }

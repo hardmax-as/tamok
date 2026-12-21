@@ -124,9 +124,10 @@ struct SessionRow: View, Equatable {
     let identity = AgentIdentity(session: session)
     let hasActivity = session.inboxRow?.activityLine?.isEmpty == false
     let preview = Self.distinctPreview(for: session)
+    let modelTag = Self.compactModelTag(for: session)
     return VStack(alignment: .leading, spacing: 3) {
       HStack(alignment: .center, spacing: 7) {
-        AgentMarkImage(mark: identity.mark, installed: host?.agentMarks[identity.mark], size: 17)
+        agentMark(identity, namedWithModel: modelTag != nil)
         Text(verbatim: session.title)
           .font(.hanken(.callout, weight: .bold))
           .foregroundStyle(Palette.ink)
@@ -148,7 +149,7 @@ struct SessionRow: View, Equatable {
           .foregroundStyle(Palette.inkTertiary)
           .accessibilityHidden(true)
       }
-      compactSummaryRow(modelTag: Self.compactModelTag(for: session))
+      compactSummaryRow(modelTag: modelTag.map { spokenModelTag($0, identity: identity) })
       if hasAccessories {
         accessoryBadges.padding(.top, 1)
       }
@@ -173,11 +174,27 @@ struct SessionRow: View, Equatable {
     .accessibilityElement(children: .contain)
   }
 
+  /// On screen the mark alone says which agent this is. VoiceOver hears the name with the model on the next line, or
+  /// here when the model is unknown.
+  private func agentMark(_ identity: AgentIdentity, namedWithModel: Bool) -> some View {
+    AgentMarkImage(mark: identity.mark, installed: host?.agentMarks[identity.mark], size: 17)
+      .accessibilityElement()
+      .accessibilityLabel(identity.name)
+      .accessibilityHidden(namedWithModel)
+  }
+
+  private func spokenModelTag(_ tag: String, identity: AgentIdentity) -> some View {
+    Text(verbatim: tag)
+      .font(.mono(.caption2))
+      .foregroundStyle(Palette.inkTertiary)
+      .accessibilityLabel(identity.label)
+  }
+
   private var hasAccessories: Bool {
     hostName != nil || session.runningSubagentCount > 0 || session.inboxRow?.pullRequest != nil
   }
 
-  @ViewBuilder private func compactSummaryRow(modelTag: String?) -> some View {
+  @ViewBuilder private func compactSummaryRow(modelTag: (some View)?) -> some View {
     let detail = Self.detailLine(for: session)
     if typeSize.isAccessibilitySize {
       VStack(alignment: .leading, spacing: 2) {
@@ -189,7 +206,7 @@ struct SessionRow: View, Equatable {
         }
         statusCluster
         if let modelTag {
-          Text(verbatim: modelTag).font(.mono(.caption2)).foregroundStyle(Palette.inkTertiary)
+          modelTag
         }
         if showResources, let host {
           SessionRowResources(sessionId: session.id, entry: host.resources.entry(for: session.id))
@@ -215,9 +232,7 @@ struct SessionRow: View, Equatable {
             .font(.hanken(.caption))
             .foregroundStyle(Palette.inkTertiary)
             .accessibilityHidden(true)
-          Text(verbatim: modelTag)
-            .font(.mono(.caption2))
-            .foregroundStyle(Palette.inkTertiary)
+          modelTag
             .lineLimit(1)
             .truncationMode(.tail)
             .layoutPriority(1)

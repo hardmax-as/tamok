@@ -228,13 +228,7 @@ final class AttachmentUITests: TimedUITestCase {
   }
 
   private func openSession(_ app: XCUIApplication, _ id: String) {
-    let row = element(app, "session-\(id)")
-    XCTAssertTrue(element(app, "session-demo-auth").waitForExistence(timeout: 15))
-    for _ in 0 ..< 6 where !row.isHittable {
-      element(app, "inbox").swipeUp()
-    }
-    row.tap()
-    XCTAssertTrue(element(app, "session-status").waitForExistence(timeout: 10))
+    InboxUITestNavigation.openSession(app, id)
   }
 
   private func shot(_ app: XCUIApplication, _ name: String) {
