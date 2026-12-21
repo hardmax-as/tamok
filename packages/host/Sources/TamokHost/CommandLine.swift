@@ -176,7 +176,7 @@ public enum TamokCommandLine {
     case let .pair(url):
       return try await pair(url: url, environment: ProcessInfo.processInfo.environment)
     case let .serveRoute(action):
-      return try serveRoute(action, environment: ProcessInfo.processInfo.environment)
+      return try await serveRoute(action, environment: ProcessInfo.processInfo.environment)
     case .devicesList:
       try await listDevices()
     case let .devicesRevoke(id):

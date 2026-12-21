@@ -29,11 +29,11 @@ enum ServeRouteCommand {
 
   /// Publishes the host's live port: Tamok's recorded route, if intact, is pointed at it; otherwise a new route is
   /// created on 8443, only if that endpoint is free.
-  static func publish(directory: URL, livePort: Int, tailscale: Tailscale) -> Outcome {
-    guard let host = tailscale.dnsName() else {
+  static func publish(directory: URL, livePort: Int, tailscale: Tailscale) async -> Outcome {
+    guard let host = await tailscale.dnsName() else {
       return .refused("Tailscale is not running or not signed in on this Mac, so Tamok changed nothing.")
     }
-    guard let status = tailscale.serveStatus() else { return .refused(unreadable) }
+    guard let status = await tailscale.serveStatus() else { return .refused(unreadable) }
     var recorded = ServeRouteFile.read(directory)
     if let route = recorded, route.host != host || !status.holds(route) {
       // Changed or gone since Tamok created it: no longer Tamok's.
@@ -61,14 +61,14 @@ enum ServeRouteCommand {
           + "another HTTPS port yourself with tailscale serve, pointing at 127.0.0.1:\(livePort)."
       )
     }
-    guard tailscale.run(["serve", "--bg", "--https=\(port)", "http://127.0.0.1:\(livePort)"]) else {
-      return .refused("tailscale serve failed. Check `tailscale serve status`; Tamok recorded nothing.")
-    }
+    let served = await tailscale.run(["serve", "--bg", "--https=\(port)", "http://127.0.0.1:\(livePort)"])
     let route = ServeRoute(host: host, port: port, target: livePort)
-    guard tailscale.serveStatus()?.holds(route) == true else {
-      return .refused(
-        "\(route.url) did not appear as expected. Check `tailscale serve status`; Tamok recorded nothing."
-      )
+    // `serve` can save the route and still fail or run past `TailscaleCLI.timeout`. The endpoint was free or Tamok's
+    // a moment ago, so a route there exactly as asked is the one this run made: record it rather than orphan it.
+    guard await tailscale.serveStatus()?.holds(route) == true else {
+      return .refused(served
+        ? "\(route.url) did not appear as expected. Check `tailscale serve status`; Tamok recorded nothing."
+        : "tailscale serve failed. Check `tailscale serve status`; Tamok recorded nothing.")
     }
     do { try ServeRouteFile.write(route, to: directory) } catch {
       return .refused("Published \(route.url), but could not record it as Tamok's: \(error).")
@@ -77,11 +77,11 @@ enum ServeRouteCommand {
   }
 
   /// Removes the recorded route, only while it is exactly as recorded.
-  static func remove(directory: URL, tailscale: Tailscale) -> Outcome {
+  static func remove(directory: URL, tailscale: Tailscale) async -> Outcome {
     guard let route = ServeRouteFile.read(directory) else {
       return .refused("Tamok has not created a Serve route on this Mac, so it removed nothing.")
     }
-    guard let status = tailscale.serveStatus() else { return .refused(unreadable) }
+    guard let status = await tailscale.serveStatus() else { return .refused(unreadable) }
     if status.state(host: route.host, port: route.port) == .free {
       ServeRouteFile.remove(directory)
       return .removed(route)
@@ -95,8 +95,8 @@ enum ServeRouteCommand {
       )
     }
     // `--https=<port> off` drops that endpoint, which holds only Tamok's single handler.
-    guard tailscale.run(["serve", "--https=\(route.port)", "off"]),
-          tailscale.serveStatus()?.state(host: route.host, port: route.port) == .free
+    guard await tailscale.run(["serve", "--https=\(route.port)", "off"]),
+          await tailscale.serveStatus()?.state(host: route.host, port: route.port) == .free
     else { return .refused("tailscale serve could not remove \(route.url). Check `tailscale serve status`.") }
     ServeRouteFile.remove(directory)
     return .removed(route)
@@ -120,8 +120,8 @@ extension TamokCommandLine {
     }
     let port = live ?? config.port
     let tailscale = Tailscale(cli: TailscaleCLI(environment: environment))
-    let host = tailscale.dnsName()
-    let status = tailscale.serveStatus()
+    let host = await tailscale.dnsName()
+    let status = await tailscale.serveStatus()
     let routes = host.flatMap { host in status?.routes(host: host, target: port) } ?? []
     let route: ServeRoute?
     if let requested {
@@ -150,7 +150,7 @@ extension TamokCommandLine {
     return 0
   }
 
-  static func serveRoute(_ action: String, environment: [String: String]) throws -> Int32 {
+  static func serveRoute(_ action: String, environment: [String: String]) async throws -> Int32 {
     let config = try HostConfig.load(environment: environment)
     let tailscale = Tailscale(cli: TailscaleCLI(environment: environment))
     let outcome: ServeRouteCommand.Outcome
@@ -159,9 +159,9 @@ extension TamokCommandLine {
         printError("The host is not running, so Tamok changed nothing. Enable it in Local Host Setup first.")
         return 1
       }
-      outcome = ServeRouteCommand.publish(directory: config.dataDirectory, livePort: port, tailscale: tailscale)
+      outcome = await ServeRouteCommand.publish(directory: config.dataDirectory, livePort: port, tailscale: tailscale)
     } else {
-      outcome = ServeRouteCommand.remove(directory: config.dataDirectory, tailscale: tailscale)
+      outcome = await ServeRouteCommand.remove(directory: config.dataDirectory, tailscale: tailscale)
     }
     if case .refused = outcome {
       printError(outcome.message)

@@ -154,9 +154,9 @@ extension TamokCommandLine {
   public static func runSSHTunnel(
     _ arguments: [String],
     output: (String) -> Void = { print($0) }
-  ) throws -> Int32 {
+  ) async throws -> Int32 {
     let command = try parseSSHTunnel(arguments)
-    return try SSHTunnelRunner.run(command, output: output)
+    return try await SSHTunnelRunner.run(command, output: output)
   }
 }
 

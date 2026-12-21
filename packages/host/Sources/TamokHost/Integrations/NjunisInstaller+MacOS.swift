@@ -166,7 +166,7 @@ public extension NjunisInstaller {
       let fm = FileManager.default
       let mountRoot = dmgURL.deletingLastPathComponent().appending(path: "mnt", directoryHint: .isDirectory)
       try fm.createDirectory(at: mountRoot, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-      let attach = try runProcess(
+      let attach = try await runProcess(
         "/usr/bin/hdiutil",
         arguments: [
           "attach", "-nobrowse", "-readonly", "-noverify", "-noautoopen", "-plist",
@@ -176,14 +176,14 @@ public extension NjunisInstaller {
       guard attach.status == 0, let mount = parseHdiutilMount(attach.stdout) else {
         throw NjunisInstallError.mountFailed
       }
-      defer { _ = try? runProcess("/usr/bin/hdiutil", arguments: ["detach", "-force", mount.device]) }
+      defer { _ = try? await runProcess("/usr/bin/hdiutil", arguments: ["detach", "-force", mount.device]) }
       let appURL = URL(filePath: mount.mountPoint).appending(path: "Njunis.app", directoryHint: .isDirectory)
       guard let attrs = try? fm.attributesOfItem(atPath: appURL.path),
             (attrs[.type] as? FileAttributeType) == .typeDirectory
       else { throw NjunisInstallError.appBundleMissing }
-      try verifyMountedAppSignatureAndNotarization(at: appURL)
+      try await verifyMountedAppSignatureAndNotarization(at: appURL)
       await onInstalling()
-      return try copyVerifiedAppToApplications(from: appURL, fileManager: fm)
+      return try await copyVerifiedAppToApplications(from: appURL, fileManager: fm)
     #else
       throw NjunisInstallError.mountFailed
     #endif
@@ -191,7 +191,7 @@ public extension NjunisInstaller {
 
   private static func liveOpenSetupCapture() async throws {
     #if os(macOS)
-      let result = try runProcess("/usr/bin/open", arguments: [NjunisInstallConstants.setupCaptureURLString])
+      let result = try await runProcess("/usr/bin/open", arguments: [NjunisInstallConstants.setupCaptureURLString])
       guard result.status == 0 else { throw NjunisInstallError.openSetupFailed }
     #else
       throw NjunisInstallError.openSetupFailed
@@ -214,7 +214,7 @@ public extension NjunisInstaller {
       return nil
     }
 
-    private static func verifyMountedAppSignatureAndNotarization(at appURL: URL) throws {
+    private static func verifyMountedAppSignatureAndNotarization(at appURL: URL) async throws {
       var staticCode: SecStaticCode?
       let createStatus = SecStaticCodeCreateWithPath(appURL as CFURL, [], &staticCode)
       guard createStatus == errSecSuccess, let code = staticCode else {
@@ -245,11 +245,14 @@ public extension NjunisInstaller {
       guard teamID == NjunisInstallConstants.teamIdentifier else {
         throw NjunisInstallError.signatureInvalid("unexpected team id \(teamID ?? "nil")")
       }
-      let spctl = try runProcess("/usr/sbin/spctl", arguments: ["--assess", "--type", "execute", appURL.path])
+      let spctl = try await runProcess("/usr/sbin/spctl", arguments: ["--assess", "--type", "execute", appURL.path])
       guard spctl.status == 0 else { throw NjunisInstallError.notarizationFailed }
     }
 
-    private static func copyVerifiedAppToApplications(from sourceApp: URL, fileManager: FileManager) throws -> URL {
+    private static func copyVerifiedAppToApplications(
+      from sourceApp: URL,
+      fileManager: FileManager
+    ) async throws -> URL {
       let systemApps = URL(filePath: "/Applications", directoryHint: .isDirectory)
       let userApps = fileManager.homeDirectoryForCurrentUser.appending(
         path: "Applications",
@@ -268,7 +271,7 @@ public extension NjunisInstaller {
         directoryHint: .isDirectory
       )
       defer { try? fileManager.removeItem(at: staging) }
-      let copyResult = try runProcess("/usr/bin/ditto", arguments: [sourceApp.path, staging.path])
+      let copyResult = try await runProcess("/usr/bin/ditto", arguments: [sourceApp.path, staging.path])
       guard copyResult.status == 0 else {
         throw NjunisInstallError.installCopyFailed("ditto exited \(copyResult.status)")
       }
@@ -280,17 +283,18 @@ public extension NjunisInstaller {
       return destination
     }
 
-    private static func runProcess(_ executable: String, arguments: [String]) throws -> (status: Int32, stdout: Data) {
-      let process = Process()
-      process.executableURL = URL(filePath: executable)
-      process.arguments = arguments
-      let outPipe = Pipe()
-      process.standardOutput = outPipe
-      process.standardError = FileHandle.nullDevice
-      try process.run()
-      let stdout = outPipe.fileHandleForReading.readDataToEndOfFile()
-      process.waitUntilExit()
-      return (process.terminationStatus, stdout)
+    /// How long one installer step (hdiutil, spctl, ditto, open) may run. spctl can ask Apple's notarization service
+    /// and ditto copies a bundle of up to 250 MB; past this the step fails instead of holding the install forever.
+    static let processTimeout = Duration.seconds(300)
+
+    private static func runProcess(
+      _ executable: String,
+      arguments: [String]
+    ) async throws -> (status: Int32, stdout: Data) {
+      let result = try await ProcessCommandRunner().run(
+        CommandRequest(executable, arguments, timeout: processTimeout, maxOutputBytes: 1 << 20)
+      )
+      return (result.status, result.stdout)
     }
   #endif
 }

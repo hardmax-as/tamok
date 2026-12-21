@@ -49,7 +49,7 @@ public enum TamokCLI {
     do {
       let command = try parse(arguments, readBrief: readBrief)
       if case let .sshTunnel(tunnel) = command {
-        return try SSHTunnelRunner.run(tunnel)
+        return try await SSHTunnelRunner.run(tunnel)
       }
       return try await execute(command, client: Client(directory: HostConfig.defaultDataDirectory()))
     } catch let error as ParseError {

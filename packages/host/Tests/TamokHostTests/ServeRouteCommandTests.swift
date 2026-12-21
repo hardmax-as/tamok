@@ -73,11 +73,11 @@ struct ServeRouteCommandTests {
     ServeRoute(host: Self.host, port: port, target: target)
   }
 
-  @Test func publishCreatesARouteOnlyOnAFree8443AndRecordsIt() throws {
+  @Test func publishCreatesARouteOnlyOnAFree8443AndRecordsIt() async throws {
     let temp = try TempDirectory()
     defer { temp.cleanup() }
     let fake = FakeTailscale()
-    let outcome = ServeRouteCommand.publish(directory: temp.url, livePort: 50636, tailscale: fake.tailscale)
+    let outcome = await ServeRouteCommand.publish(directory: temp.url, livePort: 50636, tailscale: fake.tailscale)
     #expect(outcome == .published(route(8443, 50636)))
     #expect(fake.runs == [["serve", "--bg", "--https=8443", "http://127.0.0.1:50636"]])
     #expect(ServeRouteFile.read(temp.url) == route(8443, 50636))
@@ -85,7 +85,7 @@ struct ServeRouteCommandTests {
   }
 
   /// Another service on 8443, Funnel on it, or an unreadable configuration: nothing runs and nothing is recorded.
-  @Test func publishChangesNothingThatIsNotFreeOrTamoksOwn() throws {
+  @Test func publishChangesNothingThatIsNotFreeOrTamoksOwn() async throws {
     let setups: [(FakeTailscale) -> Void] = [
       { $0.routes[8443] = "http://127.0.0.1:3000" },
       { $0.routes[8443] = "http://127.0.0.1:50636"
@@ -98,7 +98,7 @@ struct ServeRouteCommandTests {
       defer { temp.cleanup() }
       let fake = FakeTailscale()
       setup(fake)
-      let outcome = ServeRouteCommand.publish(directory: temp.url, livePort: 50636, tailscale: fake.tailscale)
+      let outcome = await ServeRouteCommand.publish(directory: temp.url, livePort: 50636, tailscale: fake.tailscale)
       guard case .refused = outcome else {
         Issue.record("expected a refusal, got \(outcome)")
         continue
@@ -110,20 +110,20 @@ struct ServeRouteCommandTests {
 
   /// A route a person made that reaches the host is fine for pairing, but it never becomes Tamok's: not after the
   /// host's port changes, and not on uninstall.
-  @Test func aManuallyCreatedRouteIsNeverAdopted() throws {
+  @Test func aManuallyCreatedRouteIsNeverAdopted() async throws {
     let temp = try TempDirectory()
     defer { temp.cleanup() }
     let fake = FakeTailscale()
     fake.routes[9443] = "http://127.0.0.1:50636"
-    #expect(ServeRouteCommand.publish(directory: temp.url, livePort: 50636, tailscale: fake.tailscale)
+    #expect(await ServeRouteCommand.publish(directory: temp.url, livePort: 50636, tailscale: fake.tailscale)
       == .reachable(route(9443, 50636)))
     #expect(ServeRouteFile.read(temp.url) == nil)
-    guard case .refused = ServeRouteCommand.remove(directory: temp.url, tailscale: fake.tailscale) else {
+    guard case .refused = await ServeRouteCommand.remove(directory: temp.url, tailscale: fake.tailscale) else {
       Issue.record("removed a route Tamok did not create")
       return
     }
     // The host moves: Tamok leaves 9443 as the person made it and publishes on the free 8443 instead.
-    #expect(ServeRouteCommand.publish(directory: temp.url, livePort: 50700, tailscale: fake.tailscale)
+    #expect(await ServeRouteCommand.publish(directory: temp.url, livePort: 50700, tailscale: fake.tailscale)
       == .published(route(8443, 50700)))
     #expect(fake.routes[9443] == "http://127.0.0.1:50636")
     #expect(fake.runs == [["serve", "--bg", "--https=8443", "http://127.0.0.1:50700"]])
@@ -131,25 +131,26 @@ struct ServeRouteCommandTests {
 
   /// The route `publish` created is repointed after a port change and removed on uninstall, while still exactly as
   /// recorded. Once someone changes it, it is theirs.
-  @Test func tamoksOwnRouteIsRepointedAndRemovedOnlyWhileExactlyAsRecorded() throws {
+  @Test func tamoksOwnRouteIsRepointedAndRemovedOnlyWhileExactlyAsRecorded() async throws {
     let temp = try TempDirectory()
     defer { temp.cleanup() }
     let fake = FakeTailscale()
-    _ = ServeRouteCommand.publish(directory: temp.url, livePort: 50636, tailscale: fake.tailscale)
-    #expect(ServeRouteCommand.publish(directory: temp.url, livePort: 50700, tailscale: fake.tailscale)
+    let tailscale = fake.tailscale
+    _ = await ServeRouteCommand.publish(directory: temp.url, livePort: 50636, tailscale: tailscale)
+    #expect(await ServeRouteCommand.publish(directory: temp.url, livePort: 50700, tailscale: tailscale)
       == .published(route(8443, 50700)))
     #expect(ServeRouteFile.read(temp.url) == route(8443, 50700))
-    #expect(ServeRouteCommand.remove(directory: temp.url, tailscale: fake.tailscale) == .removed(route(8443, 50700)))
+    #expect(await ServeRouteCommand.remove(directory: temp.url, tailscale: tailscale) == .removed(route(8443, 50700)))
     #expect(fake.runs.last == ["serve", "--https=8443", "off"])
     #expect(fake.routes.isEmpty)
     #expect(ServeRouteFile.read(temp.url) == nil)
 
     // Recreated, then changed by someone else between the check and the copied command.
-    _ = ServeRouteCommand.publish(directory: temp.url, livePort: 50636, tailscale: fake.tailscale)
+    _ = await ServeRouteCommand.publish(directory: temp.url, livePort: 50636, tailscale: tailscale)
     fake.routes[8443] = "http://127.0.0.1:3000"
     let runs = fake.runs.count
-    guard case .refused = ServeRouteCommand.remove(directory: temp.url, tailscale: fake.tailscale),
-          case .refused = ServeRouteCommand.publish(directory: temp.url, livePort: 50700, tailscale: fake.tailscale)
+    guard case .refused = await ServeRouteCommand.remove(directory: temp.url, tailscale: tailscale),
+          case .refused = await ServeRouteCommand.publish(directory: temp.url, livePort: 50700, tailscale: tailscale)
     else {
       Issue.record("changed a route someone else took over")
       return
@@ -160,8 +161,8 @@ struct ServeRouteCommandTests {
     // neither removal nor a repoint after a port change touches it.
     #expect(ServeRouteFile.read(temp.url) == nil)
     fake.routes[8443] = "http://127.0.0.1:50636"
-    guard case .refused = ServeRouteCommand.remove(directory: temp.url, tailscale: fake.tailscale),
-          case .refused = ServeRouteCommand.publish(directory: temp.url, livePort: 50700, tailscale: fake.tailscale)
+    guard case .refused = await ServeRouteCommand.remove(directory: temp.url, tailscale: tailscale),
+          case .refused = await ServeRouteCommand.publish(directory: temp.url, livePort: 50700, tailscale: tailscale)
     else {
       Issue.record("acted on a manual replacement of Tamok's route")
       return
@@ -172,20 +173,21 @@ struct ServeRouteCommandTests {
 
   /// Tamok publishes in the background, so a matching route held only by a foreground session is not its own: it may
   /// be used for pairing, but is never repointed or removed, and seeing it retires the record.
-  @Test func aForegroundRouteIsNeverTamoksToChange() throws {
+  @Test func aForegroundRouteIsNeverTamoksToChange() async throws {
     let temp = try TempDirectory()
     defer { temp.cleanup() }
     let fake = FakeTailscale()
-    _ = ServeRouteCommand.publish(directory: temp.url, livePort: 50636, tailscale: fake.tailscale)
+    let tailscale = fake.tailscale
+    _ = await ServeRouteCommand.publish(directory: temp.url, livePort: 50636, tailscale: tailscale)
     fake.routes = [:]
     fake.foreground = [8443: "http://127.0.0.1:50636"]
     let runs = fake.runs.count
-    #expect(ServeRouteCommand.publish(directory: temp.url, livePort: 50636, tailscale: fake.tailscale)
+    #expect(await ServeRouteCommand.publish(directory: temp.url, livePort: 50636, tailscale: tailscale)
       == .reachable(route(8443, 50636)))
     #expect(ServeRouteFile.read(temp.url) == nil)
     try ServeRouteFile.write(route(8443, 50636), to: temp.url)
-    guard case .refused = ServeRouteCommand.remove(directory: temp.url, tailscale: fake.tailscale),
-          case .refused = ServeRouteCommand.publish(directory: temp.url, livePort: 50700, tailscale: fake.tailscale)
+    guard case .refused = await ServeRouteCommand.remove(directory: temp.url, tailscale: tailscale),
+          case .refused = await ServeRouteCommand.publish(directory: temp.url, livePort: 50700, tailscale: tailscale)
     else {
       Issue.record("changed a foreground session's route")
       return
@@ -298,5 +300,36 @@ struct ServeRouteCommandTests {
     #expect(throws: TamokCommandLine.ParseError.self) { try TamokCommandLine.parse(["pair", "--url", "http://x"]) }
     #expect(throws: TamokCommandLine.ParseError.self) { try TamokCommandLine.parse(["serve-route", "reset"]) }
     #expect(throws: TamokCommandLine.ParseError.self) { try TamokCommandLine.parse(["serve-route", "--url", url]) }
+  }
+}
+
+extension ServeRouteCommandTests {
+  /// `tailscale serve` that saves the route but then fails or runs past `TailscaleCLI.timeout`: the route it made is
+  /// still recorded as Tamok's, so a later publish or remove can repoint or remove it.
+  @Test func aRouteSavedByAServeThatFailedIsStillRecorded() async throws {
+    let temp = try TempDirectory()
+    defer { temp.cleanup() }
+    let fake = FakeTailscale()
+    let real = fake.tailscale
+    let failing = Tailscale(read: real.read, run: { arguments in
+      _ = await real.run(arguments)
+      return false
+    })
+    #expect(await ServeRouteCommand.publish(directory: temp.url, livePort: 50636, tailscale: failing)
+      == .published(ServeRoute(host: Self.host, port: 8443, target: 50636)))
+    #expect(ServeRouteFile.read(temp.url) == ServeRoute(host: Self.host, port: 8443, target: 50636))
+
+    // A serve that failed without saving anything still records nothing.
+    try FileManager.default.removeItem(at: ServeRouteFile.url(temp.url))
+    fake.routes = [:]
+    let refusing = Tailscale(read: real.read, run: { _ in false })
+    guard case let .refused(reason) = await ServeRouteCommand.publish(
+      directory: temp.url, livePort: 50636, tailscale: refusing
+    ) else {
+      Issue.record("recorded a route that was never saved")
+      return
+    }
+    #expect(reason.hasPrefix("tailscale serve failed"))
+    #expect(ServeRouteFile.read(temp.url) == nil)
   }
 }
