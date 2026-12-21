@@ -94,13 +94,7 @@ final class FixtureHostAttachmentE2EUITests: TimedUITestCase {
   }
 
   private func open(_ app: XCUIApplication, _ sessionId: String) {
-    let row = element(app, "session-\(sessionId)")
-    XCTAssertTrue(row.waitForExistence(timeout: 15))
-    for _ in 0 ..< 4 where !row.isHittable {
-      element(app, "inbox").swipeUp()
-    }
-    row.tap()
-    XCTAssertTrue(element(app, "session-status").waitForExistence(timeout: 10))
+    InboxUITestNavigation.openSession(app, sessionId)
   }
 
   private func shot(_ app: XCUIApplication, _ name: String) {

@@ -135,6 +135,10 @@ struct SelectableTextDynamicTypeTests {
     }
 
     var textView: ReadOnlySelectableTextView? {
+      textViews.first
+    }
+
+    var textViews: [ReadOnlySelectableTextView] {
       Self.find(in: host.view)
     }
 
@@ -146,11 +150,11 @@ struct SelectableTextDynamicTypeTests {
       AnyView(content.fixedSize(horizontal: false, vertical: true).environment(\.dynamicTypeSize, size))
     }
 
-    private static func find(in view: UIView) -> ReadOnlySelectableTextView? {
+    private static func find(in view: UIView) -> [ReadOnlySelectableTextView] {
       if let match = view as? ReadOnlySelectableTextView {
-        return match
+        return [match]
       }
-      return view.subviews.lazy.compactMap { find(in: $0) }.first
+      return view.subviews.flatMap { find(in: $0) }
     }
   }
 }

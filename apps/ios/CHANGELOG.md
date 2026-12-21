@@ -3,6 +3,10 @@
 ## Unreleased
 
 - Added an **Active** filter to the inbox, like Tamok Workspace's sidebar: a green dot and the live number of sessions that are working or need you (or whose subagents are still at work). One tap shows only those sessions in every grouping, with pinning, parking and search; **Clear** shows every session again. The choice is remembered on the device.
+- Fixed VoiceOver in Chat: messages now speak their text and then their time. Before, only the time was read.
+- VoiceOver now says which agent an inbox session runs, together with its model. Since 1.0.6 only the icon showed it.
+- Collapsing a long tool group from its pinned header brings you back to that group again, instead of leaving it hidden behind the session header or further up.
+- Fixed Search at large text sizes when the Broadcast button is shown: the second magnifying glass had no room and took no taps. The one in the toolbar now brings a scrolled-away search field back.
 - The chat composer opens once, when you tap the field, and then stays still: the text has the full width on top, with `+`, the model and the buttons in fixed places below. Neither a longer text nor the agent starting or stopping moves them any more, and the placeholder is no longer cut off by the model name.
 - Tap a file in the composer to preview it before you send it: photos with zoom, PDFs and text. Swipe between the files; closing the preview brings back the draft and the keyboard. The remove button is now a full-size target.
 

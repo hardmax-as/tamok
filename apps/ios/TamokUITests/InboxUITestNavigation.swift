@@ -59,14 +59,48 @@ enum InboxUITestNavigation {
     start.press(forDuration: 0.05, thenDragTo: end)
   }
 
-  @MainActor static func openSession(_ app: XCUIApplication, _ id: String) {
-    let row = app.descendants(matching: .any)["session-\(id)"].firstMatch
-    XCTAssertTrue(app.descendants(matching: .any)["session-demo-auth"].firstMatch.waitForExistence(timeout: 15))
-    XCTAssertTrue(reveal(row, in: app, startingWith: .towardLater), "session-\(id) should load into the inbox viewport")
-    XCTAssertTrue(row.isHittable, "session-\(id) should be visible after scrolling")
+  /// Scrolls to the session's row, opens it and waits for the session view.
+  @MainActor static func openSession(
+    _ app: XCUIApplication, _ id: String, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let row = revealSession(app, id, file: file, line: line)
     // Tap the top-left title region so rows with a PR badge on line 2–3 open the session instead of the PR sheet.
     row.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.2)).tap()
-    XCTAssertTrue(app.descendants(matching: .any)["session-status"].firstMatch.waitForExistence(timeout: 10))
+    XCTAssertTrue(
+      app.descendants(matching: .any)["session-status"].firstMatch.waitForExistence(timeout: 10),
+      "session-\(id) should open", file: file, line: line
+    )
+  }
+
+  /// Scrolls until the session's row can be tapped, and returns it. The inbox is lazy: a row below the fold is not in
+  /// the accessibility hierarchy at all, so never wait for one to exist before scrolling. What can be waited for is
+  /// the first row, which shows that the host's sessions have arrived.
+  @discardableResult
+  @MainActor static func revealSession(
+    _ app: XCUIApplication, _ id: String, startingWith direction: Direction = .towardLater,
+    file: StaticString = #filePath, line: UInt = #line
+  ) -> XCUIElement {
+    let anyRow = app.scrollViews["inbox"].buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'session-'"))
+    XCTAssertTrue(anyRow.firstMatch.waitForExistence(timeout: 20), "the inbox lists sessions", file: file, line: line)
+    let row = app.descendants(matching: .any)["session-\(id)"].firstMatch
+    XCTAssertTrue(
+      reveal(row, in: app, startingWith: direction), "session-\(id) should scroll into the inbox viewport",
+      file: file, line: line
+    )
+    XCTAssertTrue(row.isHittable, "session-\(id) should be visible after scrolling", file: file, line: line)
+    return row
+  }
+
+  /// Search is behind the toolbar's magnifying glass. Opens the field, which takes the keyboard focus, and returns it.
+  @discardableResult
+  @MainActor static func openSearch(
+    _ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+  ) -> XCUIElement {
+    let field = app.textFields["inbox-search"]
+    XCTAssertFalse(field.exists, "search starts closed", file: file, line: line)
+    app.buttons["inbox-search-toggle"].tapWhenReady(file: file, line: line)
+    XCTAssertTrue(field.waitUntilHittable(), "the magnifying glass opens the search field", file: file, line: line)
+    return field
   }
 
   @MainActor private static func isRevealed(

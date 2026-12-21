@@ -31,8 +31,7 @@ final class InboxUITests: TimedUITestCase {
 
   func testDenyAsksForConfirmationFirst() {
     let app = launch()
-    XCTAssertTrue(element(app, "session-demo-auth").waitForExistence(timeout: 15))
-    element(app, "session-demo-auth").tap()
+    InboxUITestNavigation.openSession(app, "demo-auth")
     XCTAssertTrue(element(app, "approval-deny").waitForExistence(timeout: 10))
     element(app, "approval-deny").tap()
     let alert = app.alerts.firstMatch
@@ -49,7 +48,6 @@ final class InboxUITests: TimedUITestCase {
   /// The Today card sits above "Needs you"; on its Earnings page today's figure ticks while the demo agents work.
   func testEarningsCardTicksAboveTheInbox() throws {
     let app = launch()
-    XCTAssertTrue(element(app, "today-card").waitForExistence(timeout: 15))
     app.expandTodayIfNeeded()
     let earningsDot = app.buttons["today-card-dot-earnings"]
     XCTAssertTrue(earningsDot.waitForExistence(timeout: 15))
@@ -109,9 +107,11 @@ final class InboxUITests: TimedUITestCase {
   }
 
   private func readTranscript(_ app: XCUIApplication) {
-    element(app, "session-demo-auth").tap()
+    InboxUITestNavigation.openSession(app, "demo-auth")
     XCTAssertTrue(element(app, "transcript").waitForExistence(timeout: 10))
-    XCTAssertTrue(app.staticTexts["Now I'll run the test suite to confirm the fix."].waitForExistence(timeout: 10))
+    let message = app.staticTexts["Now I'll run the test suite to confirm the fix."]
+    XCTAssertTrue(message.waitForExistence(timeout: 10))
+    checkMessagesAreSpokenOnce(app, message)
     XCTAssertTrue(element(app, "approval-card").exists)
     XCTAssertTrue(app.staticTexts["npm test -- --watch=false"].exists, "the full command must show before the buttons")
     shot(app, "02-chat-with-approval")
@@ -120,6 +120,18 @@ final class InboxUITests: TimedUITestCase {
     element(app, "transcript-tool-a6").tap()
     XCTAssertTrue(element(app, "transcript-tool-output-a6").waitForExistence(timeout: 5))
     shot(app, "03-tool-expanded")
+  }
+
+  /// With accessibility active, as under VoiceOver: a message is its text and then its time, and no text in the chat
+  /// has itself as its value.
+  private func checkMessagesAreSpokenOnce(_ app: XCUIApplication, _ message: XCUIElement) {
+    let time = message.value as? String ?? ""
+    XCTAssertTrue(time.hasPrefix("Finished "), "the reply's value is its time: \(time)")
+    func repeated(in element: XCUIElementSnapshot) -> [String] {
+      let own = !element.label.isEmpty && element.value as? String == element.label ? [element.label] : []
+      return own + element.children.flatMap(repeated)
+    }
+    XCTAssertEqual(try repeated(in: element(app, "transcript").snapshot()), [], "text that VoiceOver reads twice")
   }
 
   private func showTerminal(_ app: XCUIApplication) {
@@ -160,9 +172,9 @@ final class InboxUITests: TimedUITestCase {
 
   private func answerQuestion(_ app: XCUIApplication) {
     app.navigationBars.buttons.element(boundBy: 0).tap()
-    XCTAssertTrue(element(app, "session-demo-cache").waitForExistence(timeout: 5))
+    InboxUITestNavigation.revealSession(app, "demo-cache")
     shot(app, "09-inbox-after")
-    element(app, "session-demo-cache").tap()
+    InboxUITestNavigation.openSession(app, "demo-cache")
     XCTAssertTrue(element(app, "approval-choice-1").waitForExistence(timeout: 10))
     shot(app, "10-question")
     element(app, "approval-choice-1").tap()
@@ -174,11 +186,7 @@ final class InboxUITests: TimedUITestCase {
 
   func testCompactionSummaryIsCollapsedAndQueuedMessageIsMarked() {
     let app = launch()
-    XCTAssertTrue(element(app, "session-demo-auth").waitForExistence(timeout: 15))
-    let notes = element(app, "session-demo-notes")
-    XCTAssertTrue(InboxUITestNavigation.reveal(notes, in: app, startingWith: .towardLater))
-    XCTAssertTrue(notes.isHittable, "notes should be hittable after scrolling")
-    notes.tap()
+    InboxUITestNavigation.openSession(app, "demo-notes")
     let transcript = element(app, "transcript")
     XCTAssertTrue(transcript.waitForExistence(timeout: 10))
     let note = element(app, "transcript-note-n0")

@@ -36,6 +36,15 @@ final class FixtureHostStartE2EUITests: TimedUITestCase {
     let added = try await host.state().audit.dropFirst(auditBefore)
     XCTAssertEqual(added.filter { $0.kind == "startSession" && $0.result == "ok" }.count, 1)
     recordFirstPrompt(app)
+
+    // The new session is in the inbox too.
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+    let status = app.otherElements["inbox-mode-picker"].buttons["Status"]
+    XCTAssertTrue(InboxUITestNavigation.reveal(status, in: app, startingWith: .towardHeader))
+    status.tap()
+    let started = NSPredicate(format: "identifier BEGINSWITH %@", "session-fixture:started-")
+    let row = app.buttons.matching(started).firstMatch
+    XCTAssertTrue(InboxUITestNavigation.reveal(row, in: app, startingWith: .towardLater), "the inbox lists the session")
   }
 
   func testConfiguredStartCanBeCancelledThenConfirmedOnce() async throws {
@@ -125,8 +134,9 @@ final class FixtureHostStartE2EUITests: TimedUITestCase {
       XCTAssertTrue(element(app, "start-conversation").waitForExistence(timeout: 10))
       element(app, "start-agent").tap()
       app.buttons["OpenCode"].firstMatch.tap()
-      XCTAssertTrue(element(app, "start-conversation").waitForNonExistence(timeout: 10))
+      // OpenCode takes a conversation like the others, but no model, effort or permission setting.
       XCTAssertTrue(element(app, "start-model").waitForNonExistence(timeout: 10))
+      XCTAssertTrue(element(app, "start-conversation").exists)
       if cancel {
         app.buttons["Cancel"].tap()
         let cancelled = try await host.state()
@@ -167,16 +177,8 @@ final class FixtureHostStartE2EUITests: TimedUITestCase {
   func confirmAndRead(_ prompt: String, in app: XCUIApplication, button confirm: XCUIElement) {
     confirm.tap()
     XCTAssertTrue(element(app, "start-confirm").waitForNonExistence(timeout: 15))
-    app.otherElements["inbox-mode-picker"].buttons["Status"].tap()
-    let row = app.descendants(matching: .any).matching(NSPredicate(
-      format: "identifier BEGINSWITH %@",
-      "session-fixture:started-"
-    )).firstMatch
-    for _ in 0 ..< 6 where !row.isHittable {
-      element(app, "inbox").swipeUp()
-    }
-    XCTAssertTrue(row.waitForExistence(timeout: 15))
-    row.tap()
+    // A confirmed start opens the new session by itself.
+    XCTAssertTrue(element(app, "session-status").waitForExistence(timeout: 15), "the started session opens")
     XCTAssertTrue(app.staticTexts[prompt].waitForExistence(timeout: 15))
   }
 
@@ -185,7 +187,9 @@ final class FixtureHostStartE2EUITests: TimedUITestCase {
       let picker = element(app, id)
       XCTAssertTrue(picker.waitForExistence(timeout: 10))
       XCTAssertTrue(picker.waitUntil("enabled == true", timeout: 10), "\(id) must be enabled")
-      for _ in 0 ..< 3 where !picker.waitUntilHittable(timeout: 3) {
+      // Scroll only for a row that is off screen. On a loaded machine a visible row can take longer than a short wait
+      // to be called hittable, and a swipe then moves it away.
+      for _ in 0 ..< 3 where !app.frame.contains(picker.frame) {
         app.swipeUp()
       }
       picker.tapWhenReady()

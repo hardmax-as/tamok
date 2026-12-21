@@ -1,0 +1,70 @@
+#!/usr/bin/python3 -I
+"""Print why tests failed, from an Xcode result bundle: each failed test with its first failure messages.
+
+  scripts/xcresult-failures <bundle.xcresult>
+
+`xcodebuild -quiet` names the failed tests but not the reason, and the reason is otherwise only in the bundle, which
+takes hundreds of megabytes to fetch from CI. scripts/test and scripts/e2e run this after a failed test run. It always
+exits 0: a report that cannot be made must not hide the test run's own status.
+"""
+import json
+import subprocess
+import sys
+
+MAX_TESTS = 60
+MAX_MESSAGES = 4
+MAX_LENGTH = 400
+
+
+def one_line(text):
+    text = " ".join("".join(c if c.isprintable() else " " for c in str(text)).split())
+    return text if len(text) <= MAX_LENGTH else text[:MAX_LENGTH - 1] + "…"
+
+
+def messages(node):
+    if node.get("nodeType") == "Failure Message":
+        source = node.get("sourceLocation") or {}
+        name = str(source.get("filePath", "")).rsplit("/", 1)[-1]
+        where = f"{name}:{source.get('lineNumber', '?')}: " if name else ""
+        yield one_line(where + str(node.get("name", "")))
+    for child in node.get("children") or []:
+        yield from messages(child)
+
+
+def failed_tests(node):
+    if node.get("nodeType") == "Test Case":
+        if node.get("result") == "Failed":
+            yield one_line(node.get("nodeIdentifier") or node.get("name")), node.get("duration", ""), list(messages(node))
+        return
+    for child in node.get("children") or []:
+        yield from failed_tests(child)
+
+
+def report(results):
+    tests = [test for node in results.get("testNodes") or [] for test in failed_tests(node)]
+    lines = [f"== {len(tests)} failed test{'' if len(tests) == 1 else 's'}"]
+    for name, duration, found in tests[:MAX_TESTS]:
+        lines.append(f"  {name} ({one_line(duration)})" if duration else f"  {name}")
+        lines += [f"    {message}" for message in found[:MAX_MESSAGES]] or ["    no failure message in the result bundle"]
+        if len(found) > MAX_MESSAGES:
+            lines.append(f"    and {len(found) - MAX_MESSAGES} more")
+    if len(tests) > MAX_TESTS:
+        lines.append(f"  and {len(tests) - MAX_TESTS} more failed tests")
+    return lines
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit("usage: scripts/xcresult-failures <bundle.xcresult>")
+    try:
+        output = subprocess.run(
+            ["xcrun", "xcresulttool", "get", "test-results", "tests", "--path", sys.argv[1]],
+            check=True, capture_output=True, timeout=120,
+        ).stdout
+        print("\n".join(report(json.loads(output))))
+    except (OSError, subprocess.SubprocessError, ValueError, AttributeError, TypeError) as error:
+        print(f"xcresult-failures: no report from {sys.argv[1]} ({type(error).__name__})")
+
+
+if __name__ == "__main__":
+    main()

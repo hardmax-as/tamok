@@ -50,6 +50,8 @@ for test_case in passes test-fails create-fails; do
   else
     scripts/test-push-tap >"$sandbox/output" 2>&1 || status=$?
   fi
+  # A failed run says why, and a report that cannot be made keeps xcodebuild's status.
+  if [ "$test_case" = test-fails ]; then grep -q '^xcresult-failures: no report' "$sandbox/output"; fi
   case "$test_case:$status" in passes:0|test-fails:24|create-fails:23) ;; *) cat "$sandbox/output"; exit 1 ;; esac
   # Include attempted commands even if the runner ignored a cleanup failure.
   if grep -Eq 'caller-device|^simctl (keychain|erase) ' "$commands"; then cat "$commands"; exit 1; fi

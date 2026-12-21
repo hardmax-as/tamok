@@ -4,6 +4,7 @@ extension FixtureHostE2EUITests {
   func testSearchOffersResumeOnlyAfterSelectingAnArchivedConversation() async throws {
     let app = launchPaired()
     let before = try await host.state().audit.filter { $0.kind == "resumeSession" && $0.result == "ok" }.count
+    InboxUITestNavigation.openSearch(app)
     let search = app.buttons["inbox-search-history"]
     XCTAssertTrue(search.waitForExistence(timeout: 15))
     search.tapWhenReady()
