@@ -1,7 +1,7 @@
 import SwiftUI
 import TamokClient
 
-/// The inbox views and sort menu, with bulk controls for the current view's groups.
+/// The inbox views and sort menu, with bulk controls for the current view's groups, and the Active filter below.
 struct InboxControls: View {
   @Environment(\.dynamicTypeSize) private var typeSize
   @Binding var mode: InboxMode
@@ -11,12 +11,23 @@ struct InboxControls: View {
   let collapseAll: () -> Void
   let expandAll: () -> Void
   var manageGroups: (() -> Void)?
+  /// The Active filter's stored choice and live count; nil hides the filter.
+  var activeFilter: (isOn: Binding<Bool>, count: Int)?
 
   private var visibleModes: [InboxMode] {
     showsHostsMode ? InboxMode.allCases : InboxMode.allCases.filter { $0 != .machine }
   }
 
   var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      groupingAndSort
+      if let activeFilter {
+        InboxActiveFilterBar(isOn: activeFilter.isOn, activeCount: activeFilter.count)
+      }
+    }
+  }
+
+  private var groupingAndSort: some View {
     HStack(spacing: 4) {
       if typeSize > .large {
         groupingMenu
@@ -49,17 +60,7 @@ struct InboxControls: View {
           .font(.system(size: 14, weight: .semibold))
           .foregroundStyle(isDefault ? Palette.inkSecondary : Color.black)
           .frame(width: 34, height: 32)
-          .background {
-            if !isDefault {
-              SelectedCapsule()
-            }
-          }
-          .controlGlass(interactive: true)
-          .overlay {
-            if isDefault {
-              Capsule().strokeBorder(Palette.controlBorder).allowsHitTesting(false)
-            }
-          }
+          .toggleCapsule(isOn: !isDefault)
           .frame(width: 44, height: 44)
           .contentShape(.rect)
       }
@@ -124,6 +125,24 @@ struct InboxControls: View {
 
   private var isDefault: Bool {
     sort == .defaultOrder
+  }
+}
+
+extension View {
+  /// A glass capsule that turns into the white selected capsule when on, like the selected view segment. Shared by
+  /// the sort menu (tinted when not the default order) and the Active filter.
+  func toggleCapsule(isOn: Bool) -> some View {
+    background {
+      if isOn {
+        SelectedCapsule()
+      }
+    }
+    .controlGlass(interactive: true)
+    .overlay {
+      if !isOn {
+        Capsule().strokeBorder(Palette.controlBorder).allowsHitTesting(false)
+      }
+    }
   }
 }
 

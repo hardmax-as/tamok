@@ -26,8 +26,9 @@ struct LocalShell: Codable, Identifiable, Equatable {
   var supaCodeSession: String?
   /// That tab's worktree in SupaCode's layout. Continuing its conversation stays inside it.
   var supaCodeWorktree: String?
-  /// External Rosta session name (e.g. `rosta new <name>`) discovered in `rosta.sessionsDirectory`.
+  /// External Rosta session name (e.g. `rosta new <name>`) discovered in a watched rosta session folder.
   var rostaSession: String?
+  var rostaDirectory: String? // The session folder discovery found `rostaSession` in; nil: `rosta.sessionsDirectory`.
 
   var effectiveBackend: LocalTerminalBackend {
     supaCodeSession != nil ? .zmx : (backend ?? .zmx)
@@ -110,6 +111,7 @@ nonisolated struct SocketIdentity: Codable, Equatable, Sendable {
 final class LocalTerminal: MacTerminalSurface.KeyboardGrid, @preconcurrency LocalProcessDelegate, TerminalKeyboardHost {
   var process: LocalProcess?
   var rostaTransport: LocalRostaTransport?
+  var directAttachRefused = false // The keeper refused the direct attach, so this view fell back to `rosta attach`.
   private(set) var isClosed = false
   let localRenderer: LocalPointerRenderer
   var modifyOtherKeys = ModifyOtherKeysTracker()

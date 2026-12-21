@@ -269,7 +269,7 @@ public nonisolated enum InboxLayout {
     )
   }
 
-  static func plural(_ count: Int, _ noun: String) -> String {
+  public static func plural(_ count: Int, _ noun: String) -> String {
     "\(count) \(noun)\(count == 1 ? "" : "s")"
   }
 }

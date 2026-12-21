@@ -21,6 +21,12 @@ public nonisolated struct InboxScrollOrder {
     date = now
   }
 
+  /// Whether `row` was active (`InboxActivity`) when the drag began, so the Active filter does not drop a row that
+  /// stops working mid-drag. A row that arrived since then counts by its live state.
+  public func wasActive(_ row: SessionSummary) -> Bool {
+    InboxActivity.isActive(initialRows[row.id] ?? row)
+  }
+
   public func layout(inbox: MergedInbox, preferences: InboxPreferences, now: Date) -> [InboxGroup] {
     guard preferences == self.preferences else {
       return InboxLayout.make(

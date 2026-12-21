@@ -21,6 +21,10 @@ def frame(op, x=0, y=0):
     return bytes((1, ord(op), x, y))
 
 
+def wide_attach(cols=120, rows=40):
+    return bytes((1, ord("N"), 0, 0, cols >> 8, cols & 0xff, rows >> 8, rows & 0xff))
+
+
 def type_bytes(sock, data):
     sock.sendall(b"".join(frame("I", byte) for byte in data))
 
@@ -88,6 +92,9 @@ class ShellFixture(unittest.TestCase):
 
     def controller_connection(self, request):
         return self.attach(request)
+
+    def hang_up(self, connection):
+        connection.close()
 
 
 class Shell(ShellFixture):
@@ -352,10 +359,11 @@ class Shell(ShellFixture):
             receive(owner, b"rosta$ ")
             self.assertEqual((self.path / "after-print").read_bytes(), b"stdin-clean")
 
-            # X detaches the active controller cleanly without terminating the underlying shell.
+            # X detaches the active controller cleanly without terminating the underlying shell. Its stream ends
+            # with an OSC terminals ignore, so a client that reattaches dropped viewers stays detached.
             with closing(self.controller_connection(frame("X"))) as detacher:
                 self.assertEqual(receive(detacher), frame("T"))
-            self.assertEqual(receive(owner), b"")
+            self.assertEqual(receive(owner), b"\x1b]7502;released\x07")
 
         # Shell is still alive after detach and a new controller can take over cleanly.
         self.assertIsNone(keeper.poll())
@@ -367,8 +375,7 @@ class Shell(ShellFixture):
 
     def test_wide_attach_and_resize_220x70(self):
         keeper = self.start()
-        wide_attach = bytes((1, ord("N"), 0, 0, 0, 220, 0, 70))
-        with closing(self.controller_connection(wide_attach)) as owner:
+        with closing(self.controller_connection(wide_attach(220, 70))) as owner:
             self.assertEqual(owner.recv(4), frame("G"))
             receive(owner, b"rosta$ ")
             type_bytes(owner, b"stty size\r")
@@ -383,6 +390,98 @@ class Shell(ShellFixture):
             receive(owner, b"80 260\r\n")
             type_bytes(owner, b"exit 0\r")
             receive(owner)
+        self.assertEqual(keeper.wait(timeout=5), 0)
+
+    def test_input_while_the_child_does_not_read_keeps_the_controller(self):
+        # A program busy redrawing reads no input, so its PTY input queue fills. The keeper holds the keystroke
+        # that does not fit, stops reading this viewer until the child reads again, and keeps every byte in order
+        # instead of dropping the controller (which Workspace showed as "Terminal disconnected").
+        keeper = self.start()
+        with closing(self.controller_connection(wide_attach())) as owner:
+            self.assertEqual(owner.recv(4), frame("G"))
+            receive(owner, b"rosta$ ")
+            type_bytes(owner, b"stty raw -echo; sleep 2; head -c 3000 | wc -c | tr 0-9 a-j; stty sane\r")
+            time.sleep(.5)
+            type_bytes(owner, b"x" * 3000)  # far more than the input queue holds while the child sleeps
+            receive(owner, b"daaa")  # 3000, all of it delivered after the child reads again
+            type_bytes(owner, b"echo still-$((40+2))\r")
+            receive(owner, b"still-42")
+            type_bytes(owner, b"exit 0\r")
+            receive(owner)
+        self.assertEqual(keeper.wait(timeout=5), 0)
+
+    def test_a_controller_that_hangs_up_behind_a_held_key_frees_control(self):
+        # The keeper reads nothing from a controller while it holds that controller's key, so only a write shows
+        # the controller hung up. A new attach must not be refused as busy behind a dead controller.
+        keeper = self.start()
+        owner = self.controller_connection(wide_attach())
+        self.assertEqual(owner.recv(4), frame("G"))
+        receive(owner, b"rosta$ ")
+        # The PTY takes about 1 KiB while the child sleeps; what the closed connection still held is gone with it.
+        type_bytes(owner, b"stty raw -echo; sleep 3; head -c 500 > /dev/null; stty sane; echo after-$((40+2))\r")
+        time.sleep(.5)
+        type_bytes(owner, b"x" * 2000)
+        self.hang_up(owner)
+        time.sleep(.3)
+        with closing(self.controller_connection(wide_attach())) as again:
+            self.assertEqual(again.recv(4), frame("G"))
+            receive(again, b"after-42")
+        self.assertIsNone(keeper.poll())
+
+    def test_a_released_controller_gets_the_trailer_even_while_backed_up(self):
+        # Workspace stays detached only if the trailer arrives. A controller that reads nothing while the program
+        # floods output has a full socket and queued output; the release must still end with the trailer.
+        keeper = self.start()
+        owner = self.controller_connection(wide_attach())
+        self.assertEqual(owner.recv(4), frame("G"))
+        receive(owner, b"rosta$ ")
+        type_bytes(owner, b"stty -echo; yes 0123456789abcdef | head -c 50000; echo\r")
+        time.sleep(.5)  # the socket fills and the rest waits in the keeper's queue, short of an overflow
+        with closing(self.controller_connection(frame("X"))) as detacher:
+            self.assertEqual(receive(detacher), frame("T"))
+        data, deadline = bytearray(), time.monotonic() + 8
+        while time.monotonic() < deadline:
+            chunk = owner.recv(65536)
+            if not chunk:
+                break
+            data.extend(chunk)
+        self.assertTrue(data.endswith(b"\x1b]7502;released\x07"), data[-40:])
+        self.hang_up(owner)
+        self.assertIsNone(keeper.poll())
+
+    def test_a_stalled_controller_is_dropped_and_a_new_attach_repaints_the_screen(self):
+        # A viewer that stops reading while the program floods output falls a full FIFO behind, and the keeper
+        # drops it rather than block the session. Workspace then attaches again, and the new grant's grid
+        # carries the screen as it is now.
+        keeper = self.start()
+        owner = self.controller_connection(wide_attach())
+        self.assertEqual(owner.recv(4), frame("G"))
+        receive(owner, b"rosta$ ")
+        type_bytes(owner, b"stty -echo; yes 0123456789abcdef | head -c 1000000; echo; echo flood-$((40+2))\r")
+        time.sleep(1.5)  # read nothing while the flood fills the socket and the keeper's FIFO
+        drained, deadline = 0, time.monotonic() + 10
+        while time.monotonic() < deadline:
+            chunk = owner.recv(65536)
+            if not chunk:
+                break
+            drained += len(chunk)
+        else:
+            self.fail("the stalled controller was not dropped")
+        self.assertLess(drained, 1000000, "the keeper must not buffer the whole flood for a stalled viewer")
+        owner.close()
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:  # the flood ends while no viewer is attached
+            with closing(self.attach(frame("S"))) as snap:
+                if b"flood-42" in receive(snap):
+                    break
+            time.sleep(.1)
+        else:
+            self.fail("the flood did not end")
+        with closing(self.controller_connection(wide_attach())) as again:
+            self.assertEqual(again.recv(4), frame("G"))
+            receive(again, b"flood-42")
+            type_bytes(again, b"stty echo; exit 0\r")
+            receive(again)
         self.assertEqual(keeper.wait(timeout=5), 0)
 
     def test_shell_exit_code(self):
