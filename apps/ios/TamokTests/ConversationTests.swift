@@ -74,7 +74,7 @@ extension ConversationTests {
     let item = try #require(model.outbox.first)
     #expect(item.state == .unconfirmed)
     #expect(model.draft.isEmpty && model.attachments.isEmpty)
-    await model.retry(item.id)
+    await model.lookUpReceipt(item)
     #expect(client.calls == [
       interrupt ? .interrupt("Do it once", "s1") : .text("Do it once", "s1"), .receipt(item.requestId),
     ])

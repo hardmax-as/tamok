@@ -49,6 +49,31 @@ struct ClaudeQueueTests {
     #expect(entries.last?.id == "q1")
   }
 
+  /// Claude Code 2.1.353 records a message pasted while it works with the paste wrapper, in the queue rows too. The
+  /// phone finds its own message by the text, so every row must show it without the wrapper, and only once.
+  @Test func aPastedMessageKeepsItsOwnTextFromTheQueueToTheTurn() {
+    let text = "Run the parser tests\n\nThen update the notes"
+    let pasted = "<pasted_content id=\"ab12\">\n\(text)\n</pasted_content id=\"ab12\">"
+    let start = JSONLine.claudeLine("user", "u1", content: "Refactor the parser")
+    let enqueue = Self.operation("enqueue", "29:21.816", content: pasted)
+    let waiting = Self.entries([start, enqueue])
+    #expect(waiting.map(\.text) == ["Refactor the parser", text])
+    #expect(waiting.last?.kind == .queued && waiting.last?.role == .user)
+
+    let read = Self.entries([
+      start, enqueue,
+      Self.operation("remove", "29:29.243", content: pasted, extra: ["reason": "absorbed_mid_turn"]),
+      ClaudeParserTests.queued("q1", prompt: pasted, origin: ["kind": "human"]),
+    ])
+    #expect(read.map(\.text) == ["Refactor the parser", text])
+    #expect(read.last?.kind == nil)
+
+    let nextTurn = Self.entries([
+      start, enqueue, Self.operation("dequeue", "29:40.000"), JSONLine.claudeLine("user", "u2", content: pasted),
+    ])
+    #expect(nextTurn.map(\.text) == ["Refactor the parser", text])
+  }
+
   @Test func theQueueIsFirstInFirstOutAndRemoveFindsItsText() {
     let entries = Self.entries([
       Self.operation("enqueue", "30:00.000", content: "first"),

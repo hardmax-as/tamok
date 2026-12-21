@@ -59,10 +59,20 @@ extension SessionDetailModel {
     }
   }
 
+  /// A dismissed message that may not have arrived, and its place in the outbox.
+  struct DismissedMessage {
+    let item: OutgoingMessage
+    let index: Int
+  }
+
   /// Removes a non-sending outbox item (`.unconfirmed`, `.failed`, `.needsAttention`) on explicit
-  /// user tap and persists the cleaned outbox locally without touching the remote session.
+  /// user tap and persists the cleaned outbox locally without touching the remote session. Text that is not in the
+  /// composer either stays recoverable with Undo until the next send.
   func dismissOutgoing(_ id: String) {
-    guard let item = outbox.first(where: { $0.id == id }), item.state != .sending else { return }
+    guard let index = outbox.firstIndex(where: { $0.id == id }), outbox[index].state != .sending else { return }
+    let item = outbox[index]
+    let losesText = item.state != .delivered && !item.ownsDraft(text: draft, files: attachments)
+    dismissedMessage = losesText ? DismissedMessage(item: item, index: index) : nil
     settleMirroredDraft(item)
     outbox.removeAll { $0.id == id }
     persistedSends.removeAll { $0.id == id }
@@ -70,6 +80,17 @@ extension SessionDetailModel {
       restoredDraftID = nil
     }
     saveComposerDraft()
+  }
+
+  /// Puts the last dismissed message back where it was. Never sends it.
+  func undoDismiss() {
+    guard let dismissed = dismissedMessage else { return }
+    dismissedMessage = nil
+    outbox.insert(dismissed.item, at: min(dismissed.index, outbox.count))
+    persistedSends.insert(dismissed.item, at: min(dismissed.index, persistedSends.count))
+    reconcile()
+    saveComposerDraft()
+    resumeReceiptLookups()
   }
 
   private func recordDeliveredOrder(_ hostID: String, before anchor: String?) {
