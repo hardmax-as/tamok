@@ -285,3 +285,57 @@ extension InboxViewsUITests {
     XCTAssertLessThan(docs.frame.midY, api.frame.midY)
   }
 }
+
+extension InboxViewsUITests {
+  /// The demo has four active sessions: two that need the user (auth, cache) and one working (parser) on the first
+  /// machine, and the working homelab session on the Mac mini; the failed CI run and the idle notes are not active.
+  func testActiveFilterShowsOnlyActiveSessionsComposesAndIsRemembered() {
+    let app = launch()
+    let filter = element(app, "inbox-active-filter")
+    XCTAssertTrue(filter.waitForExistence(timeout: 15))
+    XCTAssertEqual(filter.label, "Active, 4 sessions")
+    XCTAssertEqual(filter.value as? String, "Filter off")
+    let notes = element(app, "session-demo-notes")
+    revealHittable(notes, in: app, startingWith: .towardLater)
+
+    revealHittable(filter, in: app, startingWith: .towardHeader)
+    filter.tap()
+    XCTAssertTrue(filter.waitUntil("value == %@", "Filter on"))
+    XCTAssertTrue(notes.waitForNonExistence(timeout: 5), "an idle session leaves the list")
+    XCTAssertFalse(element(app, "session-demo-ci").exists, "a failed session is not active")
+    XCTAssertTrue(element(app, "inbox-active-filter-clear").exists)
+    let parser = element(app, "session-demo-parser")
+    revealHittable(parser, in: app, startingWith: .towardLater)
+    shot(app, "active-filter-on")
+
+    // Composes with grouping: the folder view keeps the active rows and drops repos without them.
+    let folders = app.otherElements["inbox-mode-picker"].buttons["Folders"]
+    revealHittable(folders, in: app, startingWith: .towardHeader)
+    folders.tap()
+    revealHittable(parser, in: app, startingWith: .towardLater)
+    XCTAssertFalse(element(app, "idle-/Users/demo/dev/infra").exists, "no idle entry points while filtered")
+    XCTAssertFalse(element(app, "group-repo:/Users/demo/dev/docs").exists, "a repo without active rows drops out")
+
+    // Remembered: launch again without resetting the inbox views.
+    app.terminate()
+    let again = XCUIApplication()
+    again.launchArguments = ["-TamokDemo", "YES"] + InboxLaunch.disablePush
+    again.launch()
+    let remembered = element(again, "inbox-active-filter")
+    XCTAssertTrue(remembered.waitForExistence(timeout: 15))
+    XCTAssertEqual(remembered.value as? String, "Filter on")
+    let parserAgain = element(again, "session-demo-parser")
+    revealIntersecting(parserAgain, in: again, startingWith: .towardLater)
+    XCTAssertFalse(element(again, "session-demo-notes").exists)
+
+    // One tap on Clear shows every session again.
+    let clear = element(again, "inbox-active-filter-clear")
+    revealHittable(clear, in: again, startingWith: .towardHeader)
+    clear.tap()
+    XCTAssertTrue(remembered.waitUntil("value == %@", "Filter off"))
+    XCTAssertFalse(clear.exists)
+    let notesAgain = element(again, "session-demo-notes")
+    revealHittable(notesAgain, in: again, startingWith: .towardLater)
+    XCTAssertTrue(notesAgain.exists)
+  }
+}

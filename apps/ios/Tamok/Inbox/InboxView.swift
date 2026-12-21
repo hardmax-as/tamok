@@ -13,6 +13,7 @@ struct InboxView: View {
   @AppStorage(InboxStorageKey.favourites) var favourites = ""
   @AppStorage(InboxStorageKey.toggledGroups) var toggledGroups = ""
   @AppStorage(InboxStorageKey.showRowResources) var showRowResources = false
+  @AppStorage(InboxStorageKey.activeOnly) var activeOnly = false
   @Environment(\.accessibilityReduceMotion) var reduceMotion
   @Environment(\.scenePhase) private var scenePhase
   @State private var position = ScrollPosition(edge: .top)
@@ -226,12 +227,20 @@ extension InboxView {
     }
   }
 
-  func folderSnapshot(_ merged: MergedInbox, now: Date) -> (InboxReorderLayout, [HostedFolderSection]) {
+  /// `activeOnly` false ignores the Active filter (Collapse all and Expand all reach the groups it hides).
+  func folderSnapshot(
+    _ merged: MergedInbox, now: Date, activeOnly: Bool? = nil
+  ) -> (InboxReorderLayout, [HostedFolderSection]) {
+    let activeOnly = activeOnly ?? filtersToActive
     let layout = scrollOrder?.layout(inbox: merged, preferences: preferences, now: now) ?? groupLayout(merged, now: now)
     let order = InboxManualOrder(data: manualOrder)
-    let reordered = InboxReorderLayout(groups: layout, merged: merged, order: order, query: query)
+    // While a drag scrolls, rows keep the activity they had when it began, like their positions.
+    let reordered = InboxReorderLayout(
+      groups: layout, merged: merged, order: order, query: query, activeOnly: activeOnly,
+      isActive: scrollOrder?.wasActive ?? InboxActivity.isActive
+    )
     let sections = mode == .folder && HostedFolderSection.hasGroups(in: hosts) ? HostedFolderSection.make(
-      hosts: hosts, preferences: preferences, now: now, query: query, order: order
+      hosts: hosts, preferences: preferences, now: now, query: query, activeOnly: activeOnly, order: order
     ) : []
     return (reordered, sections)
   }
@@ -269,7 +278,8 @@ extension InboxView {
       collapseAll: { setGroupsCollapsed(true, merged: merged) },
       expandAll: { setGroupsCollapsed(false, merged: merged) },
       manageGroups: effectiveMode == .folder && HostedFolderSection
-        .supportsGroups(in: hosts) ? { managesGroups = true } : nil
+        .supportsGroups(in: hosts) ? { managesGroups = true } : nil,
+      activeFilter: groupEditor == nil ? ($activeOnly, InboxActivity.count(in: merged.sessions)) : nil
     )
     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("inbox-content")).maxY } action: {
       headerScroll.measuredControls(bottom: $0)
@@ -284,6 +294,8 @@ extension InboxView {
         HostedFolderEditingBanner { groupEditor = nil }
       }
       ForEach(sections) { section in hostedSection(section, now: now) }
+    } else if reordered.groups.isEmpty, filtersToActive {
+      InboxActiveEmptyState(searching: !query.isEmpty) { activeOnly = false }
     } else if reordered.groups.isEmpty {
       ContentUnavailableView("No matching sessions", systemImage: "magnifyingglass")
         .accessibilityIdentifier("inbox-search-empty")

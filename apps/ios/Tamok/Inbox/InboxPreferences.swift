@@ -30,10 +30,13 @@ enum InboxStorageKey {
   /// Opt-in CPU and memory readout on inbox session cards (default off to keep cards quiet).
   static let showRowResources = "showRowResources"
 
+  /// Whether the inbox shows only active sessions (`InboxActiveFilterBar`); off by default.
+  static let activeOnly = "inboxActiveOnly"
+
   /// The session composer's live typing switch (TAM-133) is reset with them, so it starts on.
   static let all = [
     mode, sort, pinned, manualOrder, favourites, toggledGroups, liveCardExpanded, subagentsExpanded, todayCardExpanded,
-    showRowResources, LiveTypingSetting.storageKey,
+    showRowResources, activeOnly, LiveTypingSetting.storageKey,
   ]
 
   /// UI tests only: forget every choice when launched with `-TamokResetInboxViews YES`.
