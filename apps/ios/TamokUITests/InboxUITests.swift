@@ -131,11 +131,7 @@ final class InboxUITests: TimedUITestCase {
       let own = !element.label.isEmpty && element.value as? String == element.label ? [element.label] : []
       return own + element.children.flatMap(repeated)
     }
-    do {
-      XCTAssertEqual(try repeated(in: element(app, "transcript").snapshot()), [], "text that VoiceOver reads twice")
-    } catch {
-      XCTFail("no snapshot of the transcript: \(error)")
-    }
+    XCTAssertEqual(try repeated(in: element(app, "transcript").snapshot()), [], "text that VoiceOver reads twice")
   }
 
   private func showTerminal(_ app: XCUIApplication) {
