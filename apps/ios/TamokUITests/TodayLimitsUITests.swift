@@ -69,7 +69,14 @@ final class TodayLimitsUITests: TimedUITestCase {
     let earnings = element(app, "today-card-dot-earnings")
     XCTAssertTrue(earnings.waitForExistence(timeout: 15))
     today.tap()
-    element(app, "today-card").swipeLeft()
+    XCTAssertTrue(today.waitUntil("selected == YES"), "the Today page is selected")
+    let card = element(app, "today-card")
+    XCTAssertTrue(card.waitUntilSettled())
+    // Drag the pager itself, three quarters of a page, and hold: the page then follows the distance, not the speed of a
+    // synthesized flick. A `swipeLeft()` on the card once left the pager where it was on a busy CI Mac.
+    let start = card.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.4))
+    let end = card.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.4))
+    start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0.1)
     app.assertEarningsPageVisible(timeout: 10, "a forward swipe settles on Earnings")
     app.terminate()
     app.launch()
