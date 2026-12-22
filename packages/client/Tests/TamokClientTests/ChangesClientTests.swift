@@ -57,6 +57,41 @@ struct ChangesClientTests {
     #expect((changes?.pullRequest?.title.count ?? 0) <= WireLimits.maxPreviewCharacters)
   }
 
+  /// A host that needs longer than `requestTimeout` for git is still waited for: each read gets the time the host's own
+  /// git limits allow.
+  @Test(arguments: ["changes", "diff", "branchDiff"])
+  func gitReadsWaitLongerThanAnOrdinaryRequest(_ read: String) async throws {
+    let store = HostStore()
+    let factory = FakeHostFactory { _, _ in .snapshot(seq: 1, sessions: [Fixtures.session("a", .working)]) }
+    let connection = HostConnection(store: store, deviceId: "phone", configuration: Fixtures.fast) { factory.make() }
+    await connection.start()
+    try #require(await eventually { store.connection == .live })
+    let wire = try #require(factory.all.first)
+    let request = Task {
+      switch read {
+      case "changes": try await connection.readChanges(sessionId: "a")
+      case "diff": try await connection.readDiff(sessionId: "a", path: "x.swift")
+      default: try await connection.readBranchDiff(sessionId: "a")
+      }
+    }
+    try #require(await eventually { await Self.readId(in: wire.sent) != nil })
+    let id = try #require(await Self.readId(in: wire.sent))
+    // Three times the ordinary limit (`Fixtures.fast`: 300 ms) before the host answers.
+    try await Task.sleep(for: .milliseconds(900))
+    await wire.deliver(.writeResult(requestId: id, error: nil))
+    try await request.value
+    await connection.stop()
+  }
+
+  private static func readId(in frames: [ClientFrame]) -> String? {
+    frames.lazy.compactMap { frame -> String? in
+      switch frame {
+      case let .readChanges(id, _), let .readDiff(id, _, _), let .readBranchDiff(id, _): id
+      default: nil
+      }
+    }.first
+  }
+
   func demo() async -> (HostStore, HostConnection) {
     let store = HostStore()
     let host = DemoHost(stepDelay: .milliseconds(20))
