@@ -199,15 +199,11 @@ final class PolishUITests: TimedUITestCase {
 
   private func tapTranscriptMargin(_ app: XCUIApplication) {
     // The left inset just above the floating composer (TAM-161) is outside every message, preview and live-card
-    // control; the transcript itself runs on under the composer. Measured from the field: the composer's own
-    // accessibility frame can keep an old position after the composer or the keyboard moved.
-    let field = element(app, "composer-field")
-    XCTAssertTrue(field.waitUntilSettled(), "the composer is in place")
+    // control; the transcript itself runs on under the composer.
+    let field = settledOpenComposerField(app)
     let transcript = element(app, "transcript").frame
     // Never on the keyboard: a tap there types a letter into the draft.
-    let keyboard = app.keyboards.firstMatch
-    let keyboardTop = keyboard.exists ? keyboard.frame.minY : .infinity
-    let bottom = min(transcript.maxY, field.frame.minY - 16, keyboardTop - 16)
+    let bottom = min(transcript.maxY, field.minY - 16, app.keyboards.firstMatch.frame.minY - 16)
     app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: transcript.minX + 8, dy: bottom - 12)).tap()
   }
 
@@ -216,13 +212,26 @@ final class PolishUITests: TimedUITestCase {
   private func dismissKeyboardOutsideTheComposer(_ app: XCUIApplication, terminal: Bool) {
     if terminal {
       let caption = element(app, "terminal-caption")
-      let composer = element(app, "session-composer")
-      XCTAssertLessThanOrEqual(caption.frame.maxY, composer.frame.minY + 1, "the caption ends above the composer")
+      let field = settledOpenComposerField(app)
+      XCTAssertLessThanOrEqual(caption.frame.maxY, field.minY + 1, "the caption ends above the composer")
       caption.tap()
     } else {
       tapTranscriptMargin(app)
     }
     assertKeyboardDismissed(app)
+  }
+
+  /// The field's frame once the composer has opened above the keyboard (see `focusComposer`). The composer's own
+  /// accessibility frame can keep an old position, so measure from the field.
+  private func settledOpenComposerField(_ app: XCUIApplication) -> CGRect {
+    XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the keyboard is up")
+    let attach = element(app, "composer-attach")
+    XCTAssertTrue(ElementReadiness.wait { isBelowField(attach, app) }, "the composer is open")
+    let field = element(app, "composer-field")
+    XCTAssertTrue(field.waitUntilSettled(), "the composer is in place")
+    let keyboardTop = app.keyboards.firstMatch.frame.minY
+    XCTAssertTrue(ElementReadiness.wait { field.frame.maxY <= keyboardTop }, "the composer sits above the keyboard")
+    return field.frame
   }
 
   private func focusComposer(_ app: XCUIApplication) {
@@ -326,9 +335,8 @@ extension PolishUITests {
   }
 
   /// Moves the caret to the start of the draft with the arrow keys, as a hardware keyboard does: up past the first
-  /// line, then ⌘← to the start of that line. The text view scrolls the caret's line into view by itself. (⌘↑ does
-  /// not reach this field.) Dragging the draft to its top and tapping the first line depended on how far each drag
-  /// got: on a hosted CI Mac three drags stopped a few lines short, and the tap landed on a later line.
+  /// line, then ⌘← to its start (⌘↑ does not reach this field). The text view scrolls that line into view. Dragging
+  /// to the top and tapping line 1 depended on how far each drag got, and on a hosted CI Mac the drags fell short.
   private func moveCaretToTheStart(of field: XCUIElement) {
     for _ in 0 ..< 20 {
       field.typeKey(XCUIKeyboardKey.upArrow.rawValue, modifierFlags: [])
@@ -378,8 +386,6 @@ extension PolishUITests {
     let edited = field.value as? String ?? ""
     XCTAssertTrue(edited.components(separatedBy: "\n").first?.contains("1") == true, "Edited draft: \(edited)")
     XCTAssertEqual(edited.replacingOccurrences(of: "1", with: ""), draft)
-    // The arrow keys hide the on-screen keyboard and typing brings it back; dismiss it once it is up again.
-    XCTAssertTrue(app.keyboards.firstMatch.waitUntilSettled(), "the keyboard is back")
     dismissKeyboardOutsideTheComposer(app, terminal: terminal)
     app.buttons[terminal ? "Chat" : "Terminal"].tap()
     XCTAssertEqual(field.value as? String, edited)
