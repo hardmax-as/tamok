@@ -52,4 +52,31 @@ struct SessionReviewSnapshotTests {
     .padding(12).background(Palette.page)
     TamokSnapshot.assert(card, named: appearance.rawValue, appearance: appearance, height: 160)
   }
+
+  /// TAM-282: a reply longer than the card shows its newest six lines with "…" in front; a short one shows whole.
+  @Test(arguments: [
+    (TamokSnapshot.Appearance.light, DynamicTypeSize.large),
+    (.dark, .large),
+    (.light, .accessibility3),
+  ])
+  func streamingReply(appearance: TamokSnapshot.Appearance, size: DynamicTypeSize) throws {
+    let suite = "live-card-reply-snapshot-" + UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let sentences = DemoScript.streamingSentences
+    let replies = ["long": sentences.joined(separator: " "), "short": sentences.prefix(2).joined(separator: " ")]
+    let name = size == .large ? appearance.rawValue : TamokSnapshot.name(size)
+    for (length, text) in replies.sorted(by: { $0.key < $1.key }) {
+      let card = LiveCardView(
+        tail: LiveScreenTail(vt: "Editing Sources/Config/Parser.swift"), identity: AgentIdentity(program: "codex"),
+        reply: LiveReply(text: text, truncated: false, source: .hook)
+      )
+      .defaultAppStorage(defaults)
+      .padding(12).background(Palette.page)
+      TamokSnapshot.assert(
+        card, named: "\(length)-\(name)", appearance: appearance, size: size,
+        height: size == .large ? 300 : 640
+      )
+    }
+  }
 }

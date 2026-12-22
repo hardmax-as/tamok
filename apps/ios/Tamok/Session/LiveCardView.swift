@@ -78,30 +78,67 @@ struct LiveCardView: View {
 }
 
 /// The streaming reply: plain text (never Markdown), "…" in front when its start is cut, and a caret that
-/// blinks while the agent writes. The caret is decoration, so VoiceOver reads only the text.
+/// blinks while the agent writes. A long reply shows its newest lines (`NewestLines`), so the card stays within the
+/// screen while the reply grows; the transcript gets all of it. VoiceOver reads the whole reply, without the caret.
 private struct StreamingReplyText: View {
   static let maxLines = 6
+  static let caret = " ▍"
   let reply: LiveReply
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @State private var caretOn = true
+  @State private var cache = NewestLinesCache()
 
   var body: some View {
-    let text = (reply.truncated ? "… " : "") + reply.text
-    let caret = Text(verbatim: " ▍").foregroundStyle(caretOn ? Palette.working : .clear)
-    // The newest lines, so the card stays within the screen while the reply grows; the transcript gets all of it.
-    Text("\(Text(verbatim: text))\(caret)")
+    let prefix = reply.truncated ? NewestLines.ellipsis : ""
+    // A tail far longer than the card holds measures the same as the whole reply.
+    let measured = reply.text.count > NewestLines.maxTail
+      ? NewestLines.ellipsis + reply.text.suffix(NewestLines.maxTail)
+      : prefix + reply.text
+    NewestLinesLayout {
+      line(Self.reference).hidden()
+      line(measured).hidden()
+      GeometryReader { proxy in
+        shown(width: proxy.size.width, prefix: prefix, measured: measured)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+      }
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(Text(verbatim: prefix + reply.text))
+    .accessibilityAddTraits(.isStaticText)
+    .accessibilityIdentifier("live-card-reply")
+    .task {
+      while !Task.isCancelled {
+        try? await Task.sleep(for: .milliseconds(530))
+        caretOn.toggle()
+      }
+    }
+  }
+
+  /// The height of `maxLines` lines, with the ellipsis and the caret, whose glyphs may come from another font.
+  private static let reference = ([NewestLines.ellipsis + "X"] + Array(repeating: "X", count: maxLines - 1))
+    .joined(separator: "\n")
+
+  /// The whole reply when it fits; otherwise the longest of the starts Core Text suggests that SwiftUI fits in
+  /// `maxLines` lines. The last resort, when none fits, is SwiftUI's own head truncation.
+  private func shown(width: CGFloat, prefix: String, measured: String) -> some View {
+    let starts = cache.starts(for: NewestLinesRequest(
+      text: reply.text, prefix: prefix, suffix: Self.caret, lines: Self.maxLines, width: width, size: dynamicTypeSize
+    ))
+    return ViewThatFits(in: .vertical) {
+      line(measured)
+      ForEach(starts, id: \.self) { start in
+        line(NewestLines.ellipsis + reply.text[start...])
+      }
+      line(measured).lineLimit(Self.maxLines).truncationMode(.head)
+    }
+  }
+
+  private func line(_ text: String) -> some View {
+    let caret = Text(verbatim: Self.caret).foregroundStyle(caretOn ? Palette.working : .clear)
+    return Text("\(Text(verbatim: text))\(caret)")
       .font(.hanken(.callout))
       .foregroundStyle(Palette.ink)
-      .lineLimit(Self.maxLines)
-      .truncationMode(.head)
-      .frame(maxWidth: .infinity, alignment: .leading)
       .fixedSize(horizontal: false, vertical: true)
-      .accessibilityLabel(Text(verbatim: text))
-      .accessibilityIdentifier("live-card-reply")
-      .task {
-        while !Task.isCancelled {
-          try? await Task.sleep(for: .milliseconds(530))
-          caretOn.toggle()
-        }
-      }
+      .frame(maxWidth: .infinity, alignment: .leading)
   }
 }
