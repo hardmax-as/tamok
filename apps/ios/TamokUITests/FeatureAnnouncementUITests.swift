@@ -10,15 +10,15 @@ final class FeatureAnnouncementUITests: TimedUITestCase {
     XCTAssertTrue(settings.waitForExistence(timeout: 15))
     settings.tap()
     let notes = app.buttons["announcements-open"]
-    for _ in 0 ..< 8 where !notes.isHittable {
+    ElementReadiness.attempt(8, until: notes.isHittable) {
       app.swipeUp()
     }
     XCTAssertTrue(notes.isHittable)
     notes.tap()
     XCTAssertTrue(app.staticTexts["Pick up a saved conversation"].waitForExistence(timeout: 5))
-    app.buttons["Resume in New Terminal"].tap()
+    app.buttons["Resume in New Terminal"].tapWhenReady()
     XCTAssertTrue(app.buttons["Replay preview"].waitForExistence(timeout: 5))
-    app.buttons["Close"].tap()
+    app.buttons["Close"].tapWhenReady()
     XCTAssertTrue(notes.waitForExistence(timeout: 5))
   }
 }

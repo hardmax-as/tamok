@@ -14,7 +14,7 @@ extension FixtureHostE2EUITests {
     let early = app.staticTexts["Fixture output row 1"]
     let history = element(app, "terminal-history")
     pullForHistory(app, screen: screen, history: history)
-    for _ in 0 ..< 6 where !early.waitUntilHittable(timeout: 3) {
+    ElementReadiness.attempt(6, until: early.waitUntilHittable(timeout: 3)) {
       history.swipeDown()
     }
     XCTAssertTrue(early.waitUntilHittable(), "the first retained row is not on screen")
@@ -104,11 +104,9 @@ extension FixtureHostE2EUITests {
     let status = app.staticTexts["terminal-history-status"]
     XCTAssertTrue(status.waitUntil("label == 'Pull down to read'"), "history is not readable: \(status.label)")
     XCTAssertTrue(screen.waitUntilSettled())
-    for _ in 0 ..< 3 where !history.exists {
+    ElementReadiness.attempt(3, until: history.exists) {
       screen.swipeDown()
-      if history.waitForExistence(timeout: 10) {
-        break
-      }
+      _ = history.waitForExistence(timeout: 10)
     }
     XCTAssertTrue(history.waitForExistence(timeout: ElementReadiness.timeout))
   }

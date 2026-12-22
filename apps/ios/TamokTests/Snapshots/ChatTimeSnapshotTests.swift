@@ -29,7 +29,7 @@ struct ChatTimeSnapshotTests {
       .environment(\.locale, Locale(identifier: "en_GB"))
     TamokSnapshot.assert(
       chat, named: "\(appearance.rawValue)-\(TamokSnapshot.name(size))", appearance: appearance, size: size,
-      height: size.isAccessibilitySize ? 760 : 450
+      scrollsToBottom: true, height: size.isAccessibilitySize ? 760 : 450
     )
   }
 }

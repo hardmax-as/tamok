@@ -95,7 +95,7 @@ final class FixtureHostOnboardingE2EUITests: TimedUITestCase {
     let pairedIdentifier = pairedMachine.identifier
     let pairedLabel = pairedMachine.label
     let today = app.segmentedControls["settings-today-page"].buttons["Today"]
-    for _ in 0 ..< 10 where !visible(app, today) {
+    ElementReadiness.attempt(10, until: visible(app, today)) {
       settingsList(app).swipeUp()
     }
     today.tapWhenReady()
@@ -120,7 +120,7 @@ final class FixtureHostOnboardingE2EUITests: TimedUITestCase {
     shot(app, "e2e-polish-pairing-preserved")
     app.navigationBars["Fixture A"].buttons.firstMatch.tap()
     XCTAssertTrue(element(app, "settings-pair-another").waitForExistence(timeout: 5))
-    element(app, "settings-done").tap()
+    element(app, "settings-done").tapWhenReady()
     XCTAssertTrue(element(app, "session-fixture:auth").waitForExistence(timeout: 5))
     let auditAfter = try await host.state().audit.count
     XCTAssertEqual(auditAfter, auditBefore, "demo settings and hooks never write to the paired host")
@@ -128,7 +128,7 @@ final class FixtureHostOnboardingE2EUITests: TimedUITestCase {
 
   private func completeDemoOnboarding(_ app: XCUIApplication) {
     element(app, "onboarding-continue").tap()
-    element(app, "onboarding-skip-to-pair").tap()
+    element(app, "onboarding-skip-to-pair").tapWhenReady()
     let code = element(app, "pair-code-field")
     XCTAssertTrue(code.waitForExistence(timeout: 5))
     code.tap()
@@ -136,16 +136,18 @@ final class FixtureHostOnboardingE2EUITests: TimedUITestCase {
     element(app, "pair-button").tap()
     let toggle = app.switches["setting-pushDone"]
     XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+    // The page is still coming in when the switch exists, and a tap then is lost.
+    XCTAssertTrue(toggle.waitUntilHittable(), "the push switch is ready")
     toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
     XCTAssertTrue(waitFor(toggle, "value == '1'"))
     element(app, "onboarding-continue").tap()
     XCTAssertTrue(element(app, "tool-codex-hooks-install").waitForExistence(timeout: 10))
-    element(app, "tool-codex-hooks-install").tap()
+    element(app, "tool-codex-hooks-install").tapWhenReady()
     XCTAssertTrue(element(app, "hook-plan-confirm").waitForExistence(timeout: 10))
-    element(app, "hook-plan-confirm").tap()
+    element(app, "hook-plan-confirm").tapWhenReady()
     XCTAssertTrue(element(app, "tool-codex-hooks-connected").waitForExistence(timeout: 10))
-    element(app, "onboarding-continue").tap()
-    element(app, "today-page-earnings").tap()
+    element(app, "onboarding-continue").tapWhenReady()
+    element(app, "today-page-earnings").tapWhenReady()
     finishLastOnboardingSteps(app)
   }
 
@@ -165,7 +167,7 @@ final class FixtureHostOnboardingE2EUITests: TimedUITestCase {
 
   private func showDemoOnboarding(_ app: XCUIApplication) {
     let show = element(app, "settings-show-onboarding")
-    for _ in 0 ..< 10 where !visible(app, show) {
+    ElementReadiness.attempt(10, until: visible(app, show)) {
       settingsList(app).swipeUp()
     }
     XCTAssertTrue(visible(app, show))

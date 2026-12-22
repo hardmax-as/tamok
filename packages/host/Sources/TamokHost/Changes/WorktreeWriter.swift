@@ -183,7 +183,12 @@ struct WorktreeWriter: Sendable {
   /// The status, after refusing conflicts, an operation in progress, a detached HEAD, and the default branch
   /// without confirmation.
   private func checkedStatus(confirmDefaultBranch: Bool, verb: String) async throws -> GitStatusParser.Status {
-    let status = try await reader.status()
+    let status: GitStatusParser.Status
+    do {
+      status = try await reader.status()
+    } catch {
+      throw Self.describe(error, fallback: "git status failed in this worktree.")
+    }
     if status.files.contains(where: { $0.status == .conflicted }) {
       throw Self.refused("This worktree has conflicts. Resolve them on the Mac first.")
     }

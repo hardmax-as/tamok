@@ -21,14 +21,14 @@ final class FixtureHostStartE2EUITests: TimedUITestCase {
     XCTAssertTrue(branch.waitForExistence(timeout: 5))
     branch.tap()
     branch.typeText("feat/phone-start")
-    for _ in 0 ..< 3 where !brief.isHittable {
+    ElementReadiness.attempt(3, until: brief.isHittable) {
       app.swipeUp()
     }
     brief.tap()
     let prompt = "Review the landing page from my phone."
     brief.typeText(prompt)
     let confirm = element(app, "start-confirm")
-    for _ in 0 ..< 3 where !confirm.isHittable {
+    ElementReadiness.attempt(3, until: confirm.isHittable) {
       app.swipeUp()
     }
     XCTAssertTrue(confirm.isEnabled)
@@ -65,13 +65,13 @@ final class FixtureHostStartE2EUITests: TimedUITestCase {
     selectLaunchOptions(in: app)
     let prompt = "Review the selected launch settings."
     let brief = element(app, "start-brief")
-    for _ in 0 ..< 3 where !brief.isHittable {
+    ElementReadiness.attempt(3, until: brief.isHittable) {
       app.swipeUp()
     }
     brief.tap()
     brief.typeText(prompt)
     let confirm = element(app, "start-confirm")
-    for _ in 0 ..< 5 where !confirm.isHittable {
+    ElementReadiness.attempt(5, until: confirm.isHittable) {
       app.swipeUp()
     }
     XCTAssertTrue(element(app, "start-command").label.contains("claude --model opus --effort high"))
@@ -125,15 +125,15 @@ final class FixtureHostStartE2EUITests: TimedUITestCase {
       start.tap()
       let folder = element(app, "start-folder")
       XCTAssertTrue(folder.waitForExistence(timeout: 10))
-      folder.tap()
+      folder.tapWhenReady()
       let location = element(app, "start-location-/Users/demo/.supacode/repos/marketing-site/pricing-page")
-      for _ in 0 ..< 8 where !location.isHittable {
+      ElementReadiness.attempt(8, until: location.isHittable) {
         app.swipeUp()
       }
       location.tap()
       XCTAssertTrue(element(app, "start-conversation").waitForExistence(timeout: 10))
-      element(app, "start-agent").tap()
-      app.buttons["OpenCode"].firstMatch.tap()
+      element(app, "start-agent").tapWhenReady()
+      app.buttons["OpenCode"].firstMatch.tapWhenReady()
       // OpenCode takes a conversation like the others, but no model, effort or permission setting.
       XCTAssertTrue(element(app, "start-model").waitForNonExistence(timeout: 10))
       XCTAssertTrue(element(app, "start-conversation").exists)
@@ -144,13 +144,13 @@ final class FixtureHostStartE2EUITests: TimedUITestCase {
         XCTAssertEqual(cancelled.audit.count, before.audit.count)
       } else {
         let brief = element(app, "start-brief")
-        for _ in 0 ..< 3 where !brief.isHittable {
+        ElementReadiness.attempt(3, until: brief.isHittable) {
           app.swipeUp()
         }
         brief.tap()
         brief.typeText(prompt)
         let confirm = element(app, "start-confirm")
-        for _ in 0 ..< 5 where !confirm.isHittable {
+        ElementReadiness.attempt(5, until: confirm.isHittable) {
           app.swipeUp()
         }
         XCTAssertEqual(element(app, "start-command").label, "opencode --prompt=" + prompt.debugDescription)
@@ -167,7 +167,7 @@ final class FixtureHostStartE2EUITests: TimedUITestCase {
     XCTAssertTrue(element(app, "inbox").waitForExistence(timeout: 30))
     app.otherElements["inbox-mode-picker"].buttons["Folders"].tap()
     let start = element(app, id)
-    for _ in 0 ..< 8 where !start.waitUntilHittable(timeout: 3) {
+    ElementReadiness.attempt(8, until: start.waitUntilHittable(timeout: 3)) {
       element(app, "inbox").swipeUp()
     }
     XCTAssertTrue(start.isEnabled)
@@ -189,7 +189,7 @@ final class FixtureHostStartE2EUITests: TimedUITestCase {
       XCTAssertTrue(picker.waitUntil("enabled == true", timeout: 10), "\(id) must be enabled")
       // Scroll only for a row that is off screen. On a loaded machine a visible row can take longer than a short wait
       // to be called hittable, and a swipe then moves it away.
-      for _ in 0 ..< 3 where !app.frame.contains(picker.frame) {
+      ElementReadiness.attempt(3, until: app.frame.contains(picker.frame)) {
         app.swipeUp()
       }
       picker.tapWhenReady()

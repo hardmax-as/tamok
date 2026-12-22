@@ -83,10 +83,10 @@ final class FixtureMultiHostE2EUITests: TimedUITestCase {
     element(app, "broadcast-open").tap()
     let savedMessages = element(app, "broadcast-saved-messages")
     XCTAssertTrue(savedMessages.waitForExistence(timeout: 5))
-    savedMessages.tap()
+    savedMessages.tapWhenReady()
     let status = element(app, "Status?")
     XCTAssertTrue(status.waitForExistence(timeout: 5), "The saved-message menu should offer Status?")
-    status.tap()
+    status.tapWhenReady()
     XCTAssertEqual(element(app, "broadcast-message").value as? String, "Status?")
     app.buttons["Select all matching"].tap()
     let review = element(app, "broadcast-review")
@@ -131,9 +131,9 @@ final class FixtureMultiHostE2EUITests: TimedUITestCase {
   private func pairB(_ app: XCUIApplication) {
     element(app, "settings-button").tap()
     XCTAssertTrue(element(app, "settings-pair-another").waitForExistence(timeout: 10))
-    element(app, "settings-pair-another").tap()
+    element(app, "settings-pair-another").tapWhenReady()
     XCTAssertTrue(element(app, "onboarding-skip-to-pair").waitForExistence(timeout: 10))
-    element(app, "onboarding-skip-to-pair").tap()
+    element(app, "onboarding-skip-to-pair").tapWhenReady()
     let address = element(app, "pair-host-field")
     XCTAssertTrue(address.waitForExistence(timeout: 5))
     address.tap()
@@ -147,15 +147,15 @@ final class FixtureMultiHostE2EUITests: TimedUITestCase {
     XCTAssertTrue(app.switches["setting-pushDone"].waitForExistence(timeout: 20), "paired with Fixture B")
     element(app, "onboarding-continue").tap()
     XCTAssertTrue(element(app, "tool-fixture").waitForExistence(timeout: 10))
-    element(app, "onboarding-continue").tap()
+    element(app, "onboarding-continue").tapWhenReady()
     let done = element(app, "onboarding-done")
     if done.waitForExistence(timeout: 2) {
-      done.tap()
+      done.tapWhenReady()
     } else {
       element(app, "onboarding-continue").tap()
       let skip = element(app, "onboarding-njunis-skip")
       XCTAssertTrue(skip.waitForExistence(timeout: 5))
-      skip.tap()
+      skip.tapWhenReady()
     }
   }
 

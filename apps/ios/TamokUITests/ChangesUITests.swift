@@ -139,7 +139,7 @@ final class ChangesUITests: TimedUITestCase {
     element(app, "approval-banner-deny").tap()
     let alert = app.alerts.firstMatch
     XCTAssertTrue(alert.waitForExistence(timeout: 5), "Deny asks first, as on the card")
-    alert.buttons["Cancel"].firstMatch.tap()
+    alert.buttons["Cancel"].firstMatch.tapWhenReady()
     XCTAssertTrue(banner.waitForExistence(timeout: 5), "cancelled: still waiting")
     XCTAssertEqual(element(app, "session-status").label, "Needs approval")
 

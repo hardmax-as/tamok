@@ -28,6 +28,20 @@ struct GitEnvironmentTests {
     #expect(environment["XDG_CONFIG_HOME"] == nil && environment["DYLD_INSERT_LIBRARIES"] == nil)
   }
 
+  /// `/usr/bin/git` fails when `DEVELOPER_DIR` names a folder that is gone, and works without the variable.
+  @Test func theHostsXcodeIsKeptOnlyWhileItExists() {
+    let present = GitEnvironment.make(GitCommand.controls, host: ["DEVELOPER_DIR": "/usr"])
+    #expect(present["DEVELOPER_DIR"] == "/usr")
+    let gone = GitEnvironment.make(GitCommand.controls, host: ["DEVELOPER_DIR": "/nonexistent/Xcode.app"])
+    #expect(gone["DEVELOPER_DIR"] == nil)
+  }
+
+  /// The default read limit is the one `GitCommand` documents; fixture mode passes its own.
+  @Test func theReadLimitDefaultsToGitCommandsAndCanBeRaised() {
+    #expect(ChangesService().gitReadLimit == GitCommand.readTimeout)
+    #expect(ChangesService(gitReadLimit: .seconds(30)).gitReadLimit == .seconds(30))
+  }
+
   @Test(.enabled(if: GitHookListSupport.isAvailable))
   func aReadAndACommitStayInTheSelectedRepositoryDespiteRedirectingVariables() async throws {
     let repo = try await ThrowawayRepo.make(withOrigin: false)

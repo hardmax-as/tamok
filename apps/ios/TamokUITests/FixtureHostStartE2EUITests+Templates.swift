@@ -15,8 +15,8 @@ extension FixtureHostStartE2EUITests {
     brief.typeText(original)
     // "Choose template" sits right above the brief, which the keyboard keeps in view: tap it, never scroll for it.
     choose.tapWhenReady()
-    app.buttons["Review changes"].tap()
-    app.alerts.buttons["Cancel"].tap()
+    app.buttons["Review changes"].tapWhenReady()
+    app.alerts.buttons["Cancel"].tapWhenReady()
     closeTemplates(in: app)
     XCTAssertEqual(brief.value as? String, original)
 
@@ -71,13 +71,13 @@ extension FixtureHostStartE2EUITests {
     XCTAssertEqual(field.value as? String, original)
     openChatTemplates(app)
     capture(app, "tam-28-chat-templates")
-    app.buttons["Help"].tap()
-    app.alerts.buttons["Cancel"].tap()
-    element(app, "templates-cancel").tap()
+    app.buttons["Help"].tapWhenReady()
+    app.alerts.buttons["Cancel"].tapWhenReady()
+    element(app, "templates-cancel").tapWhenReady()
     XCTAssertEqual(field.value as? String, original)
     openChatTemplates(app)
-    app.buttons["Help"].tap()
-    app.alerts.buttons["Replace"].tap()
+    app.buttons["Help"].tapWhenReady()
+    app.alerts.buttons["Replace"].tapWhenReady()
     XCTAssertEqual(field.value as? String, "/help")
     XCTAssertTrue(element(app, "templates-cancel").waitForNonExistence(timeout: 5))
     field.tap()
@@ -108,7 +108,7 @@ extension FixtureHostStartE2EUITests {
     XCTAssertEqual(element(app, "template-text").value as? String, original)
     app.buttons["Save"].tap()
     XCTAssertTrue(app.buttons[name].waitForExistence(timeout: 5))
-    app.buttons["Edit " + name].tap()
+    app.buttons["Edit " + name].tapWhenReady()
     append(".", to: element(app, "template-text"))
     app.buttons["Save"].tap()
     XCTAssertTrue(app.buttons[name].waitForExistence(timeout: 5))
@@ -133,7 +133,8 @@ extension FixtureHostStartE2EUITests {
 
   private func openChatTemplates(_ app: XCUIApplication) {
     element(app, "composer-attach").tap()
-    element(app, "composer-templates").tap()
+    // The menu is still opening when its items exist, and a tap then is lost.
+    element(app, "composer-templates").tapWhenReady()
   }
 
   private func append(_ text: String, to field: XCUIElement) {
@@ -149,7 +150,7 @@ extension FixtureHostStartE2EUITests {
   /// presentation recorded "Activation point invalid".
   private func reveal(_ target: XCUIElement, in container: XCUIElement) {
     let keyboard = XCUIApplication().keyboards.firstMatch
-    for _ in 0 ..< 6 where !target.waitUntilHittable(timeout: 3) {
+    let reached = ElementReadiness.attempt(6, until: target.waitUntilHittable(timeout: 3)) {
       if keyboard.exists {
         let start = container.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.32))
         let end = container.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08))
@@ -158,7 +159,7 @@ extension FixtureHostStartE2EUITests {
         container.swipeUp()
       }
     }
-    XCTAssertTrue(target.waitUntilHittable())
+    XCTAssertTrue(reached || target.waitUntilHittable())
   }
 
   /// The start sheet's form, the list that `reveal` scrolls.

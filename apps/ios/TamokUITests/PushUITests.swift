@@ -11,7 +11,8 @@ final class PushUITests: TimedUITestCase {
     XCTAssertTrue(element(app, "approval-choice-1").waitForExistence(timeout: 15), "the session did not open")
     XCTAssertTrue(element(app, "session-status").exists)
     shot(app, "20-push-opened-session")
-    app.navigationBars.buttons.element(boundBy: 0).tap()
+    // The push into the session can still be animating, and a tap on Back then is lost.
+    app.navigationBars.buttons.element(boundBy: 0).tapWhenReady()
     XCTAssertTrue(element(app, "session-demo-auth").waitForExistence(timeout: 5))
   }
 

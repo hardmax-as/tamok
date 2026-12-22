@@ -45,7 +45,7 @@ final class PullRequestUITests: TimedUITestCase {
   }
 
   private func show(_ element: XCUIElement, in app: XCUIApplication) {
-    for _ in 0 ..< 6 where !element.isHittable {
+    ElementReadiness.attempt(6, until: element.isHittable) {
       app.swipeUp()
     }
     XCTAssertTrue(element.isHittable)

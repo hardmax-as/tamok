@@ -9,7 +9,7 @@ final class InboxSearchUITests: TimedUITestCase {
     XCTAssertFalse(reveal.exists)
     search("e", in: app)
     XCTAssertEqual(field.value as? String, "e")
-    XCTAssertFalse(app.keyboards.firstMatch.exists)
+    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Return closes the keyboard")
 
     XCTAssertTrue(InboxUITestNavigation.reveal(reveal, in: app, startingWith: .towardLater))
     XCTAssertFalse(field.isHittable, "The search field must have scrolled out of view")
@@ -66,7 +66,7 @@ final class InboxSearchUITests: TimedUITestCase {
     let app = launch()
     let sort = element("inbox-sort-menu", in: app)
     sort.tap()
-    app.buttons["Name A–Z"].tap()
+    app.buttons["Name A–Z"].tapWhenReady()
     let waiting = element("group-status-Needs you", in: app)
     XCTAssertTrue(InboxUITestNavigation.reveal(waiting, in: app, startingWith: .towardLater))
     waiting.tap()

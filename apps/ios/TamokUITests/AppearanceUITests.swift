@@ -53,7 +53,7 @@ final class AppearanceUITests: TimedUITestCase {
   private func revealAppearance(_ option: String = "System", in app: XCUIApplication) {
     let button = app.segmentedControls["settings-appearance"].buttons[option]
     XCTAssertTrue(element(app, "settings-done").waitForExistence(timeout: 5))
-    for _ in 0 ..< 8 where !button.exists || !button.isHittable {
+    ElementReadiness.attempt(8, until: button.exists && button.isHittable) {
       app.collectionViews.firstMatch.swipeUp(velocity: .slow)
     }
   }
@@ -62,7 +62,8 @@ final class AppearanceUITests: TimedUITestCase {
     element(app, "settings-button").tap()
     revealAppearance(option, in: app)
     let button = app.segmentedControls["settings-appearance"].buttons[option]
-    button.tap()
+    // The form can still be moving after the scroll that revealed it, and a tap then is lost.
+    button.tapWhenReady()
     XCTAssertTrue(button.isSelected || button.waitUntil("selected == YES"), "Settings committed the appearance choice")
     let done = element(app, "settings-done")
     done.tap()

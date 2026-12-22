@@ -7,7 +7,7 @@ extension FixtureHostE2EUITests {
     element(app, "session-view-menu").tap()
     let readToggle = app.buttons["Read replies aloud"]
     XCTAssertTrue(readToggle.waitForExistence(timeout: 5))
-    readToggle.tap()
+    readToggle.tapWhenReady()
 
     let composer = element(app, "session-composer")
     composer.buttons["composer-voice"].tap()

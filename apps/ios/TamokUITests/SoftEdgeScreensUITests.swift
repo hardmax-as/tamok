@@ -40,7 +40,7 @@ final class SoftEdgeScreensUITests: TimedUITestCase {
     app.navigationBars["Robin's MacBook Pro"].buttons.element(boundBy: 0).tap()
     XCTAssertTrue(hostSettings.waitForNonExistence(timeout: 5))
     let show = element(app, "settings-show-onboarding")
-    for _ in 0 ..< 6 where !show.waitUntilHittable(timeout: 2) {
+    ElementReadiness.attempt(6, until: show.waitUntilHittable(timeout: 2)) {
       form.swipeUp(velocity: .slow)
     }
     show.tap()
@@ -55,9 +55,9 @@ final class SoftEdgeScreensUITests: TimedUITestCase {
     XCTAssertTrue(element(app, "connection-sheet-done").waitForExistence(timeout: 5))
     shot(app, "edge-machines")
     element(app, "connection-sheet-done").tap()
-    app.otherElements["inbox-mode-picker"].buttons["Folders"].tap()
+    app.otherElements["inbox-mode-picker"].buttons["Folders"].tapWhenReady()
     let start = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "idle-start-/")).firstMatch
-    for _ in 0 ..< 8 where !start.waitUntilHittable(timeout: 3) {
+    ElementReadiness.attempt(8, until: start.waitUntilHittable(timeout: 3)) {
       element(app, "inbox").swipeUp()
     }
     start.tap()
@@ -93,7 +93,7 @@ final class SoftEdgeScreensUITests: TimedUITestCase {
 
     // "Write release notes" (demo-notes) has no pending approval (so the composer shows its model chip)
     // and twelve subagents, reached from the title menu.
-    app.navigationBars.buttons.element(boundBy: 0).tap()
+    app.navigationBars.buttons.element(boundBy: 0).tapWhenReady()
     InboxUITestNavigation.openSession(app, "demo-notes")
     element(app, "session-model-chip").tapWhenReady()
     let modelSetting = element(app, "model-setting")

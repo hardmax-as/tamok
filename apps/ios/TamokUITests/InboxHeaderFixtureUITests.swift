@@ -35,12 +35,12 @@ extension FixtureHostE2EUITests {
     broadcast.tap()
     let cancel = app.buttons["Cancel"]
     XCTAssertTrue(cancel.waitForExistence(timeout: 5))
-    cancel.tap()
+    cancel.tapWhenReady()
     XCTAssertTrue(settings.waitForExistence(timeout: 5))
-    settings.tap()
+    settings.tapWhenReady()
     let done = app.buttons["settings-done"]
     XCTAssertTrue(done.waitForExistence(timeout: 5))
-    done.tap()
+    done.tapWhenReady()
     XCTAssertTrue(done.waitForNonExistence(timeout: 5), "Settings has closed before the next tap")
     XCTAssertFalse(field.isHittable)
     search.tap()
@@ -69,7 +69,7 @@ extension FixtureHostE2EUITests {
     // The native toolbar can retain an accessibility element even while its compact control is transparent.
     let start = inbox.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.9))
     let end = inbox.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.2))
-    for _ in 0 ..< 3 where banner.isHittable {
+    ElementReadiness.attempt(3, until: !banner.isHittable) {
       start.press(forDuration: 0.05, thenDragTo: end)
     }
     XCTAssertFalse(banner.isHittable, "the expanded connection must scroll out before opening compact details")

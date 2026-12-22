@@ -24,7 +24,7 @@ final class FixtureHostModelE2EUITests: TimedUITestCase {
     XCTAssertTrue(chip.waitForExistence(timeout: 5))
     XCTAssertEqual(chip.value as? String, "GPT-6 Astra · high")
     chip.tap()
-    element(app, "model-option-gpt-6-sol").tap()
+    element(app, "model-option-gpt-6-sol").tapWhenReady()
     let before = try await host.state()
     XCTAssertTrue(before.writes.isEmpty, "Opening and selecting must never write")
     element(app, "model-switch").tap()
@@ -38,10 +38,10 @@ final class FixtureHostModelE2EUITests: TimedUITestCase {
     app.buttons["Done"].tap()
     XCTAssertTrue((chip.value as? String)?.hasPrefix("GPT-6 Sol") == true)
     chip.tap()
-    app.segmentedControls["model-setting"].buttons["Effort"].tap()
-    element(app, "model-option-low").tap()
+    app.segmentedControls["model-setting"].buttons["Effort"].tapWhenReady()
+    element(app, "model-option-low").tapWhenReady()
     let switchButton = element(app, "model-switch")
-    for _ in 0 ..< 3 where !switchButton.isHittable {
+    ElementReadiness.attempt(3, until: switchButton.isHittable) {
       app.swipeUp()
     }
     switchButton.tap()
@@ -72,7 +72,7 @@ final class FixtureHostModelE2EUITests: TimedUITestCase {
     chip.tap()
     let switchButton = element(app, "model-switch")
     XCTAssertTrue(element(app, "model-option-sonnet").waitForExistence(timeout: 5))
-    element(app, "model-option-sonnet").tap()
+    element(app, "model-option-sonnet").tapWhenReady()
     XCTAssertTrue(app.staticTexts["Current: claude-opus-5-5"].exists)
     XCTAssertEqual(switchButton.label, "Switch")
     XCTAssertFalse(switchButton.isEnabled)
@@ -86,8 +86,8 @@ final class FixtureHostModelE2EUITests: TimedUITestCase {
     XCTAssertTrue(result.waitForExistence(timeout: 15))
     XCTAssertEqual(result.label, "Change confirmed by the agent.")
     app.segmentedControls["model-setting"].buttons["Effort"].tap()
-    element(app, "model-option-low").tap()
-    for _ in 0 ..< 3 where !switchButton.isHittable {
+    element(app, "model-option-low").tapWhenReady()
+    ElementReadiness.attempt(3, until: switchButton.isHittable) {
       app.swipeUp()
     }
     switchButton.tap()

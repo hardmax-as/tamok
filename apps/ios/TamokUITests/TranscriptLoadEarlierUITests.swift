@@ -14,7 +14,7 @@ final class TranscriptLoadEarlierUITests: TimedUITestCase {
     let transcript = app.scrollViews["transcript"]
     XCTAssertTrue(transcript.waitForExistence(timeout: 10))
     let control = app.buttons["transcript-load-earlier"]
-    for _ in 0 ..< 12 where !control.isHittable {
+    ElementReadiness.attempt(12, until: control.isHittable) {
       transcript.swipeDown(velocity: .fast)
     }
     XCTAssertTrue(control.isHittable)
@@ -25,7 +25,7 @@ final class TranscriptLoadEarlierUITests: TimedUITestCase {
     let firstOnPage = notes.matching(NSPredicate(format: "label == %@", prefix + String(oldest - 40))).firstMatch
     XCTAssertFalse(firstOnPage.exists)
     control.tap()
-    for _ in 0 ..< 8 where !firstOnPage.waitForExistence(timeout: 1) {
+    ElementReadiness.attempt(8, until: firstOnPage.waitForExistence(timeout: 1)) {
       transcript.swipeDown(velocity: .fast)
     }
     XCTAssertTrue(firstOnPage.waitForExistence(timeout: 5), "the first entry of the requested page is shown")

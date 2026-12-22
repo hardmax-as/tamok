@@ -26,8 +26,8 @@ final class AttachmentUITests: TimedUITestCase {
     field.typeText(text)
     element(app, "composer-attach").tap()
     let sample = app.buttons["Sample Image"].firstMatch
-    XCTAssertTrue(sample.waitForExistence(timeout: 5))
-    sample.tap()
+    // The menu is still opening when its items exist, and a tap then is lost.
+    sample.tapWhenReady()
     let chip = element(app, "attachment-chip-0")
     XCTAssertTrue(chip.waitForExistence(timeout: 5))
     app.navigationBars.buttons.element(boundBy: 0).tap()
@@ -54,8 +54,8 @@ final class AttachmentUITests: TimedUITestCase {
     openSession(app, "demo-notes")
     element(app, "composer-attach").tap()
     let sample = app.buttons["Sample Image"].firstMatch
-    XCTAssertTrue(sample.waitForExistence(timeout: 5))
-    sample.tap()
+    // The menu is still opening when its items exist, and a tap then is lost.
+    sample.tapWhenReady()
     let toggle = element(app, "attachment-repository-0")
     XCTAssertTrue(toggle.waitForExistence(timeout: 5), "a session with a folder offers the repository")
     XCTAssertEqual(toggle.value as? String, "Off")
@@ -107,10 +107,10 @@ final class AttachmentUITests: TimedUITestCase {
     let choose = element(app, "composer-templates")
     XCTAssertTrue(choose.waitUntilSettled(timeout: 10))
     shot(app, "65-plus-menu-over-composer")
-    choose.tap()
+    choose.tapWhenReady()
     let cancel = element(app, "templates-cancel")
     XCTAssertTrue(cancel.waitForExistence(timeout: 5), "Choose template opens the templates")
-    cancel.tap()
+    cancel.tapWhenReady()
     XCTAssertTrue(cancel.waitForNonExistence(timeout: 5))
     XCTAssertEqual(field.value as? String, draft)
   }
@@ -135,9 +135,9 @@ final class AttachmentUITests: TimedUITestCase {
     shot(app, "64-chat-previews-off-light")
     chip.tap()
     XCTAssertTrue(element(app, "file-preview-image").waitForExistence(timeout: 8))
-    element(app, "file-preview-done").tap()
-    app.navigationBars.buttons.element(boundBy: 0).tap()
-    element(app, "settings-button").tap()
+    element(app, "file-preview-done").tapWhenReady()
+    app.navigationBars.buttons.element(boundBy: 0).tapWhenReady()
+    element(app, "settings-button").tapWhenReady()
     XCTAssertTrue(toggle.waitForExistence(timeout: 8))
     XCTAssertEqual(toggle.value as? String, "0", "the off setting survives relaunch")
     tapPreviewSwitch(toggle)
@@ -146,9 +146,13 @@ final class AttachmentUITests: TimedUITestCase {
     XCTAssertTrue(element(app, "file-thumbnail-hero.png").waitForExistence(timeout: 8))
   }
 
+  /// Flips the switch once Settings has finished presenting: a tap during the presentation is lost.
   private func tapPreviewSwitch(_ toggle: XCUIElement) {
+    let before = toggle.value as? String ?? ""
+    XCTAssertTrue(toggle.waitUntilHittable(), "the chat previews switch is ready")
     // The accessibility element spans the form row. Tap the switch at its trailing edge.
     toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+    XCTAssertTrue(toggle.waitUntil("value != %@", before), "the switch flips")
   }
 
   // MARK: - Flows
@@ -164,9 +168,9 @@ final class AttachmentUITests: TimedUITestCase {
 
     thumbnail.tap()
     XCTAssertTrue(element(app, "file-preview-image").waitForExistence(timeout: 10), "tap shows the image")
-    element(app, "file-preview-done").tap()
+    element(app, "file-preview-done").tapWhenReady()
 
-    element(app, "file-chip-RELEASE-0.4.md").tap()
+    element(app, "file-chip-RELEASE-0.4.md").tapWhenReady()
     XCTAssertTrue(element(app, "file-preview-text").waitForExistence(timeout: 10), "tap shows the Markdown")
     let heading = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Attachments:")).firstMatch
     XCTAssertTrue(heading.waitForExistence(timeout: 5))
@@ -180,7 +184,7 @@ final class AttachmentUITests: TimedUITestCase {
     XCTAssertTrue(app.keyboards.firstMatch.exists)
     element(app, "file-chip-proof.pdf").tap()
     XCTAssertTrue(element(app, "file-preview-pdf").waitForExistence(timeout: 10))
-    element(app, "file-preview-done").tap()
+    element(app, "file-preview-done").tapWhenReady()
     XCTAssertEqual(field.value as? String, "Review the proof")
     XCTAssertTrue(thumbnail.waitForExistence(timeout: 5))
   }
@@ -190,8 +194,8 @@ final class AttachmentUITests: TimedUITestCase {
     openSession(app, "demo-notes")
     element(app, "composer-attach").tap()
     let sample = app.buttons["Sample Image"].firstMatch
-    XCTAssertTrue(sample.waitForExistence(timeout: 5))
-    sample.tap()
+    // The menu is still opening when its items exist, and a tap then is lost.
+    sample.tapWhenReady()
     XCTAssertTrue(element(app, "attachment-chip-0").waitForExistence(timeout: 5), "the photo waits as a chip")
     // What Send does with the photo is one tap away instead of always on screen (TAM-155).
     let info = element(app, "composer-attachment-info")
@@ -252,8 +256,8 @@ extension AttachmentUITests {
     for _ in 0 ..< 2 {
       element(app, "composer-attach").tap()
       let sample = app.buttons["Sample Image"].firstMatch
-      XCTAssertTrue(sample.waitForExistence(timeout: 5))
-      sample.tap()
+      // The menu is still opening when its items exist, and a tap then is lost.
+      sample.tapWhenReady()
       XCTAssertTrue(sample.waitForNonExistence(timeout: 5))
     }
     let field = element(app, "composer-field")

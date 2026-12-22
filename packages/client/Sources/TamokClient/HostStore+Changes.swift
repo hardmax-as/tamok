@@ -102,20 +102,32 @@ public extension HostStore {
 
 /// The requests: reads answered by a frame and a `writeResult`, and the commit box's two writes.
 public extension HostConnection {
+  /// A read runs up to four git commands one after another on the host, each stopped after 5 s there, and the host
+  /// answers one request at a time. The phone waits that long before it says the host did not answer.
+  static let gitReadExtraTimeout: Duration = .seconds(20)
+
   func readChanges(sessionId: String) async throws(ConnectionError) {
     let id = Self.requestId()
-    try await write(.readChanges(requestId: id, sessionId: sessionId), id: id, pending: nil)
+    try await write(
+      .readChanges(requestId: id, sessionId: sessionId), id: id, pending: nil, extraTimeout: Self.gitReadExtraTimeout
+    )
   }
 
   func readDiff(sessionId: String, path: String) async throws(ConnectionError) {
     let id = Self.requestId()
-    try await write(.readDiff(requestId: id, sessionId: sessionId, path: path), id: id, pending: nil)
+    try await write(
+      .readDiff(requestId: id, sessionId: sessionId, path: path), id: id, pending: nil,
+      extraTimeout: Self.gitReadExtraTimeout
+    )
   }
 
   /// The "Whole PR" view (TAM-54): lands in `HostStore.branchDiffs`.
   func readBranchDiff(sessionId: String) async throws(ConnectionError) {
     let id = Self.requestId()
-    try await write(.readBranchDiff(requestId: id, sessionId: sessionId), id: id, pending: nil)
+    try await write(
+      .readBranchDiff(requestId: id, sessionId: sessionId), id: id, pending: nil,
+      extraTimeout: Self.gitReadExtraTimeout
+    )
   }
 
   /// Only from the Commit button. git hooks and signing may take a while: the timeout is longer.

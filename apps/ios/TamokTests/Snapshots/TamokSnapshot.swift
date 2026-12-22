@@ -44,12 +44,16 @@ enum TamokSnapshot {
   /// Renders `view` at `width`×`height` points in `appearance` and `size`, and compares it with the reference
   /// image `<test>.<name>.png`. Every pixel must match to 98 % perceptually (anti-aliasing noise, not a changed
   /// word, passes).
+  ///
+  /// `scrollsToBottom`: the view scrolls to its end by itself after its first layout, over a few turns of the run loop.
+  /// The picture waits until it has.
   static func assert(
     _ view: some View,
     named name: String,
     appearance: Appearance,
     size: DynamicTypeSize = .large,
     drawHierarchyInKeyWindow: Bool = false,
+    scrollsToBottom: Bool = false,
     width: CGFloat = 390,
     height: CGFloat,
     fileID: StaticString = #file,
@@ -67,20 +71,30 @@ enum TamokSnapshot {
       .environment(\.colorScheme, appearance.colorScheme)
       .environment(\.dynamicTypeSize, size)
     let folder = ("\(fileID)" as NSString).lastPathComponent.replacingOccurrences(of: ".swift", with: "")
-    let failure = verifySnapshot(
-      of: content,
-      as: .image(
+    func verify<Value>(_ value: Value, as strategy: Snapshotting<Value, UIImage>) -> String? {
+      verifySnapshot(
+        of: value,
+        as: strategy,
+        named: name,
+        snapshotDirectory: directory.appending(path: folder).path,
+        fileID: fileID,
+        file: filePath,
+        testName: testName,
+        line: line,
+        column: column
+      )
+    }
+    let failure = if scrollsToBottom {
+      verify(
+        pictureAtBottom(of: content, size: CGSize(width: width, height: height), traits: traits),
+        as: .image(precision: 1, perceptualPrecision: 0.98, scale: traits.displayScale)
+      )
+    } else {
+      verify(content, as: .image(
         drawHierarchyInKeyWindow: drawHierarchyInKeyWindow, precision: 1, perceptualPrecision: 0.98,
         layout: .fixed(width: width, height: height), traits: traits
-      ),
-      named: name,
-      snapshotDirectory: directory.appending(path: folder).path,
-      fileID: fileID,
-      file: filePath,
-      testName: testName,
-      line: line,
-      column: column
-    )
+      ))
+    }
     guard let failure else { return }
     let location = SourceLocation(fileID: "\(fileID)", filePath: "\(filePath)", line: Int(line), column: Int(column))
     if pixelComparisonIsAdvisory {
@@ -100,6 +114,44 @@ enum TamokSnapshot {
   nonisolated static var pixelComparisonIsAdvisory: Bool {
     ProcessInfo.processInfo.environment["TAMOK_PIXEL_SNAPSHOTS"] == "advisory"
   }
+}
+
+/// Draws `view` in a window of its own, as swift-snapshot-testing does, once its scroll view is at the end of its
+/// content and has had the same offset and height for ten turns of the run loop. The library draws right after the
+/// first
+/// layout, which a slow or busy machine finishes before the view has scrolled.
+private func pictureAtBottom(of view: some View, size: CGSize, traits: UITraitCollection) -> UIImage {
+  let controller = UIHostingController(rootView: view)
+  let window = UIWindow(frame: CGRect(origin: .zero, size: size))
+  window.traitOverrides.userInterfaceStyle = traits.userInterfaceStyle
+  window.traitOverrides.preferredContentSizeCategory = traits.preferredContentSizeCategory
+  window.traitOverrides.displayScale = traits.displayScale
+  controller.safeAreaRegions = []
+  window.rootViewController = controller
+  window.isHidden = false
+  defer { window.isHidden = true }
+
+  let deadline = Date(timeIntervalSinceNow: 10)
+  var last: CGRect?
+  var still = 0
+  while still < 10, Date() < deadline {
+    window.layoutIfNeeded()
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
+    guard let scroll = firstScrollView(in: controller.view) else { continue }
+    let inset = scroll.adjustedContentInset
+    let end = max(-inset.top, scroll.contentSize.height + inset.bottom - scroll.bounds.height)
+    let now = CGRect(origin: scroll.contentOffset, size: scroll.contentSize)
+    still = abs(now.minY - end) <= 1 && now == last ? still + 1 : 0
+    last = now
+  }
+  #expect(still == 10, "the view never came to rest at its bottom: \(String(describing: last))")
+  return UIGraphicsImageRenderer(bounds: controller.view.bounds, format: .init(for: traits)).image { context in
+    controller.view.layer.render(in: context.cgContext)
+  }
+}
+
+private func firstScrollView(in view: UIView) -> UIScrollView? {
+  (view as? UIScrollView) ?? view.subviews.lazy.compactMap { firstScrollView(in: $0) }.first
 }
 
 private extension UIContentSizeCategory {
