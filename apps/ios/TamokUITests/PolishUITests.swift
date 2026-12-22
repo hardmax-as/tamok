@@ -334,16 +334,6 @@ extension PolishUITests {
     shot(app, "composer-long-draft")
   }
 
-  /// Moves the caret to the start of the draft with the arrow keys, as a hardware keyboard does: up past the first
-  /// line, then ⌘← to its start (⌘↑ does not reach this field). The text view scrolls that line into view. Dragging
-  /// to the top and tapping line 1 depended on how far each drag got, and on a hosted CI Mac the drags fell short.
-  private func moveCaretToTheStart(of field: XCUIElement) {
-    for _ in 0 ..< 20 {
-      field.typeKey(XCUIKeyboardKey.upArrow.rawValue, modifierFlags: [])
-    }
-    field.typeKey(XCUIKeyboardKey.leftArrow.rawValue, modifierFlags: .command)
-  }
-
   private func assertSame(_ old: CGRect, _ new: CGRect, _ message: String) {
     let moved = max(
       abs(old.minX - new.minX), abs(old.minY - new.minY), abs(old.width - new.width), abs(old.height - new.height)
@@ -381,7 +371,14 @@ extension PolishUITests {
     field.typeText("!")
     let draft = "A\n" + wrapped + "\nC\nD\nE\nF\nG\nH\nI\nJ!"
     XCTAssertEqual(field.value as? String, draft)
-    moveCaretToTheStart(of: field)
+    // The draft scrolls by touch: after one drag, the top line is above E, the first line the caret left in view.
+    ComposerDraftGestures.dragDownAndTapTheTopLine(of: field, app)
+    app.typeText("2")
+    let scrolled = (field.value as? String ?? "").components(separatedBy: "\n")
+    XCTAssertLessThan(scrolled.firstIndex { $0.contains("2") } ?? .max, 4, "a drag shows earlier lines: \(scrolled)")
+    app.typeText(XCUIKeyboardKey.delete.rawValue)
+    XCTAssertEqual(field.value as? String, draft)
+    ComposerDraftGestures.moveCaretToTheStart(app)
     app.typeText("1")
     let edited = field.value as? String ?? ""
     XCTAssertTrue(edited.components(separatedBy: "\n").first?.contains("1") == true, "Edited draft: \(edited)")
