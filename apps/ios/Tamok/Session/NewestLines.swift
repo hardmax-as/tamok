@@ -15,6 +15,9 @@ enum NewestLines {
   /// The longest tail looked at. Six lines of the widest card at the smallest text size hold far fewer characters.
   static let maxTail = 4000
 
+  /// The newest characters whose six lines also set the card's height limit: about six lines at the default size.
+  static let newestSample = 300
+
   /// A cut moves forward to the next word when one starts within this many characters, so a line starts with a whole
   /// word; a longer word (a path, a URL) is cut inside instead.
   static let maxWordSnap = 24
@@ -130,6 +133,13 @@ struct NewestLinesRequest: Equatable {
   var lines: Int
   var width: CGFloat
   var size: DynamicTypeSize
+
+  /// Byte for byte: the cached starts are indices into `text`, and `String ==` also matches a canonically equivalent
+  /// text (NFC and NFD) whose indices differ.
+  static func == (lhs: Self, rhs: Self) -> Bool {
+    lhs.text.utf8.elementsEqual(rhs.text.utf8) && lhs.prefix == rhs.prefix && lhs.suffix == rhs.suffix
+      && lhs.lines == rhs.lines && lhs.width == rhs.width && lhs.size == rhs.size
+  }
 }
 
 extension NewestLinesRequest {
@@ -173,17 +183,17 @@ final class NewestLinesCache {
   }
 }
 
-/// Lays out a text that shows its newest lines: as tall as the whole text (`subviews[1]`, hidden) up to the height of
-/// the same text cut to the most lines shown (`subviews[0]`, hidden, so the limit has the text's own glyphs and line
-/// heights), and offers that size to the shown content (`subviews[2]`).
+/// Lays out a text that shows its newest lines: as tall as the whole text (the second-to-last subview, hidden) up to
+/// the tallest of the hidden references before it (parts of the text cut to the most lines shown, so the limit has the
+/// text's own glyphs and line heights), and offers that size to the shown content (the last subview).
 struct NewestLinesLayout: Layout {
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
-    guard subviews.count == 3 else { return .zero }
-    let width = proposal.width.flatMap { $0.isFinite ? $0 : nil }
-      ?? subviews[1].sizeThatFits(.unspecified).width
-    let limit = subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil)).height
-    let whole = subviews[1].sizeThatFits(ProposedViewSize(width: width, height: nil)).height
-    return CGSize(width: width, height: min(limit, whole))
+    guard subviews.count >= 3 else { return .zero }
+    let whole = subviews[subviews.count - 2]
+    let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? whole.sizeThatFits(.unspecified).width
+    let fitting = ProposedViewSize(width: width, height: nil)
+    let limit = subviews.dropLast(2).map { $0.sizeThatFits(fitting).height }.max() ?? 0
+    return CGSize(width: width, height: min(limit, whole.sizeThatFits(fitting).height))
   }
 
   func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {

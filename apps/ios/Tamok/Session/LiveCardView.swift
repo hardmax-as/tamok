@@ -94,12 +94,17 @@ private struct StreamingReplyText: View {
     let measured = reply.text.count > NewestLines.maxTail
       ? NewestLines.ellipsis + reply.text.suffix(NewestLines.maxTail)
       : prefix + reply.text
+    // The height limit: six lines of the oldest and of the newest text, so a taller glyph from another font
+    // (emoji, CJK) at either end counts.
+    let newest = NewestLines.ellipsis + reply.text.suffix(NewestLines.newestSample)
     NewestLinesLayout {
       line(measured).lineLimit(Self.maxLines).truncationMode(.head).hidden()
+      line(newest).lineLimit(Self.maxLines).truncationMode(.head).hidden()
       line(measured).hidden()
       GeometryReader { proxy in
         shown(width: proxy.size.width, prefix: prefix, measured: measured)
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+          .clipped()
       }
     }
     .accessibilityElement(children: .ignore)

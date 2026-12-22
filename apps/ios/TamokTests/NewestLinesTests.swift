@@ -63,4 +63,16 @@ struct NewestLinesTests {
     #expect(cache.starts(for: request) == starts)
     #expect(cache.starts(for: NewestLinesRequest(text: "Short.", lines: 6, width: width, size: .large)).isEmpty)
   }
+
+  @Test func theCacheTellsCanonicallyEquivalentTextsApart() {
+    let cache = NewestLinesCache()
+    let decomposed = String(repeating: "cafe\u{301} au lait, ", count: 40)
+    let composed = decomposed.precomposedStringWithCanonicalMapping
+    #expect(decomposed == composed && !decomposed.utf8.elementsEqual(composed.utf8))
+    let request = { (text: String) in NewestLinesRequest(text: text, lines: 6, width: width, size: .large) }
+    _ = cache.starts(for: request(decomposed))
+    let starts = cache.starts(for: request(composed))
+    #expect(!starts.isEmpty)
+    #expect(starts == NewestLinesCache().starts(for: request(composed)), "the starts are indices into the new text")
+  }
 }
