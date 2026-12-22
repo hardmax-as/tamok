@@ -7,6 +7,7 @@
 - When git fails on the Mac, the Changes tab now says why, for example that git took too long. Before, it said the host could not deliver something to the terminal.
 - A commit or push that takes long on the Mac no longer shows an error while it is still running: the tab's background refresh waits behind it and timed out. Starting a commit or push also clears an older error.
 - The Changes tab now waits as long as git may take on a busy Mac, instead of saying after 10 seconds that the host did not confirm in time.
+- A long reply in the live card now shows its newest six lines, with "…" in front. Before, it showed the first lines and the end of the last sentence, with the middle missing.
 
 ## 1.0.8
 
