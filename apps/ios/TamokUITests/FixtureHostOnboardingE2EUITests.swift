@@ -136,6 +136,8 @@ final class FixtureHostOnboardingE2EUITests: TimedUITestCase {
     element(app, "pair-button").tap()
     let toggle = app.switches["setting-pushDone"]
     XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+    // The page is still coming in when the switch exists, and a tap then is lost.
+    XCTAssertTrue(toggle.waitUntilHittable(), "the push switch is ready")
     toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
     XCTAssertTrue(waitFor(toggle, "value == '1'"))
     element(app, "onboarding-continue").tap()

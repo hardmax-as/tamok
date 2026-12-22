@@ -347,7 +347,9 @@ extension PolishUITests {
   }
 
   private func checkMultilineComposer(terminal: Bool) {
-    let app = launch(extra: terminal ? ["-TamokStaticDemoScreen"] : [])
+    // A still demo agent in both: while the agent streams, the draft can scroll back to its caret between the drags and
+    // the tap on the first line (seen on a hosted CI Mac), so the tap lands on a later line.
+    let app = launch(extra: ["-TamokStaticDemoScreen"])
     openChat(app)
     if terminal {
       app.buttons["Terminal"].tap()
