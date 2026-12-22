@@ -95,7 +95,7 @@ private struct StreamingReplyText: View {
       ? NewestLines.ellipsis + reply.text.suffix(NewestLines.maxTail)
       : prefix + reply.text
     NewestLinesLayout {
-      line(Self.reference).hidden()
+      line(measured).lineLimit(Self.maxLines).truncationMode(.head).hidden()
       line(measured).hidden()
       GeometryReader { proxy in
         shown(width: proxy.size.width, prefix: prefix, measured: measured)
@@ -114,12 +114,8 @@ private struct StreamingReplyText: View {
     }
   }
 
-  /// The height of `maxLines` lines, with the ellipsis and the caret, whose glyphs may come from another font.
-  private static let reference = ([NewestLines.ellipsis + "X"] + Array(repeating: "X", count: maxLines - 1))
-    .joined(separator: "\n")
-
   /// The whole reply when it fits; otherwise the longest of the starts Core Text suggests that SwiftUI fits in
-  /// `maxLines` lines. The last resort, when none fits, is SwiftUI's own head truncation.
+  /// `maxLines` lines. The last resort, when none fits the height, is the shortest start cut to `maxLines` lines.
   private func shown(width: CGFloat, prefix: String, measured: String) -> some View {
     let starts = cache.starts(for: NewestLinesRequest(
       text: reply.text, prefix: prefix, suffix: Self.caret, lines: Self.maxLines, width: width, size: dynamicTypeSize
@@ -129,7 +125,8 @@ private struct StreamingReplyText: View {
       ForEach(starts, id: \.self) { start in
         line(NewestLines.ellipsis + reply.text[start...])
       }
-      line(measured).lineLimit(Self.maxLines).truncationMode(.head)
+      line(starts.last.map { NewestLines.ellipsis + reply.text[$0...] } ?? measured)
+        .lineLimit(Self.maxLines).truncationMode(.head)
     }
   }
 

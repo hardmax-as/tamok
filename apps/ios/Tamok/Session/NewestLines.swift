@@ -21,15 +21,20 @@ enum NewestLines {
 
   /// Where the shown part of `text` starts so that `ellipsis + text[start...] + suffix` fits in `lines` lines at
   /// `width`, as early as possible; `nil` when `prefix + text + suffix` fits as it is. `suffix` is the caret.
+  /// `wholeBelow`: the whole text counts as fitting only in fewer lines than that, so a text that fills every line,
+  /// which SwiftUI may break into one line more, still gets a start.
   static func start(
-    of text: String, prefix: String = "", suffix: String = "", lines: Int, width: CGFloat, font: UIFont
+    of text: String, prefix: String = "", suffix: String = "", lines: Int, wholeBelow: Int? = nil, width: CGFloat,
+    font: UIFont
   ) -> String.Index? {
     guard width > 0, lines > 0, !text.isEmpty else { return nil }
     func fits(_ string: String) -> Bool {
       lineCount(string, width: width, font: font) <= lines
     }
     let tail = text.suffix(maxTail)
-    if tail.startIndex == text.startIndex, fits(prefix + text + suffix) {
+    if tail.startIndex == text.startIndex,
+       lineCount(prefix + text + suffix, width: width, font: font) < (wholeBelow ?? lines + 1)
+    {
       return nil
     }
     let starts = Array(tail.indices)
@@ -78,13 +83,13 @@ enum NewestLines {
     return index
   }
 
-  /// Up to `count` word starts before `index` (nearest last) and after it (nearest first), for SwiftUI to try.
-  static func neighbours(of index: String.Index, in text: String, count: Int)
+  /// Up to `beforeCount` word starts before `index` and `afterCount` after it, in text order, for SwiftUI to try.
+  static func neighbours(of index: String.Index, in text: String, before beforeCount: Int, after afterCount: Int)
     -> (before: [String.Index], after: [String.Index])
   {
     var before: [String.Index] = []
     var current = index
-    while before.count < count, current > text.startIndex {
+    while before.count < beforeCount, current > text.startIndex {
       current = text.index(before: current)
       if isWordStart(current, in: text) {
         before.insert(current, at: 0)
@@ -92,7 +97,7 @@ enum NewestLines {
     }
     var after: [String.Index] = []
     current = index
-    while after.count < count, current < text.endIndex {
+    while after.count < afterCount, current < text.endIndex {
       current = text.index(after: current)
       if current < text.endIndex, isWordStart(current, in: text) {
         after.append(current)
@@ -127,6 +132,14 @@ struct NewestLinesRequest: Equatable {
   var size: DynamicTypeSize
 }
 
+extension NewestLinesRequest {
+  /// Word starts SwiftUI may try before Core Text's estimate, when it fits more on a line.
+  static let startsBefore = 2
+  /// Word starts after the estimate, about two lines' worth, when SwiftUI fits less on a line: Bold Text, a glyph
+  /// from another font, or a different line-breaking rule. SwiftUI measures them only until one fits.
+  static let startsAfter = 16
+}
+
 /// The starts SwiftUI tries, longest first, for a request; empty when the text fits whole. Remembers the last answer,
 /// so the caret's blink and other redraws do not lay the text out again.
 final class NewestLinesCache {
@@ -145,11 +158,13 @@ final class NewestLinesCache {
       compatibleWith: traits
     )
     if let start = NewestLines.start(
-      of: request.text, prefix: request.prefix, suffix: request.suffix, lines: request.lines, width: request.width,
-      font: font
+      of: request.text, prefix: request.prefix, suffix: request.suffix, lines: request.lines,
+      wholeBelow: request.lines, width: request.width, font: font
     ) {
-      let around = NewestLines.neighbours(of: start, in: request.text, count: 2)
-      starts = Array(around.before.suffix(1)) + [start] + around.after
+      let around = NewestLines.neighbours(
+        of: start, in: request.text, before: NewestLinesRequest.startsBefore, after: NewestLinesRequest.startsAfter
+      )
+      starts = around.before + [start] + around.after
     } else {
       starts = []
     }
@@ -159,8 +174,8 @@ final class NewestLinesCache {
 }
 
 /// Lays out a text that shows its newest lines: as tall as the whole text (`subviews[1]`, hidden) up to the height of
-/// a hidden reference text with the most lines shown (`subviews[0]`), and offers that size to the shown content
-/// (`subviews[2]`).
+/// the same text cut to the most lines shown (`subviews[0]`, hidden, so the limit has the text's own glyphs and line
+/// heights), and offers that size to the shown content (`subviews[2]`).
 struct NewestLinesLayout: Layout {
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
     guard subviews.count == 3 else { return .zero }

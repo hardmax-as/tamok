@@ -28,7 +28,7 @@ struct NewestLinesTests {
     #expect(lines(NewestLines.ellipsis + shown + " ▍") <= 6)
     #expect(long[long.index(before: start)] == " ", "the first shown line starts with a whole word")
     // One word earlier no longer fits, so no line is left empty.
-    let (before, _) = NewestLines.neighbours(of: start, in: long, count: 1)
+    let (before, _) = NewestLines.neighbours(of: start, in: long, before: 1, after: 0)
     let earlier = try #require(before.last)
     #expect(lines(NewestLines.ellipsis + long[earlier...] + " ▍") > 6)
   }
@@ -40,13 +40,25 @@ struct NewestLinesTests {
     #expect(lines(NewestLines.ellipsis + path[start...]) <= 2)
   }
 
+  @Test func aTextThatFillsEveryLineStillGetsAStart() {
+    var words = DemoScript.streamingSentences[0].split(separator: " ").map(String.init)
+    var text = ""
+    while lines(text + " " + words[0] + " ▍") <= 6 {
+      text += (text.isEmpty ? "" : " ") + words[0]
+      words.append(words.removeFirst())
+    }
+    #expect(lines(text + " ▍") == 6)
+    #expect(NewestLines.start(of: text, suffix: " ▍", lines: 6, width: width, font: font) == nil)
+    #expect(NewestLines.start(of: text, suffix: " ▍", lines: 6, wholeBelow: 6, width: width, font: font) != nil)
+  }
+
   @Test func theCacheSuggestsStartsAroundTheEstimate() {
     let cache = NewestLinesCache()
     let request = NewestLinesRequest(
       text: reply + " " + reply, suffix: " ▍", lines: 6, width: width, size: .large
     )
     let starts = cache.starts(for: request)
-    #expect(starts.count >= 2)
+    #expect(starts.count > NewestLinesRequest.startsBefore + 1)
     #expect(starts == starts.sorted(), "longest first")
     #expect(cache.starts(for: request) == starts)
     #expect(cache.starts(for: NewestLinesRequest(text: "Short.", lines: 6, width: width, size: .large)).isEmpty)
