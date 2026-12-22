@@ -62,7 +62,8 @@ final class AppearanceUITests: TimedUITestCase {
     element(app, "settings-button").tap()
     revealAppearance(option, in: app)
     let button = app.segmentedControls["settings-appearance"].buttons[option]
-    button.tap()
+    // The form can still be moving after the scroll that revealed it, and a tap then is lost.
+    button.tapWhenReady()
     XCTAssertTrue(button.isSelected || button.waitUntil("selected == YES"), "Settings committed the appearance choice")
     let done = element(app, "settings-done")
     done.tap()

@@ -133,7 +133,8 @@ extension FixtureHostStartE2EUITests {
 
   private func openChatTemplates(_ app: XCUIApplication) {
     element(app, "composer-attach").tap()
-    element(app, "composer-templates").tap()
+    // The menu is still opening when its items exist, and a tap then is lost.
+    element(app, "composer-templates").tapWhenReady()
   }
 
   private func append(_ text: String, to field: XCUIElement) {

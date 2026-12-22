@@ -51,8 +51,9 @@ final class FixtureHostE2EUITests: TimedUITestCase {
     let app = launchPaired()
     open(app, "fixture:docs")
     element(app, "composer-attach").tap()
-    element(app, "composer-keys").tap()
-    element(app, "key-ctrl").tap()
+    // The menu and then the keys sheet are still coming in when their buttons exist; a tap then is lost.
+    element(app, "composer-keys").tapWhenReady()
+    element(app, "key-ctrl").tapWhenReady()
     let key = element(app, "key-ctrlR")
     XCTAssertTrue(key.waitForExistence(timeout: 5))
     let before = try await host.state()

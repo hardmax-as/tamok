@@ -43,9 +43,8 @@ final class FixtureHostAttachmentE2EUITests: TimedUITestCase {
     let app = launchPaired()
     open(app, "fixture:docs")
     element(app, "composer-attach").tap()
-    let sample = app.buttons["Sample Image"].firstMatch
-    XCTAssertTrue(sample.waitForExistence(timeout: 5))
-    sample.tap()
+    // The menu is still opening when its items exist, and a tap then is lost.
+    app.buttons["Sample Image"].firstMatch.tapWhenReady()
     XCTAssertTrue(element(app, "attachment-chip-0").waitForExistence(timeout: 5))
     let field = element(app, "composer-field")
     field.tap()
@@ -73,7 +72,8 @@ final class FixtureHostAttachmentE2EUITests: TimedUITestCase {
     let name = (path as NSString).lastPathComponent
     let stored = try XCTUnwrap(state.attachments?.first { $0.path.hasSuffix("/" + name) }, "the file is on the host")
     XCTAssertGreaterThan(stored.byteCount, 1000)
-    let audit = try XCTUnwrap(state.audit.first { $0.kind == "uploadAttachment" })
+    // The newest upload: the audit log is kept across tests on one host.
+    let audit = try XCTUnwrap(state.audit.last { $0.kind == "uploadAttachment" })
     XCTAssertEqual(audit.result, "ok")
     XCTAssertEqual(audit.byteCount, stored.byteCount)
     XCTAssertEqual(audit.detail, "\(name), \(stored.byteCount) bytes")
