@@ -13,7 +13,7 @@ final class DiffCommentUITests: TimedUITestCase {
     // Answer the waiting approval so the session takes text again.
     element(app, "approval-banner-review").tap()
     XCTAssertTrue(element(app, "approval-review-allow").waitForExistence(timeout: 5))
-    element(app, "approval-review-allow").tap()
+    element(app, "approval-review-allow").tapWhenReady()
     XCTAssertTrue(waitForLabel(element(app, "session-status"), "Working"))
 
     commentOnTheAddedLine(app, "Keep the original target")
@@ -59,7 +59,7 @@ final class DiffCommentUITests: TimedUITestCase {
     let line = app.descendants(matching: .any)
       .matching(NSPredicate(format: "label CONTAINS %@", Self.addedLine)).firstMatch
     XCTAssertTrue(line.waitForExistence(timeout: 10))
-    line.tap()
+    line.tapWhenReady()
     let field = element(app, "diff-comment-field")
     XCTAssertTrue(field.waitForExistence(timeout: 5), "a tap on a line opens the comment sheet")
     XCTAssertTrue(element(app, "diff-comment-location").label.hasPrefix("\(Self.redirect):"))

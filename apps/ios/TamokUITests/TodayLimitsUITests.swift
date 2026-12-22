@@ -39,7 +39,7 @@ final class TodayLimitsUITests: TimedUITestCase {
     app.navigationBars.buttons["Done"].tap()
 
     // Collapse with a single tap on the card's own Hide button, then re-expand and collapse via the pulse bar.
-    app.buttons["today-card-collapse"].tap()
+    app.buttons["today-card-collapse"].tapWhenReady()
     XCTAssertTrue(app.buttons["today-disclosure"].waitUntil("value BEGINSWITH 'Collapsed.'"))
     XCTAssertFalse(neededYou.exists)
 

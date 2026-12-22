@@ -47,7 +47,7 @@ final class SubagentUITests: TimedUITestCase {
 
     app.navigationBars.buttons.element(boundBy: 0).tap()
     XCTAssertTrue(toggle.waitForExistence(timeout: 5), "back returns to the parent session")
-    toggle.tap()
+    toggle.tapWhenReady()
     XCTAssertTrue(runningRow.waitForNonExistence(timeout: 5), "the section folds away")
     XCTAssertEqual(toggle.value as? String, "Collapsed")
     shot(app, "43-session-subagents-collapsed")
@@ -57,7 +57,7 @@ final class SubagentUITests: TimedUITestCase {
     let app = launch()
     InboxUITestNavigation.openSession(app, "demo-parser")
     element(app, "subagents-toggle").tapWhenReady()
-    element(app, "subagent-\(Self.failed)").tap()
+    element(app, "subagent-\(Self.failed)").tapWhenReady()
     XCTAssertTrue(app.staticTexts["The benchmark target does not build on this branch: parser-bench was removed."]
       .waitForExistence(timeout: 10))
     XCTAssertEqual(element(app, "subagent-status").label, "Failed")

@@ -33,7 +33,7 @@ final class FixtureHostAttachmentE2EUITests: TimedUITestCase {
     XCTAssertTrue(element(app, "file-preview-image").waitForExistence(timeout: 10), "the host served the image")
     shot(app, "e2e-21-image-preview")
     element(app, "file-preview-done").tap()
-    element(app, "file-chip-NOTES.md").tap()
+    element(app, "file-chip-NOTES.md").tapWhenReady()
     let line = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "shop_session")).firstMatch
     XCTAssertTrue(line.waitForExistence(timeout: 10), "the host served the notes")
     shot(app, "e2e-22-notes-preview")

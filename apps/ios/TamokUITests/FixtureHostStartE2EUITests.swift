@@ -125,15 +125,15 @@ final class FixtureHostStartE2EUITests: TimedUITestCase {
       start.tap()
       let folder = element(app, "start-folder")
       XCTAssertTrue(folder.waitForExistence(timeout: 10))
-      folder.tap()
+      folder.tapWhenReady()
       let location = element(app, "start-location-/Users/demo/.supacode/repos/marketing-site/pricing-page")
       ElementReadiness.attempt(8, until: location.isHittable) {
         app.swipeUp()
       }
       location.tap()
       XCTAssertTrue(element(app, "start-conversation").waitForExistence(timeout: 10))
-      element(app, "start-agent").tap()
-      app.buttons["OpenCode"].firstMatch.tap()
+      element(app, "start-agent").tapWhenReady()
+      app.buttons["OpenCode"].firstMatch.tapWhenReady()
       // OpenCode takes a conversation like the others, but no model, effort or permission setting.
       XCTAssertTrue(element(app, "start-model").waitForNonExistence(timeout: 10))
       XCTAssertTrue(element(app, "start-conversation").exists)

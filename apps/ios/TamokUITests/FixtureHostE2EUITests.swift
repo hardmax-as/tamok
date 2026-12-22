@@ -112,7 +112,7 @@ final class FixtureHostE2EUITests: TimedUITestCase {
     element(app, "approval-deny").tap()
     let alert = app.alerts.firstMatch
     XCTAssertTrue(alert.waitForExistence(timeout: 5))
-    alert.buttons["approval-deny-confirm"].firstMatch.tap()
+    alert.buttons["approval-deny-confirm"].firstMatch.tapWhenReady()
     XCTAssertTrue(waitForLabel(element(app, "session-status"), "Idle"))
     XCTAssertFalse(element(app, "approval-card").exists)
     XCTAssertTrue(app.staticTexts["Permission denied"].waitForExistence(timeout: 10))

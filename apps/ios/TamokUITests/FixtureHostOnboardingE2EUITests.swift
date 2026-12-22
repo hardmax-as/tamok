@@ -120,7 +120,7 @@ final class FixtureHostOnboardingE2EUITests: TimedUITestCase {
     shot(app, "e2e-polish-pairing-preserved")
     app.navigationBars["Fixture A"].buttons.firstMatch.tap()
     XCTAssertTrue(element(app, "settings-pair-another").waitForExistence(timeout: 5))
-    element(app, "settings-done").tap()
+    element(app, "settings-done").tapWhenReady()
     XCTAssertTrue(element(app, "session-fixture:auth").waitForExistence(timeout: 5))
     let auditAfter = try await host.state().audit.count
     XCTAssertEqual(auditAfter, auditBefore, "demo settings and hooks never write to the paired host")
@@ -128,7 +128,7 @@ final class FixtureHostOnboardingE2EUITests: TimedUITestCase {
 
   private func completeDemoOnboarding(_ app: XCUIApplication) {
     element(app, "onboarding-continue").tap()
-    element(app, "onboarding-skip-to-pair").tap()
+    element(app, "onboarding-skip-to-pair").tapWhenReady()
     let code = element(app, "pair-code-field")
     XCTAssertTrue(code.waitForExistence(timeout: 5))
     code.tap()
@@ -142,12 +142,12 @@ final class FixtureHostOnboardingE2EUITests: TimedUITestCase {
     XCTAssertTrue(waitFor(toggle, "value == '1'"))
     element(app, "onboarding-continue").tap()
     XCTAssertTrue(element(app, "tool-codex-hooks-install").waitForExistence(timeout: 10))
-    element(app, "tool-codex-hooks-install").tap()
+    element(app, "tool-codex-hooks-install").tapWhenReady()
     XCTAssertTrue(element(app, "hook-plan-confirm").waitForExistence(timeout: 10))
-    element(app, "hook-plan-confirm").tap()
+    element(app, "hook-plan-confirm").tapWhenReady()
     XCTAssertTrue(element(app, "tool-codex-hooks-connected").waitForExistence(timeout: 10))
-    element(app, "onboarding-continue").tap()
-    element(app, "today-page-earnings").tap()
+    element(app, "onboarding-continue").tapWhenReady()
+    element(app, "today-page-earnings").tapWhenReady()
     finishLastOnboardingSteps(app)
   }
 

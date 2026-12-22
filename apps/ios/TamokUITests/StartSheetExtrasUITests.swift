@@ -28,7 +28,7 @@ final class StartSheetExtrasUITests: TimedUITestCase {
     permissions.tap()
     let plan = app.buttons["Plan first, no edits"].firstMatch
     XCTAssertTrue(plan.waitForExistence(timeout: 5))
-    plan.tap()
+    plan.tapWhenReady()
 
     let suggestion = element(app, "start-suggestion-0")
     XCTAssertTrue(scroll(to: suggestion, in: app), "an empty brief shows suggestions")

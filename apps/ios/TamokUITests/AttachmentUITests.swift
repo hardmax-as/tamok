@@ -110,7 +110,7 @@ final class AttachmentUITests: TimedUITestCase {
     choose.tapWhenReady()
     let cancel = element(app, "templates-cancel")
     XCTAssertTrue(cancel.waitForExistence(timeout: 5), "Choose template opens the templates")
-    cancel.tap()
+    cancel.tapWhenReady()
     XCTAssertTrue(cancel.waitForNonExistence(timeout: 5))
     XCTAssertEqual(field.value as? String, draft)
   }
@@ -135,9 +135,9 @@ final class AttachmentUITests: TimedUITestCase {
     shot(app, "64-chat-previews-off-light")
     chip.tap()
     XCTAssertTrue(element(app, "file-preview-image").waitForExistence(timeout: 8))
-    element(app, "file-preview-done").tap()
-    app.navigationBars.buttons.element(boundBy: 0).tap()
-    element(app, "settings-button").tap()
+    element(app, "file-preview-done").tapWhenReady()
+    app.navigationBars.buttons.element(boundBy: 0).tapWhenReady()
+    element(app, "settings-button").tapWhenReady()
     XCTAssertTrue(toggle.waitForExistence(timeout: 8))
     XCTAssertEqual(toggle.value as? String, "0", "the off setting survives relaunch")
     tapPreviewSwitch(toggle)
@@ -168,9 +168,9 @@ final class AttachmentUITests: TimedUITestCase {
 
     thumbnail.tap()
     XCTAssertTrue(element(app, "file-preview-image").waitForExistence(timeout: 10), "tap shows the image")
-    element(app, "file-preview-done").tap()
+    element(app, "file-preview-done").tapWhenReady()
 
-    element(app, "file-chip-RELEASE-0.4.md").tap()
+    element(app, "file-chip-RELEASE-0.4.md").tapWhenReady()
     XCTAssertTrue(element(app, "file-preview-text").waitForExistence(timeout: 10), "tap shows the Markdown")
     let heading = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Attachments:")).firstMatch
     XCTAssertTrue(heading.waitForExistence(timeout: 5))
@@ -184,7 +184,7 @@ final class AttachmentUITests: TimedUITestCase {
     XCTAssertTrue(app.keyboards.firstMatch.exists)
     element(app, "file-chip-proof.pdf").tap()
     XCTAssertTrue(element(app, "file-preview-pdf").waitForExistence(timeout: 10))
-    element(app, "file-preview-done").tap()
+    element(app, "file-preview-done").tapWhenReady()
     XCTAssertEqual(field.value as? String, "Review the proof")
     XCTAssertTrue(thumbnail.waitForExistence(timeout: 5))
   }

@@ -77,7 +77,7 @@ final class InboxGroupActionsUITests: TimedUITestCase {
     app.descendants(matching: .any)["inbox-sort-menu"].firstMatch.tap()
     let action = app.buttons[title]
     XCTAssertTrue(action.waitForExistence(timeout: 5))
-    action.tap()
+    action.tapWhenReady()
   }
 
   private func assertGroups(_ app: XCUIApplication, state: String) {

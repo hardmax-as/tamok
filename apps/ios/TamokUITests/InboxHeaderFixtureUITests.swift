@@ -35,12 +35,12 @@ extension FixtureHostE2EUITests {
     broadcast.tap()
     let cancel = app.buttons["Cancel"]
     XCTAssertTrue(cancel.waitForExistence(timeout: 5))
-    cancel.tap()
+    cancel.tapWhenReady()
     XCTAssertTrue(settings.waitForExistence(timeout: 5))
-    settings.tap()
+    settings.tapWhenReady()
     let done = app.buttons["settings-done"]
     XCTAssertTrue(done.waitForExistence(timeout: 5))
-    done.tap()
+    done.tapWhenReady()
     XCTAssertTrue(done.waitForNonExistence(timeout: 5), "Settings has closed before the next tap")
     XCTAssertFalse(field.isHittable)
     search.tap()

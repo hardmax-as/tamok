@@ -16,9 +16,9 @@ final class FeatureAnnouncementUITests: TimedUITestCase {
     XCTAssertTrue(notes.isHittable)
     notes.tap()
     XCTAssertTrue(app.staticTexts["Pick up a saved conversation"].waitForExistence(timeout: 5))
-    app.buttons["Resume in New Terminal"].tap()
+    app.buttons["Resume in New Terminal"].tapWhenReady()
     XCTAssertTrue(app.buttons["Replay preview"].waitForExistence(timeout: 5))
-    app.buttons["Close"].tap()
+    app.buttons["Close"].tapWhenReady()
     XCTAssertTrue(notes.waitForExistence(timeout: 5))
   }
 }

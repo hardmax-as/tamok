@@ -25,7 +25,7 @@ final class SendNowUITests: TimedUITestCase {
 
     sendNow.tap()
     XCTAssertTrue(alert.waitForExistence(timeout: 5))
-    alert.buttons["send-now-confirm"].firstMatch.tap()
+    alert.buttons["send-now-confirm"].firstMatch.tapWhenReady()
 
     let gone = NSPredicate(format: "exists == false")
     expectation(for: gone, evaluatedWith: app.descendants(matching: .any)["transcript-queued"])

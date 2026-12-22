@@ -55,7 +55,7 @@ final class InboxViewsUITests: TimedUITestCase {
     let picker = app.buttons["inbox-mode-picker"]
     XCTAssertTrue(picker.waitForExistence(timeout: 15))
     picker.tap()
-    app.buttons["Agents"].tap()
+    app.buttons["Agents"].tapWhenReady()
     let codex = element(app, "group-agent-Codex")
     revealHittable(codex, in: app, startingWith: .towardLater)
     XCTAssertTrue(codex.exists)
@@ -144,7 +144,7 @@ final class InboxViewsUITests: TimedUITestCase {
     XCTAssertEqual(sort.value as? String, "Last active")
     sort.tap()
     XCTAssertTrue(app.buttons["Name A–Z"].waitForExistence(timeout: 5))
-    app.buttons["Name A–Z"].tap()
+    app.buttons["Name A–Z"].tapWhenReady()
     XCTAssertEqual(sort.value as? String, "Name A–Z")
     shot(app, "views-sort-name")
 
@@ -156,7 +156,7 @@ final class InboxViewsUITests: TimedUITestCase {
     XCTAssertTrue(element(again, "inbox-sort-menu").waitForExistence(timeout: 15))
     XCTAssertEqual(element(again, "inbox-sort-menu").value as? String, "Name A–Z")
     element(again, "inbox-sort-menu").tap()
-    again.buttons["Last active"].tap()
+    again.buttons["Last active"].tapWhenReady()
     XCTAssertEqual(element(again, "inbox-sort-menu").value as? String, "Last active")
   }
 
@@ -265,9 +265,9 @@ extension InboxViewsUITests {
     folders.tap()
     let sort = element(app, "inbox-sort-menu")
     sort.tap()
-    app.buttons["Name A–Z"].tap()
+    app.buttons["Name A–Z"].tapWhenReady()
     sort.tap()
-    app.buttons["Collapse all"].tap()
+    app.buttons["Collapse all"].tapWhenReady()
     let api = element(app, "group-repo:/Users/demo/dev/api")
     let docs = element(app, "group-repo:/Users/demo/dev/docs")
     revealHittable(docs, in: app, startingWith: .towardLater)

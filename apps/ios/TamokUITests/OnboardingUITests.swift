@@ -104,14 +104,14 @@ final class OnboardingUITests: TimedUITestCase {
     XCTAssertFalse(element(app, "tool-codex-hooks-connected").exists, "nothing changed before the second tap")
     element(app, "hook-plan-confirm").tap()
     XCTAssertTrue(element(app, "tool-codex-hooks-connected").waitForExistence(timeout: 10))
-    element(app, "onboarding-continue").tap()
+    element(app, "onboarding-continue").tapWhenReady()
   }
 
   private func todayAndSettings(_ app: XCUIApplication) {
     // 6. The Today card's page, then the optional Njunis step (TAM-152)
     XCTAssertTrue(element(app, "today-page-earnings").waitForExistence(timeout: 5))
-    element(app, "today-page-earnings").tap()
-    element(app, "onboarding-continue").tap()
+    element(app, "today-page-earnings").tapWhenReady()
+    element(app, "onboarding-continue").tapWhenReady()
     XCTAssertTrue(element(app, "onboarding-njunis").waitForExistence(timeout: 5))
     XCTAssertTrue(element(app, "onboarding-njunis-install").exists)
     element(app, "onboarding-njunis-skip").tap()
@@ -123,7 +123,7 @@ final class OnboardingUITests: TimedUITestCase {
     // the page goes back to Today.
     element(app, "settings-button").tap()
     XCTAssertTrue(element(app, "settings-pair-another").waitForExistence(timeout: 10))
-    element(app, "settings-host-demo-mbp").tap()
+    element(app, "settings-host-demo-mbp").tapWhenReady()
     let hostSettings = element(app, "host-settings-demo-mbp")
     XCTAssertTrue(hostSettings.waitForExistence(timeout: 10), "the selected machine's settings open")
     // The form is lazy: rows below the fold exist only once scrolled to.
@@ -145,7 +145,7 @@ final class OnboardingUITests: TimedUITestCase {
     let today = app.segmentedControls["settings-today-page"].buttons["Today"]
     scroll(app, to: today)
     today.tap()
-    element(app, "settings-done").tap()
+    element(app, "settings-done").tapWhenReady()
     XCTAssertTrue(waitFor(element(app, "today-card-dot-today"), "selected == true"))
   }
 

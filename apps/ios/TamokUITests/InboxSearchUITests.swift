@@ -66,7 +66,7 @@ final class InboxSearchUITests: TimedUITestCase {
     let app = launch()
     let sort = element("inbox-sort-menu", in: app)
     sort.tap()
-    app.buttons["Name A–Z"].tap()
+    app.buttons["Name A–Z"].tapWhenReady()
     let waiting = element("group-status-Needs you", in: app)
     XCTAssertTrue(InboxUITestNavigation.reveal(waiting, in: app, startingWith: .towardLater))
     waiting.tap()
