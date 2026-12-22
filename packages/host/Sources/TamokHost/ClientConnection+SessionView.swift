@@ -111,8 +111,12 @@ extension ClientConnection {
   /// A frame this host cannot decode. A write from a newer app (it carries a `requestId`) is answered with
   /// `notSupported`, so the app does not wait for a timeout; anything else gets an error frame.
   func answerUndecodable(_ message: WebSocketMessage?) {
+    Self.answerUndecodable(message, outbox: outbox)
+  }
+
+  static func answerUndecodable(_ message: WebSocketMessage?, outbox: Outbox) {
     if case let .text(text) = message, let requestId = ClientFrame.requestId(inUndecodable: Data(text.utf8)) {
-      outbox.yield(.writeResult(requestId: requestId, error: Self.unknownWrite))
+      outbox.yield(.writeResult(requestId: requestId, error: unknownWrite))
     } else {
       outbox.yield(.error(WireError(code: .notSupported, message: "Malformed frame")))
     }

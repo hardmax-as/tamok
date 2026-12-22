@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Resizing a window with a rosta session, in Workspace or through `rosta attach`, no longer leaves stray letters from other lines at the start of rows. Sessions that were already running get this after they are restarted.
+- A commit or push that takes long on the Mac, for example with a slow hook, no longer drops the phone's connection. The host now answers the phone's heartbeat while it runs, and requests still run one at a time, in the order they came.
 
 ## 0.3.7
 
