@@ -199,9 +199,10 @@ final class PolishUITests: TimedUITestCase {
 
   private func tapTranscriptMargin(_ app: XCUIApplication) {
     // The left inset just above the floating composer (TAM-161) is outside every message, preview and live-card
-    // control; the transcript itself runs on under the composer.
+    // control; the transcript itself runs on under the composer. Measured from the field: the composer's own
+    // accessibility frame can keep an old position after the composer or the keyboard moved.
     let transcript = element(app, "transcript").frame
-    let bottom = min(transcript.maxY, element(app, "session-composer").frame.minY)
+    let bottom = min(transcript.maxY, element(app, "composer-field").frame.minY - 16)
     app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: transcript.minX + 8, dy: bottom - 12)).tap()
   }
 
@@ -319,24 +320,15 @@ extension PolishUITests {
     shot(app, "composer-long-draft")
   }
 
-  /// Drags the draft back to its top and taps its first line, at fixed screen positions: looking the focused text
-  /// field up again between gestures can scroll its insertion point back into view before the tap reaches the earlier
-  /// line. Each drag holds still at its end, so the text view does not coast on while the tap lands.
-  private func tapFirstLineAfterScrollingToTheTop(_ field: XCUIElement, _ app: XCUIApplication) {
-    let frame = field.frame
-    let origin = app.coordinate(withNormalizedOffset: .zero)
-    func point(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
-      origin.withOffset(CGVector(dx: frame.minX + x * frame.width, dy: frame.minY + y * frame.height))
+  /// Moves the caret to the start of the draft with the arrow keys, as a hardware keyboard does: up past the first
+  /// line, then ⌘← to the start of that line. The text view scrolls the caret's line into view by itself. (⌘↑ does
+  /// not reach this field.) Dragging the draft to its top and tapping the first line depended on how far each drag
+  /// got: on a hosted CI Mac three drags stopped a few lines short, and the tap landed on a later line.
+  private func moveCaretToTheStart(of field: XCUIElement) {
+    for _ in 0 ..< 20 {
+      field.typeKey(XCUIKeyboardKey.upArrow.rawValue, modifierFlags: [])
     }
-    for _ in 0 ..< 3 {
-      point(0.6, 0.16).press(
-        forDuration: 0.05,
-        thenDragTo: point(0.6, 0.90),
-        withVelocity: .slow,
-        thenHoldForDuration: 0.3
-      )
-    }
-    point(0.3, 0.09).tap()
+    field.typeKey(XCUIKeyboardKey.leftArrow.rawValue, modifierFlags: .command)
   }
 
   private func assertSame(_ old: CGRect, _ new: CGRect, _ message: String) {
@@ -376,11 +368,13 @@ extension PolishUITests {
     field.typeText("!")
     let draft = "A\n" + wrapped + "\nC\nD\nE\nF\nG\nH\nI\nJ!"
     XCTAssertEqual(field.value as? String, draft)
-    tapFirstLineAfterScrollingToTheTop(field, app)
+    moveCaretToTheStart(of: field)
     app.typeText("1")
     let edited = field.value as? String ?? ""
     XCTAssertTrue(edited.components(separatedBy: "\n").first?.contains("1") == true, "Edited draft: \(edited)")
     XCTAssertEqual(edited.replacingOccurrences(of: "1", with: ""), draft)
+    // The arrow keys hide the on-screen keyboard and typing brings it back; dismiss it once it is up again.
+    XCTAssertTrue(app.keyboards.firstMatch.waitUntilSettled(), "the keyboard is back")
     dismissKeyboardOutsideTheComposer(app, terminal: terminal)
     app.buttons[terminal ? "Chat" : "Terminal"].tap()
     XCTAssertEqual(field.value as? String, edited)
