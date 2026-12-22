@@ -6,7 +6,10 @@ import TamokProtocol
 /// `hello` first, then snapshot or replayed deltas, then live deltas; per-session `subscribe` streams of
 /// transcript and screen; writes with exactly one `writeResult` each, rate-limited and audited.
 ///
-/// The connection dispatches frames in order. A single writer drains the bounded outbox.
+/// One reader takes the client's frames off the socket and answers `ping` at once. It hands every other frame, in
+/// the order it arrived, to one handler that runs them one at a time, so two writes never overlap or change order,
+/// and a long write (a commit with a slow hook) cannot hold back the pong the client needs to keep the connection.
+/// A single writer drains the bounded outbox.
 final class ClientConnection {
   static let helloTimeout: Duration = .seconds(10)
   static let maxSubscriptions = 16
@@ -66,11 +69,14 @@ final class ClientConnection {
     var messages = inbound.messages(maxSize: WireLimits.maxFrameBytes).makeAsyncIterator()
     let watchdog = Self.spawnHelloWatchdog(clock: server.clock, outbound: outbound)
 
-    guard let hello = await readHello(&messages, outbound: outbound), await server.devices.contains(id: deviceId) else {
+    guard let hello = await Self.readHello(&messages, deviceId: deviceId, outbound: outbound),
+          await server.devices.contains(id: deviceId)
+    else {
       watchdog.cancel()
       return
     }
     watchdog.cancel()
+    searchV1 = hello.agentSearchVersion == 1
 
     // 2. writer, initial frames, live deltas
     let writer = Self.spawnWriter(
@@ -100,7 +106,7 @@ final class ClientConnection {
     }
 
     // 3. inbound loop
-    await pump(&messages)
+    await pump(messages)
 
     // 4. cleanup
     await server.terminalOwners.close(connection: id)
@@ -116,18 +122,63 @@ final class ClientConnection {
     writer.cancel()
   }
 
-  private func pump(_ messages: inout WebSocketInboundMessageStream.AsyncIterator) async {
+  /// Reads frames in a child task and handles them here, one at a time, in the order they arrived (see the type).
+  private func pump(_ messages: sending WebSocketInboundMessageStream.AsyncIterator) async {
     defer { searchTask?.cancel() }
+    let queue = FrameQueue()
+    let reader = Self.startReading(messages, into: queue, server: server, deviceId: deviceId, outbox: outbox)
+    defer {
+      reader.cancel()
+      // Wakes a reader waiting for room in a full queue after the handler stopped early.
+      Task { await queue.finish() }
+    }
+    await withTaskCancellationHandler {
+      while let frame = await queue.next() {
+        guard !Task.isCancelled, await server.devices.contains(id: deviceId) else { return }
+        await handle(frame)
+      }
+    } onCancel: {
+      reader.cancel()
+      Task { await queue.finish() }
+    }
+  }
+
+  /// The reader task, which owns the iterator from here on.
+  private static func startReading(
+    _ messages: sending WebSocketInboundMessageStream.AsyncIterator,
+    into queue: FrameQueue,
+    server: HostServer,
+    deviceId: String,
+    outbox: Outbox
+  ) -> Task<Void, Never> {
+    Task { await read(messages, into: queue, server: server, deviceId: deviceId, outbox: outbox) }
+  }
+
+  /// Takes frames off the socket until it closes, the task is cancelled or the device is unpaired. Answers `ping` and
+  /// undecodable frames itself and queues the rest.
+  private static func read(
+    _ messages: WebSocketInboundMessageStream.AsyncIterator,
+    into queue: FrameQueue,
+    server: HostServer,
+    deviceId: String,
+    outbox: Outbox
+  ) async {
+    var messages = messages
+    defer { Task { await queue.finish() } }
     do {
       while let message = try await messages.next() {
-        guard !Task.isCancelled, await server.devices.contains(id: deviceId) else { return }
+        guard !Task.isCancelled, await server.devices.contains(id: deviceId) else { break }
         guard case let .text(text) = message,
               let frame = try? WireCoding.decoder().decode(ClientFrame.self, from: Data(text.utf8))
         else {
-          answerUndecodable(message)
+          answerUndecodable(message, outbox: outbox)
           continue
         }
-        await handle(frame)
+        if case let .ping(nonce) = frame {
+          outbox.yield(.pong(nonce: nonce))
+        } else {
+          await queue.push(frame)
+        }
       }
     } catch {
       if !Task.isCancelled, !(error is CancellationError) {
@@ -140,8 +191,9 @@ final class ClientConnection {
 
   /// Reads the first frame. Anything but a valid v1 `hello` from the authenticated device ends the
   /// connection with an error frame.
-  private func readHello(
+  private static func readHello(
     _ messages: inout WebSocketInboundMessageStream.AsyncIterator,
+    deviceId: String,
     outbound: WebSocketOutboundWriter
   ) async -> Hello? {
     let first: WebSocketMessage?
@@ -166,12 +218,11 @@ final class ClientConnection {
       await reject(outbound, WireError(code: .unauthorized, message: "Device id does not match the token"))
       return nil
     }
-    searchV1 = hello.agentSearchVersion == 1
     return hello
   }
 
-  private func reject(_ outbound: WebSocketOutboundWriter, _ error: WireError) async {
-    if let text = Self.encode(.error(error)) {
+  private static func reject(_ outbound: WebSocketOutboundWriter, _ error: WireError) async {
+    if let text = encode(.error(error)) {
       try? await outbound.writeTextMessage(text)
     }
     try? await outbound.close(.policyViolation, reason: nil)
@@ -223,9 +274,7 @@ final class ClientConnection {
     case .parkSession, .unparkSession, .archiveSession, .renameSession, .closeSession:
       await handleParking(frame)
     case let .ping(nonce):
-      if !grants.isEmpty, await !(server.devices.contains(id: deviceId)) {
-        grants.removeAll()
-      }
+      // The reader answers pings itself (`read`); a ping only gets here if that ever changes.
       outbox.yield(.pong(nonce: nonce))
     }
   }
