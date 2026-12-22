@@ -201,8 +201,13 @@ final class PolishUITests: TimedUITestCase {
     // The left inset just above the floating composer (TAM-161) is outside every message, preview and live-card
     // control; the transcript itself runs on under the composer. Measured from the field: the composer's own
     // accessibility frame can keep an old position after the composer or the keyboard moved.
+    let field = element(app, "composer-field")
+    XCTAssertTrue(field.waitUntilSettled(), "the composer is in place")
     let transcript = element(app, "transcript").frame
-    let bottom = min(transcript.maxY, element(app, "composer-field").frame.minY - 16)
+    // Never on the keyboard: a tap there types a letter into the draft.
+    let keyboard = app.keyboards.firstMatch
+    let keyboardTop = keyboard.exists ? keyboard.frame.minY : .infinity
+    let bottom = min(transcript.maxY, field.frame.minY - 16, keyboardTop - 16)
     app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: transcript.minX + 8, dy: bottom - 12)).tap()
   }
 
