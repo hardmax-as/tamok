@@ -69,7 +69,8 @@ final class TodayLimitsUITests: TimedUITestCase {
     let earnings = element(app, "today-card-dot-earnings")
     XCTAssertTrue(earnings.waitForExistence(timeout: 15))
     today.tap()
-    element(app, "today-card").swipeLeft()
+    XCTAssertTrue(today.waitUntil("selected == YES"), "the Today page is selected")
+    dragPager(app, along: element(app, "today-agent-time"), forward: true)
     app.assertEarningsPageVisible(timeout: 10, "a forward swipe settles on Earnings")
     app.terminate()
     app.launch()
@@ -88,9 +89,24 @@ final class TodayLimitsUITests: TimedUITestCase {
     app.navigationBars.buttons["Done"].tapWhenReady()
     element(app, "earnings-details-done").tapWhenReady()
     app.assertEarningsPageVisible(timeout: 10, "Done restores the front of the card")
-    element(app, "today-card").swipeRight()
+    dragPager(app, along: element(app, "earnings-today"), forward: false)
     XCTAssertTrue(waitFor(today, "selected == true"))
     XCTAssertTrue(element(app, "today-agent-time").isHittable)
+  }
+
+  /// Drags the pager three quarters of a page and holds, so the page follows the distance and not the speed of a
+  /// synthesized flick: `swipeLeft()` on the card once left the pager where it was on a busy CI Mac. The drag runs at
+  /// the height of `row`, a line on the visible page, so it starts inside the pager and not on the card's header or
+  /// dots.
+  private func dragPager(_ app: XCUIApplication, along row: XCUIElement, forward: Bool) {
+    let card = element(app, "today-card")
+    XCTAssertTrue(card.waitUntilSettled(), "the card holds still")
+    XCTAssertTrue(row.waitUntilSettled(), "the page holds still")
+    let height = row.frame.midY - card.frame.minY
+    let (from, to): (CGFloat, CGFloat) = forward ? (0.9, 0.15) : (0.1, 0.85)
+    let start = card.coordinate(withNormalizedOffset: CGVector(dx: from, dy: 0)).withOffset(CGVector(dx: 0, dy: height))
+    let end = card.coordinate(withNormalizedOffset: CGVector(dx: to, dy: 0)).withOffset(CGVector(dx: 0, dy: height))
+    start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0.1)
   }
 
   func testReducedMotionUsesTheFadeAndBothTapTargets() {

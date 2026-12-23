@@ -200,8 +200,10 @@ final class PolishUITests: TimedUITestCase {
   private func tapTranscriptMargin(_ app: XCUIApplication) {
     // The left inset just above the floating composer (TAM-161) is outside every message, preview and live-card
     // control; the transcript itself runs on under the composer.
+    let field = settledOpenComposerField(app)
     let transcript = element(app, "transcript").frame
-    let bottom = min(transcript.maxY, element(app, "session-composer").frame.minY)
+    // Never on the keyboard: a tap there types a letter into the draft.
+    let bottom = min(transcript.maxY, field.minY - 16, app.keyboards.firstMatch.frame.minY - 16)
     app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: transcript.minX + 8, dy: bottom - 12)).tap()
   }
 
@@ -210,13 +212,26 @@ final class PolishUITests: TimedUITestCase {
   private func dismissKeyboardOutsideTheComposer(_ app: XCUIApplication, terminal: Bool) {
     if terminal {
       let caption = element(app, "terminal-caption")
-      let composer = element(app, "session-composer")
-      XCTAssertLessThanOrEqual(caption.frame.maxY, composer.frame.minY + 1, "the caption ends above the composer")
+      let field = settledOpenComposerField(app)
+      XCTAssertLessThanOrEqual(caption.frame.maxY, field.minY + 1, "the caption ends above the composer")
       caption.tap()
     } else {
       tapTranscriptMargin(app)
     }
     assertKeyboardDismissed(app)
+  }
+
+  /// The field's frame once the composer has opened above the keyboard (see `focusComposer`). The composer's own
+  /// accessibility frame can keep an old position, so measure from the field.
+  private func settledOpenComposerField(_ app: XCUIApplication) -> CGRect {
+    XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the keyboard is up")
+    let attach = element(app, "composer-attach")
+    XCTAssertTrue(ElementReadiness.wait { isBelowField(attach, app) }, "the composer is open")
+    let field = element(app, "composer-field")
+    XCTAssertTrue(field.waitUntilSettled(), "the composer is in place")
+    let keyboardTop = app.keyboards.firstMatch.frame.minY
+    XCTAssertTrue(ElementReadiness.wait { field.frame.maxY <= keyboardTop }, "the composer sits above the keyboard")
+    return field.frame
   }
 
   private func focusComposer(_ app: XCUIApplication) {
@@ -319,26 +334,6 @@ extension PolishUITests {
     shot(app, "composer-long-draft")
   }
 
-  /// Drags the draft back to its top and taps its first line, at fixed screen positions: looking the focused text
-  /// field up again between gestures can scroll its insertion point back into view before the tap reaches the earlier
-  /// line. Each drag holds still at its end, so the text view does not coast on while the tap lands.
-  private func tapFirstLineAfterScrollingToTheTop(_ field: XCUIElement, _ app: XCUIApplication) {
-    let frame = field.frame
-    let origin = app.coordinate(withNormalizedOffset: .zero)
-    func point(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
-      origin.withOffset(CGVector(dx: frame.minX + x * frame.width, dy: frame.minY + y * frame.height))
-    }
-    for _ in 0 ..< 3 {
-      point(0.6, 0.16).press(
-        forDuration: 0.05,
-        thenDragTo: point(0.6, 0.90),
-        withVelocity: .slow,
-        thenHoldForDuration: 0.3
-      )
-    }
-    point(0.3, 0.09).tap()
-  }
-
   private func assertSame(_ old: CGRect, _ new: CGRect, _ message: String) {
     let moved = max(
       abs(old.minX - new.minX), abs(old.minY - new.minY), abs(old.width - new.width), abs(old.height - new.height)
@@ -376,7 +371,14 @@ extension PolishUITests {
     field.typeText("!")
     let draft = "A\n" + wrapped + "\nC\nD\nE\nF\nG\nH\nI\nJ!"
     XCTAssertEqual(field.value as? String, draft)
-    tapFirstLineAfterScrollingToTheTop(field, app)
+    // The draft scrolls by touch: after one drag, the top line is above E, the first line the caret left in view.
+    ComposerDraftGestures.dragDownAndTapTheTopLine(of: field, app)
+    app.typeText("2")
+    let scrolled = (field.value as? String ?? "").components(separatedBy: "\n")
+    XCTAssertLessThan(scrolled.firstIndex { $0.contains("2") } ?? .max, 4, "a drag shows earlier lines: \(scrolled)")
+    app.typeText(XCUIKeyboardKey.delete.rawValue)
+    XCTAssertEqual(field.value as? String, draft)
+    ComposerDraftGestures.moveCaretToTheStart(app)
     app.typeText("1")
     let edited = field.value as? String ?? ""
     XCTAssertTrue(edited.components(separatedBy: "\n").first?.contains("1") == true, "Edited draft: \(edited)")
