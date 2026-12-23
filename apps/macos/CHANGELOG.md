@@ -1,9 +1,10 @@
 # Workspace Changelog
 
-## Unreleased
+## 0.3.8
 
 - Resizing a window with a rosta session, in Workspace or through `rosta attach`, no longer leaves stray letters from other lines at the start of rows. Sessions that were already running get this after they are restarted.
 - A commit or push that takes long on the Mac, for example with a slow hook, no longer drops the phone's connection. The host now answers the phone's heartbeat while it runs, and requests still run one at a time, in the order they came.
+- The bundled host passes `DEVELOPER_DIR` on to git, so `/usr/bin/git` no longer spends up to 40 seconds looking for Xcode on a busy Mac before the phone's Changes tab gives up. When git does fail there, the phone now says why.
 
 ## 0.3.7
 

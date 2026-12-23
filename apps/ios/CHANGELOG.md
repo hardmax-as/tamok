@@ -1,6 +1,6 @@
 # iPhone Changelog
 
-## Unreleased
+## 1.0.9
 
 - **Kimi Code** sessions now have their own name and icon. With an updated Mac host they also show title, model, state and chat, and you can reply and interrupt. Tamok does not type while one of Kimi's prompts or panels is open.
 - Added a quiet line in the inbox when a newer Tamok has been on the App Store for a day, with **Update** and a close button that hides it for that version. When an old version is no longer safe or no longer works with the Mac, the app says so where you would write: sending, approving and starting agents wait for the update, while reading and **Stop** keep working. **Settings → About → Check for updates** (on by default) turns off the daily check with Apple and tamok.dev, which sends nothing about you, your sessions or your machines.
