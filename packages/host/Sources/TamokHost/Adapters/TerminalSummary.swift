@@ -52,7 +52,7 @@ struct TerminalSummary {
     }
     let activityLine = enrichment?
       .activityLine ?? workingLine ?? (state == .working ? screen.flatMap(ScreenActivity.statusLine) : nil)
-    return SessionSummary(
+    var summary = SessionSummary(
       id: id,
       title: enrichment?.title ?? String(fallback.prefix(WireLimits.maxPreviewCharacters)),
       agent: agent?.rawValue ?? detectedAgent ?? "shell",
@@ -68,6 +68,10 @@ struct TerminalSummary {
       capabilities: capabilities
     ).withInboxRow(InboxRow(lastActivityAt: enrichment?.lastActivityAt, activityLine: activityLine))
       .withSubagents(enrichment?.subagents).withModel(enrichment?.model)
+    if enrichment?.backgroundShellsAfterTurn == true {
+      summary.backgroundWork = true
+    }
+    return summary
   }
 }
 

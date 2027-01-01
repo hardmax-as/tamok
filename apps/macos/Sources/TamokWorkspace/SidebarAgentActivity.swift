@@ -59,7 +59,7 @@ extension Workspace {
   /// `loopback` is `loopbackSession(for: shell)`, looked up once by the caller.
   private func sidebarState(for shell: LocalShell, loopback: SessionSummary?) -> SessionState? {
     let state = resolvedLocalState(for: shell, loopback: loopback)
-    return SessionSummary.subagentsKeepWorking(state) && loopback?.hasActiveSubagents == true ? .working : state
+    return SessionSummary.subagentsKeepWorking(state) && loopback?.hasBackgroundActivity == true ? .working : state
   }
 
   /// A local tab's live state: its own OSC signals first (Claude emits them), else the loopback host's adapter state
@@ -168,7 +168,12 @@ extension SessionSummary {
   /// The session's state for the sidebar ring: working while the host reports subagents at work after the main
   /// agent ended its turn. A prompt that needs the user or a failure still shows as such.
   var sidebarState: SessionState {
-    Self.subagentsKeepWorking(state) && hasActiveSubagents ? .working : state
+    Self.subagentsKeepWorking(state) && hasBackgroundActivity ? .working : state
+  }
+
+  /// Subagents at work, or background shells that outlived the main turn: the ring keeps turning, input is open.
+  var hasBackgroundActivity: Bool {
+    hasActiveSubagents || backgroundWork == true
   }
 
   /// Whether running subagents turn `state` into working: only when the main agent has merely stopped.

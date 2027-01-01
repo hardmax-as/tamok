@@ -1,5 +1,11 @@
 # iPhone Changelog
 
+## Unreleased
+
+- **Model and effort** is now one page: pick a model, an effort or both, and one tap switches what changed, model first, each confirmed by the agent before the next. The page shows what is current, what you picked and what will change, says when the agent has not reported its effort yet instead of "CLI default", and marks the alias of the running model (for example **sonnet** for claude-sonnet-5-5) as current. While the agent works, the page says to wait for the end of its turn, as before; Codex keeps **Interrupt and switch…**.
+- The sheet no longer sends a switch the Mac would refuse, and for Claude Code it says that the choice also becomes the default for new sessions.
+- With an updated Mac host, a Claude Code session whose turn has ended while background shells still run shows as waiting for you instead of working, so you can reply and switch model or effort without **Stop**.
+
 ## 1.0.9
 
 - **Kimi Code** sessions now have their own name and icon. With an updated Mac host they also show title, model, state and chat, and you can reply and interrupt. Tamok does not type while one of Kimi's prompts or panels is open.

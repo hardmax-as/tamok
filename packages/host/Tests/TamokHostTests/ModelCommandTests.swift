@@ -126,6 +126,16 @@ struct ModelCommandTests {
     #expect(ModelScreen.confirmations("  ⎿  Set effort level to high", agent: "claude") == [
       SessionModel(name: nil, effort: "high"),
     ])
+    // Claude Code 2.1.358 saves both as the default for new sessions and says so (real screens, 1 Jan 2027).
+    #expect(ModelScreen.confirmations(
+      "  ⎿ \u{A0}\u{1B}[0mSet model to \u{1B}[0m\u{1B}[38;5;153mHaiku 5.5\u{1B}[0m"
+        + " and saved as your default for new sessions",
+      agent: "claude"
+    ) == [SessionModel(name: "claude-haiku-5-5")])
+    #expect(ModelScreen.confirmations(
+      "  ⎿ \u{A0}Set effort level to low (saved as your default for new sessions): Quick, straightforward",
+      agent: "claude"
+    ) == [SessionModel(name: nil, effort: "low")])
     #expect(ModelScreen.confirmations("Quote: Set model to sonnet", agent: "claude").isEmpty)
     #expect(ModelScreen.confirmations("Set model to Not logged in", agent: "claude").isEmpty)
 

@@ -184,3 +184,8 @@ public struct RepositoryAttachmentTarget: Codable, Hashable, Sendable {
     self.identity = identity
   }
 }
+
+public extension SessionCapabilities {
+  /// Legacy path-only save capability. New hosts advertise the bound repositoryAttachmentTarget instead.
+  static let storeAttachmentInRepository = SessionCapabilities(rawValue: 1 << 18)
+}

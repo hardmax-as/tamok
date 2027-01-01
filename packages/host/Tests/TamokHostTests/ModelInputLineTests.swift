@@ -7,7 +7,7 @@ import Testing
 struct ModelInputLineTests {
   @Test(arguments: [
     "claude-idle", "claude-input-hint", "claude-input-hint-tmux", "claude-input-named",
-    "codex-input-hint", "codex-input-hint-working",
+    "claude-input-background-shell", "codex-input-hint", "codex-input-hint-working",
   ])
   func realEmptyInputLinesAreEmpty(_ name: String) throws {
     #expect(try read(name) == .empty)
@@ -20,6 +20,38 @@ struct ModelInputLineTests {
   ])
   func realDraftsAreText(_ name: String) throws {
     #expect(try read(name) == .text)
+  }
+
+  /// Claude Code 2.1.358 accepts `/model` mid-turn, but Tamok switches only between turns: the live status line above
+  /// the composer, or `esc to interrupt` in its footer, marks a running turn. Background shells alone do not.
+  @Test(arguments: ["claude-working", "claude-working-background-shell"])
+  func aRunningClaudeTurnIsWorking(_ name: String) throws {
+    #expect(try read(name) == .working)
+    let screen = try Fixture.text("real/screens/\(name).txt")
+    #expect(throws: WireError.self) { try ModelInputLine.requireEmpty(screen, agent: "claude", sentInput: false) }
+  }
+
+  @Test func onlyTheInterruptHintInTheFooterMarksATurn() {
+    let rule = String(repeating: "─", count: 60)
+    #expect(ModelInputLine
+      .read("\(rule)\n❯ \n\(rule)\n  auto mode on · esc to interrupt\n", agent: "claude") == .working)
+    #expect(ModelInputLine
+      .read("\(rule)\n❯ \n\(rule)\n  auto mode on · 2 shells · ↓ to manage\n", agent: "claude") == .empty)
+    #expect(ModelInputLine.read(
+      "✻ Churned for 2m 36s · done 3:11 PM · 2 shells still running\n\(rule)\n❯ \n\(rule)\n", agent: "claude"
+    ) == .empty)
+    #expect(ModelInputLine.read("✶ Tinkering… (1s · thinking)\n\n\(rule)\n❯ \n\(rule)\n", agent: "claude") == .working)
+  }
+
+  /// Every spinner glyph and status form counts; a finished reply that ends in "…" does not.
+  @Test(arguments: [
+    ("* Thinking… (esc to interrupt)", ModelInputLine.working), ("✺ Pondering…", .working),
+    ("✹ Crafting… (3s · ↓ 12 tokens)", .working), ("⏺ Tests keep running in the background…", .empty),
+    ("• Still compiling…", .empty),
+  ])
+  func statusLinesAboveTheComposer(_ line: String, _ expected: ModelInputLine) {
+    let rule = String(repeating: "─", count: 60)
+    #expect(ModelInputLine.read("\(line)\n\n\(rule)\n❯ \n\(rule)\n", agent: "claude") == expected)
   }
 
   @Test func oneStrayCharacterIsText() throws {

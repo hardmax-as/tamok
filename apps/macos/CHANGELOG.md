@@ -1,5 +1,12 @@
 # Workspace Changelog
 
+## Unreleased
+
+- A Claude Code session whose turn has ended while background shells it started still run now counts as waiting for you, not working. Model and effort switches from the phone work again there (the bundled host refused them), **Stop** no longer sends Esc to an agent that has no turn to stop, and the phone gets its usual "done" state. The sidebar ring keeps turning while the shells run, and closing such a session from the phone still asks first.
+- The phone is offered a model or effort switch only when the bundled host will accept it. Before, a newer "waiting for input" signal from Claude Code could enable **Switch** while the terminal still reported work, and the host then refused.
+- A switch is refused when Claude Code's screen shows a turn in progress, as an extra check before `/model` or `/effort` is typed.
+- Claude Code 2.1.358 says "Set model to … and saved as your default for new sessions"; the host now reads that as the agent's confirmation.
+
 ## 0.3.8
 
 - Resizing a window with a rosta session, in Workspace or through `rosta attach`, no longer leaves stray letters from other lines at the start of rows. Sessions that were already running get this after they are restarted.

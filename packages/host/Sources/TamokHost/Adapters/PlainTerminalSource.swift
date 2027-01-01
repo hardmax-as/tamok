@@ -267,7 +267,7 @@ public actor PlainTerminalSource: SessionSource {
       WorktreeResolver.Resolution()
     }
     let fallback = cwd.map { ($0 as NSString).lastPathComponent } ?? "\(enrichment.agent.rawValue) session"
-    return SessionSummary(
+    var summary = SessionSummary(
       id: rawID,
       title: enrichment.title ?? fallback,
       agent: enrichment.agent.rawValue,
@@ -283,6 +283,8 @@ public actor PlainTerminalSource: SessionSource {
       capabilities: enrichment.transcriptPath == nil ? [] : [.readTranscript]
     ).withInboxRow(InboxRow(lastActivityAt: enrichment.lastActivityAt, activityLine: enrichment.activityLine))
       .withSubagents(enrichment.subagents).withModel(enrichment.model)
+    summary.backgroundWork = enrichment.backgroundShellsAfterTurn ? true : nil
+    return summary
   }
 
   public func subagentTranscript(sessionID: String, subagentID: String, limit: Int) async throws -> [TranscriptEntry] {

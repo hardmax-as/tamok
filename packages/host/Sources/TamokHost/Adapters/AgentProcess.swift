@@ -36,6 +36,9 @@ public struct AgentEnrichment: Equatable, Sendable {
   /// Helper agents this agent started (TAM-47); nil when the enricher has none to report.
   public var subagents: [SubagentSummary]?
   public var model: SessionModel?
+  /// The turn has ended, but background shells the agent started still run (Claude Code's `shell` status after its
+  /// turn-end record). The agent accepts input; `state` is then `.idle`.
+  public var backgroundShellsAfterTurn = false
 
   public init(
     agent: AgentKind,

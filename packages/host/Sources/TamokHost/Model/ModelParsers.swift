@@ -111,7 +111,10 @@ enum ModelScreen {
 
   private static func parseClaudeModelTarget(_ raw: String) -> String? {
     var trimmed = raw.trimmingCharacters(in: CharacterSet(charactersIn: " ."))
-    for suffix in [" for this session only", " for this session"] where trimmed.hasSuffix(suffix) {
+    // Claude Code 2.1.358: "Set model to Haiku 5.5 and saved as your default for new sessions".
+    for suffix in [" for this session only", " for this session", " and saved as your default for new sessions"]
+      where trimmed.hasSuffix(suffix)
+    {
       trimmed = String(trimmed.dropLast(suffix.count)).trimmingCharacters(in: .whitespaces)
     }
     if let open = trimmed.lastIndex(of: "("), let close = trimmed.lastIndex(of: ")"),

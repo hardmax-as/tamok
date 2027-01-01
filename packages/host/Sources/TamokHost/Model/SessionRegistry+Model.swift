@@ -69,7 +69,10 @@ extension SessionRegistry {
   /// Read the source afresh. A failed read must never authorize a write using stale idle state.
   func modelSession(_ id: String) async throws -> SessionSummary {
     let route = try route(for: id, needs: .sendText)
-    guard var fresh = try await route.source.discover().first(where: { $0.id == route.rawID }) else {
+    // Fresh process identities too: whether background shells explain a `working` status comes from the agent's own
+    // state file, which changes the moment a new turn starts.
+    let rows = try await FreshIdentities.$required.withValue(true) { try await route.source.discover() }
+    guard var fresh = rows.first(where: { $0.id == route.rawID }) else {
       throw SourceError.unknownSession(id)
     }
     if let merged = merged[id] {
@@ -188,7 +191,7 @@ extension SessionRegistry {
     applyClaudeStartModels(to: &sessions)
     applyLaunchModels(to: &sessions)
     for (id, var session) in sessions {
-      if ModelCommand.canSwitchLive(session) {
+      if ModelCommand.canSwitchLive(session, sourceState: modelSourceStates[id]) {
         session.capabilities.insert(.switchModel)
       } else {
         session.capabilities.remove(.switchModel)

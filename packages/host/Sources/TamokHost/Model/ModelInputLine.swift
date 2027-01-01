@@ -14,10 +14,16 @@ import TamokProtocol
 enum ModelInputLine: Equatable {
   case empty
   case text
+  /// A turn is running: Claude Code's live status line ("✶ Tinkering… (1s · esc to interrupt)") shows around the
+  /// composer. Background shells alone do not show it (`… · 2 shells still running` has no "…" verb).
+  case working
   /// The composer was not found: an unfamiliar layout, another input mode, or a screen cut at the size cap.
   case unknown
 
   private static let minRuleLength = 16
+  /// Rows above the composer's top rule searched for a live status line, and footer rows for the interrupt hint.
+  private static let maxStatusDistance = 12
+  private static let maxFooterRows = 3
 
   /// Throws unless the input line is known to be empty. Agents without a verified layout are not checked.
   /// - Parameter sentInput: whether this request already typed something (the Esc of an interrupt).
@@ -27,6 +33,7 @@ enum ModelInputLine: Equatable {
     switch screen.map({ read($0, agent: agent) }) ?? .unknown {
     case .empty: return
     case .text: message = "The terminal's input line has text in it. Clear it, then switch again."
+    case .working: message = "The agent is still working on a turn. Wait for it to finish before switching."
     case .unknown:
       message = "Tamok could not confirm that the input line is empty. Switch in the terminal with /model."
     }
@@ -48,6 +55,14 @@ enum ModelInputLine: Equatable {
     guard let bottom = rows.lastIndex(where: { isRule($0.text) && $0.text.allSatisfy { $0 == "─" } }),
           let prompt = rows[..<bottom].lastIndex(where: \.startsAtFirstColumn),
           rows[prompt].text.hasPrefix("❯"), prompt > 0, isRule(rows[prompt - 1].text) else { return .unknown }
+    // The live status line sits just above the composer (a task list can push it up), the interrupt hint below it.
+    let above = rows[max(0, prompt - 1 - maxStatusDistance) ..< prompt - 1]
+    let below = rows[(bottom + 1)...].prefix(maxFooterRows)
+    if above.contains(where: { isSpinnerLine($0.text) }) || below
+      .contains(where: { $0.text.contains("esc to interrupt") })
+    {
+      return .working
+    }
     let composer = rows[prompt ..< bottom]
     if composer.contains(where: \.hasTypedText) {
       return .text
@@ -60,6 +75,12 @@ enum ModelInputLine: Equatable {
   private static func codex(_ rows: [Row]) -> Self {
     guard let prompt = rows.last(where: \.startsAtFirstColumn), prompt.text.hasPrefix("›") else { return .unknown }
     return prompt.hasHint && !prompt.hasTypedText ? .empty : .text
+  }
+
+  /// Claude Code's live status line ("✳ Hullaballooing… (6s · ↓ 86 tokens)", "* Thinking… (esc to interrupt)"), read
+  /// as the inbox does (`ScreenDialog.isActivity`). A reply ("⏺ Still running…") or a list bullet is not one.
+  private static func isSpinnerLine(_ text: String) -> Bool {
+    !text.hasPrefix("⏺") && !text.hasPrefix("•") && ScreenDialog.isActivity(text)
   }
 
   /// A full-width rule from the first column. The top one can carry the session's name near its right end.

@@ -1,0 +1,16 @@
+{
+  "agent" : "claude",
+  "backgroundWork" : true,
+  "capabilities" : 1048581,
+  "cwd" : "/Users/demo/dev/app",
+  "id" : "keeper:r-0000000001",
+  "source" : "keeper",
+  "state" : {
+    "idle" : {
+
+    }
+  },
+  "statusSource" : "stateFile",
+  "title" : "Background shells",
+  "updatedAt" : "2026-11-27T16:00:00Z"
+}

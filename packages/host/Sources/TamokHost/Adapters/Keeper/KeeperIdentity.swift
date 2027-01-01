@@ -85,6 +85,17 @@ struct KeeperIdentity: Sendable {
 }
 
 extension SessionSummary {
+  /// Claude Code reports `working` while background shells it started outlive the turn. Its own state file (`shell`)
+  /// and the transcript's turn end say the turn is over and the input line takes input.
+  mutating func applyBackgroundShells(_ enrichment: AgentEnrichment) {
+    guard enrichment.backgroundShellsAfterTurn else { return }
+    if state == .working, pendingPermission == nil {
+      state = .idle
+      statusSource = enrichment.statusSource
+    }
+    backgroundWork = true
+  }
+
   /// Adds what the process scan found to a keeper row. The keeper's program status stays the state, unless it knows
   /// none. The agent, its native session id, folder, branch, model, subagents and transcript come from the scan.
   func withIdentity(_ found: KeeperIdentity.Found?) -> SessionSummary {
@@ -113,6 +124,7 @@ extension SessionSummary {
         row.state = enrichment.state
         row.statusSource = enrichment.statusSource
       }
+      row.applyBackgroundShells(enrichment)
       return row
         .withInboxRow(InboxRow(lastActivityAt: enrichment.lastActivityAt, activityLine: enrichment.activityLine))
         .withSubagents(enrichment.subagents)

@@ -3,7 +3,7 @@ import TamokProtocol
 
 extension SessionRegistry {
   /// Explicitly closes a managed terminal session (such as Tamok Rosta) after user confirmation in a client.
-  /// Refuses active (`working` / `needsYou`) sessions unless `force` is true.
+  /// Refuses active (`working` / `needsYou`, or running background work) sessions unless `force` is true.
   func closeSession(sessionID: String, force: Bool) async throws {
     guard let session = merged[sessionID] else { throw SourceError.unknownSession(sessionID) }
     guard session.capabilities.contains(.closeSession) else {
@@ -13,9 +13,10 @@ extension SessionRegistry {
       )
     }
     guard let route = routes[sessionID] else { throw SourceError.unknownSession(sessionID) }
+    // Background shells outlive the agent's turn; closing the terminal would end them too.
     let isActive = switch session.state {
     case .working, .needsYou: true
-    case .idle, .done, .failed, .unknown: false
+    case .idle, .done, .failed, .unknown: session.backgroundWork == true
     }
     if isActive, !force {
       throw WireError(

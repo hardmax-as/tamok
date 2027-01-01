@@ -59,8 +59,6 @@ public struct SessionCapabilities: OptionSet, Codable, Hashable, Sendable {
   public static let liveDraft = SessionCapabilities(rawValue: 1 << 7)
   /// The host keeps parked and snoozed sessions (TAM-138, Parking.swift). Host-wide, not adapter-specific.
   public static let park = SessionCapabilities(rawValue: 1 << 16)
-  /// Legacy path-only save capability. New hosts advertise the bound repositoryAttachmentTarget instead.
-  public static let storeAttachmentInRepository = SessionCapabilities(rawValue: 1 << 18)
   /// Managed terminal (such as Tamok Rosta) that a paired client may explicitly close after confirmation.
   public static let closeSession = SessionCapabilities(rawValue: 1 << 22)
 }
@@ -110,6 +108,8 @@ public struct SessionSummary: Codable, Equatable, Hashable, Identifiable, Sendab
   public var parentSessionId: String?
   /// Hook-tracked subagents at work (Subagents.swift); `state` stays the main agent's. Nil when none or older host.
   public var activeSubagentCount: Int?
+  /// Turn over, but background shells it started still run (Claude Code `shell`); `state` stays idle. Nil when none.
+  public var backgroundWork: Bool?
 
   public init(
     id: String,

@@ -10,14 +10,22 @@ enum ModelCommand {
   }
 
   /// Advertises `.switchModel` only when the session has a writable transport, a supported agent,
-  /// no pending permission prompt, and is idle or waiting for input.
-  static func canSwitchLive(_ session: SessionSummary) -> Bool {
+  /// no pending permission prompt, and is idle or waiting for input. `sourceState` is the state the source itself
+  /// reports, before hook signals. `requireReady` checks a fresh read of it too, so both must be ready, or the app
+  /// would offer a switch the host then refuses (a newer `idle_prompt` hook over a terminal still reporting `working`).
+  static func canSwitchLive(_ session: SessionSummary, sourceState: SessionState? = nil) -> Bool {
     supportsLiveSwitch(agent: session.agent)
       && session.capabilities.contains(.sendText)
       && session.codexConversationScope == nil
       && session.pendingPermission == nil
       && !session.isPermissionPending
-      && (session.state == .idle || session.state == .needsYou(reason: .input))
+      && isReady(session.state)
+      && sourceState.map(isReady) != false
+  }
+
+  /// Idle, or waiting for the next message: the only states in which a slash command reaches the agent's prompt.
+  static func isReady(_ state: SessionState) -> Bool {
+    state == .idle || state == .needsYou(reason: .input)
   }
 
   static func text(agent: String, change: ModelChange) throws -> String {
@@ -78,7 +86,7 @@ enum ModelCommand {
         message: "Resolve the pending request before switching model or effort."
       )
     }
-    guard session.state == .idle || session.state == .needsYou(reason: .input) else {
+    guard isReady(session.state) else {
       let message = if session.state == .working, session.agent == "codex" {
         "Wait for the agent's input prompt, or choose Interrupt and switch while it is working."
       } else if session.state == .working {
