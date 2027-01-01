@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- **Model and effort** is now one page: pick a model, an effort or both, and one tap switches what changed, model first, each confirmed by the agent before the next. The page shows what is current, what you picked and what will change, says when the agent has not reported its effort yet instead of "CLI default", and marks the alias of the running model (for example **sonnet** for claude-sonnet-5-5) as current. While the agent works, the page says to wait for the end of its turn, as before; Codex keeps **Interrupt and switch…**.
-- The sheet no longer sends a switch the Mac would refuse, and for Claude Code it says that the choice also becomes the default for new sessions.
+- **Model and effort** is now one page: pick a model, an effort or both, and one tap switches what changed, model first. The page shows what is current, what you picked and what will change, says when the agent has not reported its effort yet instead of "CLI default", and marks the alias of the running model (for example **sonnet** for claude-sonnet-5-5) as current.
+- When a Claude Code or Codex agent is busy, **Switch when this turn ends** asks the Mac to switch once the turn is over, even if the phone is asleep. It types only into the same agent and conversation with an empty input line, and drops the switch if anything else changed, after 15 minutes, or when you cancel. The model chip shows "opus · xhigh after this turn" meanwhile, and the sheet shows how it ended. Codex also keeps **Interrupt and switch…**. This needs an updated Mac host; with an older one the page says to wait, as before.
+- The sheet no longer sends a switch the Mac would refuse: it follows the host's readiness, and for Claude Code it says that the choice also becomes the default for new sessions.
 - With an updated Mac host, a Claude Code session whose turn has ended while background shells still run shows as waiting for you instead of working, so you can reply and switch model or effort without **Stop**.
 
 ## 1.0.9

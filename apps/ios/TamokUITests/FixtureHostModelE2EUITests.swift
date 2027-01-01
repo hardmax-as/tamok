@@ -42,8 +42,9 @@ final class FixtureHostModelE2EUITests: TimedUITestCase {
     add(shot)
   }
 
-  /// A working Claude Code session: the sheet says to wait and sends nothing; once idle, one tap switches both.
-  func testClaudeWaitsWhileWorkingAndSwitchesBothWhenIdle() async throws {
+  /// A working Claude Code session: nothing is typed until the turn ends, then the host switches by itself, even with
+  /// the sheet closed. The chip shows the waiting switch meanwhile.
+  func testClaudeSwitchesWhenTheTurnEnds() async throws {
     let app = launch()
     InboxUITestNavigation.openSession(app, "fixture:auth")
     let chip = element(app, "session-model-chip")
@@ -54,21 +55,27 @@ final class FixtureHostModelE2EUITests: TimedUITestCase {
     XCTAssertEqual(element(app, "model-current").label, "Current: claude-opus-5-5")
     element(app, "model-option-sonnet").tapWhenReady()
     tapScrolled(app, element(app, "model-option-low"))
-    let switchButton = element(app, "model-switch")
-    reveal(app, switchButton)
-    XCTAssertFalse(switchButton.isEnabled)
-    XCTAssertTrue(element(app, "model-readonly-note").exists)
-    let waiting = try await host.state()
-    XCTAssertTrue(waiting.writes.isEmpty, "Nothing is typed while the agent works")
+    XCTAssertFalse(element(app, "model-switch").exists, "A working agent gets no immediate switch")
+    let afterTurn = element(app, "model-switch-after-turn")
+    tapScrolled(app, afterTurn)
+    // The kept switch shows at the top of the sheet, with Cancel.
+    let kept = element(app, "model-scheduled")
+    ElementReadiness.attempt(6, until: kept.exists && kept.isHittable) {
+      app.swipeDown(velocity: .slow)
+    }
+    XCTAssertEqual(kept.label, "sonnet · low after this turn")
+    XCTAssertTrue(element(app, "model-scheduled-cancel").exists)
+    let waitingState = try await host.state()
+    XCTAssertTrue(waitingState.writes.isEmpty, "Nothing is typed while the agent works")
+    app.buttons["Done"].tap()
+    XCTAssertTrue(waitForValue(chip) { $0.hasSuffix("sonnet · low after this turn") })
+    let waiting = XCTAttachment(screenshot: app.screenshot())
+    waiting.name = "e2e-model-after-turn"
+    waiting.lifetime = .keepAlways
+    add(waiting)
 
     try await host.post("/fixtures/sessions/state", json: ["sessionId": "fixture:auth", "state": "idle"])
-    XCTAssertTrue(waitForEnabled(switchButton))
-    switchButton.tap()
-    let result = element(app, "model-result")
-    XCTAssertTrue(result.waitForExistence(timeout: 15))
-    XCTAssertEqual(result.label, "Both changes confirmed by the agent.")
-    app.buttons["Done"].tap()
-    XCTAssertEqual(chip.value as? String, "Sonnet · low")
+    XCTAssertTrue(waitForValue(chip, timeout: 15) { $0 == "Sonnet · low" })
     let state = try await host.state()
     XCTAssertEqual(state.writes.map(\.text), ["/model sonnet", "/effort low"])
     XCTAssertEqual(setModelAudit(state, sessionId: "fixture:auth"), ["requested", "ok", "requested", "ok"])
@@ -98,9 +105,15 @@ final class FixtureHostModelE2EUITests: TimedUITestCase {
     XCTAssertTrue(element.isHittable, "\(element) not reachable")
   }
 
-  private func waitForEnabled(_ element: XCUIElement) -> Bool {
-    let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: element)
-    return XCTWaiter().wait(for: [expectation], timeout: 5) == .completed
+  private func waitForValue(_ element: XCUIElement, timeout: TimeInterval = 5, _ matches: (String) -> Bool) -> Bool {
+    let deadline = Date().addingTimeInterval(timeout)
+    while Date() < deadline {
+      if let value = element.value as? String, matches(value) {
+        return true
+      }
+      RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+    }
+    return false
   }
 
   private func setModelAudit(_ state: FixtureHost.State, sessionId: String) -> [String] {

@@ -3,7 +3,7 @@ import TamokClient
 import TamokProtocol
 
 /// Model and effort on one page. The user picks either or both; one tap applies what changed, model first, then
-/// effort, each confirmed by the agent before the next. A busy agent waits until its turn ends.
+/// effort, each confirmed by the agent before the next. A busy agent gets "Switch when this turn ends" instead.
 struct ModelPickerSheet: View {
   let sessionId: String
   let store: HostStore
@@ -50,12 +50,15 @@ struct ModelPickerSheet: View {
   }
 
   var locked: Bool {
-    isSending || session?.model?.pendingChange != nil
+    isSending || session?.model?.pendingChange != nil || session?.model?.scheduled?.isOpen == true
   }
 
   var body: some View {
     NavigationStack {
       Form {
+        if let scheduled = session?.model?.scheduled {
+          ScheduledSwitchSection(scheduled: scheduled, isSending: isSending) { Task { await cancelScheduled() } }
+        }
         modelSection
         effortSection
         changesSection
@@ -162,11 +165,22 @@ struct ModelPickerSheet: View {
       if let result {
         Text(verbatim: result).accessibilityIdentifier("model-result")
       }
-      Button(policy.plan.model != nil && policy.plan.effort != nil ? "Switch model and effort" : "Switch") {
-        Task { await apply(.switchNow) }
+      if policy.offersAfterTurn {
+        Text("The agent is working. Tamok types the commands only when this turn ends, into the same conversation "
+          + "with an empty input line. Nothing is typed if that changes, after 15 minutes, or if you cancel.")
+          .font(.footnote)
+          .foregroundStyle(Palette.inkSecondary)
+          .accessibilityIdentifier("model-after-turn-note")
+        Button("Switch when this turn ends") { Task { await apply(.afterTurn) } }
+          .disabled(policy.primary != .afterTurn)
+          .accessibilityIdentifier("model-switch-after-turn")
+      } else {
+        Button(policy.plan.model != nil && policy.plan.effort != nil ? "Switch model and effort" : "Switch") {
+          Task { await apply(.switchNow) }
+        }
+        .disabled(policy.primary != .switchNow)
+        .accessibilityIdentifier("model-switch")
       }
-      .disabled(policy.primary != .switchNow)
-      .accessibilityIdentifier("model-switch")
       if session?.agent == "codex", session?.state == .working {
         Button("Interrupt and switch…") { asksInterrupt = true }
           .disabled(policy.secondary != .interruptAndSwitch)
@@ -186,10 +200,32 @@ struct ModelPickerSheet: View {
     isSending = true
     result = nil
     defer { isSending = false }
+    if action == .afterTurn {
+      do {
+        try await client.scheduleModelSwitch(current.plan, sessionId: sessionId)
+        result = "Tamok will switch to \(current.plan.summary) when this turn ends."
+        resetSelection()
+      } catch {
+        result = error.message
+      }
+      return
+    }
     result = await ModelSwitchSequence.run(
       current.plan, interrupt: action == .interruptAndSwitch, sessionId: sessionId, client: client
     )
     resetSelection()
+  }
+
+  private func cancelScheduled() async {
+    guard let client else { return }
+    isSending = true
+    defer { isSending = false }
+    do {
+      try await client.cancelModelSwitch(sessionId: sessionId)
+      result = nil
+    } catch {
+      result = error.message
+    }
   }
 
   private func resetSelection() {
@@ -267,5 +303,46 @@ enum ModelSwitchSequence {
       }
     }
     return done.count > 1 ? "Both changes confirmed by the agent." : "Change confirmed by the agent."
+  }
+}
+
+/// The switch the host keeps for when the turn ends, or how it ended, with the one control that fits.
+private struct ScheduledSwitchSection: View {
+  let scheduled: ScheduledModelSwitch
+  let isSending: Bool
+  let cancel: () -> Void
+
+  var body: some View {
+    Section {
+      Text(verbatim: headline)
+        .font(.hanken(.body, weight: .semibold))
+        .accessibilityIdentifier("model-scheduled")
+      if let message = scheduled.message {
+        Text(verbatim: message).font(.footnote).accessibilityIdentifier("model-scheduled-message")
+      }
+      switch scheduled.status {
+      case .waiting:
+        Button("Cancel switch", role: .destructive, action: cancel)
+          .disabled(isSending)
+          .accessibilityIdentifier("model-scheduled-cancel")
+      case .applying:
+        ProgressView("Switching…")
+      case .applied, .dropped:
+        Button("Dismiss", action: cancel)
+          .disabled(isSending)
+          .accessibilityIdentifier("model-scheduled-dismiss")
+      }
+    } header: {
+      Text("After this turn")
+    }
+  }
+
+  private var headline: String {
+    switch scheduled.status {
+    case .waiting: "\(scheduled.plan.summary) after this turn"
+    case .applying: "Switching to \(scheduled.plan.summary)"
+    case .applied: "Switched to \(scheduled.plan.summary)"
+    case .dropped: "Switch to \(scheduled.plan.summary) not applied"
+    }
   }
 }

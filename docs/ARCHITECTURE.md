@@ -172,6 +172,11 @@ contract tests that both host and app run.
 2. **Writes need a tap.** The app sends a write only from an explicit user action. The host
    refuses writes without a paired device token and logs every one. No auto-approve, no
    background typing, no scheduled input.
+   **A model switch after the turn** is the one write that waits: the tap on "Switch when this turn ends" chooses one
+   model and effort plan for one session, and the host keeps it (`SessionRegistry+ModelSchedule.swift`). It types the
+   plan only when the same agent, conversation and terminal are idle with an empty input line, through the same checks
+   as an immediate switch, audited as the phone's device. It drops the plan when anything else changed, after 15
+   minutes or on cancel, and never answers a prompt (`ModelScheduleTests`).
    **Live typing** is the one write that follows keystrokes rather than a single tap, so it has
    narrower rules. The app sends an edit only from the user's own change to a session's composer while
    it has focus, the app is in the foreground and the host is connected. Each edit carries the whole

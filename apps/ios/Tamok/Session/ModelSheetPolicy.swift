@@ -3,8 +3,8 @@ import TamokClient
 import TamokProtocol
 
 /// Pure rules for the one-page model and effort sheet. The user picks a model, an effort, or both; one tap applies
-/// what changed, model first. Never enables typing into a busy, read-only or permission-blocked session, and never
-/// without the host's `.switchModel` (what its write gate accepts). A busy Codex agent can be interrupted on purpose.
+/// what changed, model first. Never enables typing into a busy, read-only or permission-blocked session: a busy agent
+/// gets "Switch when this turn ends" (a host that keeps the plan) or, for Codex, an explicit interrupt.
 struct ModelSheetPolicy: Equatable, Sendable {
   struct Input: Sendable {
     let session: SessionSummary?
@@ -24,14 +24,18 @@ struct ModelSheetPolicy: Equatable, Sendable {
     case switchNow
     /// Codex only: Esc first, then the commands. Its own confirmation.
     case interruptAndSwitch
+    /// The host keeps the plan and types it when the same agent and conversation are idle with an empty input line.
+    case afterTurn
   }
 
   /// Only what differs from the current settings, in the order it is typed.
   let plan: ModelSwitchPlan
   let primary: Action
-  /// A second choice next to the primary one (Codex while working: interrupt now).
+  /// A second choice next to the primary one (Codex while working: switch after the turn, or interrupt now).
   let secondary: Action
   let readOnlyMessage: String?
+  /// The agent is busy and the host can keep the plan: the sheet offers "Switch when this turn ends".
+  var offersAfterTurn = false
 
   var canSwitch: Bool {
     primary != .none
@@ -53,27 +57,55 @@ struct ModelSheetPolicy: Equatable, Sendable {
     guard session.capabilities.contains(.sendText), session.codexConversationScope == nil else {
       return blocked("This session is read-only. Connect to a writable terminal to switch models.", plan: plan)
     }
-    if session.model?.pendingChange != nil {
+    if session.model?.pendingChange != nil || session.model?.scheduled?.isOpen == true {
       return blocked(nil, plan: plan)
     }
     let ready = !plan.isEmpty && input.isLive && input.hasClient && !input.isSending
     let idle = session.state == .idle || session.state == .needsYou(reason: .input)
+    let canSchedule = session.capabilities.contains(.scheduleModelSwitch)
     if idle {
-      // A Codex session switches through its own protocol; the others need the host to offer the idle switch.
-      guard agent == "codex" || session.capabilities.contains(.switchModel) else {
-        return blocked("Live model switching is unavailable on this host for this session.", plan: plan)
-      }
-      return Self(plan: plan, primary: ready ? .switchNow : .none, secondary: .none, readOnlyMessage: nil)
+      return idlePolicy(session, plan: plan, ready: ready, canSchedule: canSchedule)
     }
     let working = session.state == .working
     if agent == "codex", working {
-      return Self(plan: plan, primary: .none, secondary: ready ? .interruptAndSwitch : .none, readOnlyMessage: nil)
+      return Self(
+        plan: plan,
+        primary: ready && canSchedule ? .afterTurn : .none,
+        secondary: ready ? .interruptAndSwitch : .none,
+        readOnlyMessage: nil,
+        offersAfterTurn: canSchedule
+      )
     }
-    return blocked(
-      working
-        ? "Wait until the agent finishes its current turn before switching model or effort."
-        : "Wait for the agent's input prompt before switching model or effort.",
-      plan: plan
+    guard canSchedule else {
+      return blocked(
+        working
+          ? "Wait until the agent finishes its current turn before switching model or effort."
+          : "Wait for the agent's input prompt before switching model or effort.",
+        plan: plan
+      )
+    }
+    return Self(
+      plan: plan, primary: ready ? .afterTurn : .none, secondary: .none, readOnlyMessage: nil, offersAfterTurn: true
+    )
+  }
+
+  /// The selection minus what already is current. A Claude alias is current when the running model is that family.
+  /// A Codex session switches through its own protocol; the others need the host to offer the idle switch. Without it,
+  /// the host is holding back because the terminal still reports work, and it can keep the switch until that ends.
+  private static func idlePolicy(
+    _ session: SessionSummary,
+    plan: ModelSwitchPlan,
+    ready: Bool,
+    canSchedule: Bool
+  ) -> Self {
+    if session.agent == "codex" || session.capabilities.contains(.switchModel) {
+      return Self(plan: plan, primary: ready ? .switchNow : .none, secondary: .none, readOnlyMessage: nil)
+    }
+    guard canSchedule else {
+      return blocked("Live model switching is unavailable on this host for this session.", plan: plan)
+    }
+    return Self(
+      plan: plan, primary: ready ? .afterTurn : .none, secondary: .none, readOnlyMessage: nil, offersAfterTurn: true
     )
   }
 
@@ -83,8 +115,10 @@ struct ModelSheetPolicy: Equatable, Sendable {
   static func changedPlan(_ input: Input, current: ComposerModelLabel, agent: String) -> ModelSwitchPlan {
     let model = input.model.flatMap { value -> String? in
       let valid = agent == "gemini" ? ModelChange.validStrictName(value) : ModelChange.validName(value)
-      let unchanged = input.customModel
-        ? value == current.identifier : isCurrent(model: value, current: current.identifier)
+      let unchanged = input.customModel ? value == current.identifier : isCurrent(
+        model: value,
+        current: current.identifier
+      )
       guard valid, !unchanged else { return nil }
       return value
     }
@@ -124,21 +158,5 @@ struct ModelSheetPolicy: Equatable, Sendable {
 
   private static func blocked(_ message: String?, plan: ModelSwitchPlan) -> Self {
     Self(plan: plan, primary: .none, secondary: .none, readOnlyMessage: message)
-  }
-}
-
-/// What one tap on the sheet sends: a model, an effort, or both, model first. Each is its own `ModelChange`.
-struct ModelSwitchPlan: Equatable, Hashable, Sendable {
-  var model: String?
-  var effort: String?
-
-  /// The separate writes, in the order they are typed.
-  var changes: [ModelChange] {
-    [model.map { ModelChange(field: .model, value: $0) }, effort.map { ModelChange(field: .effort, value: $0) }]
-      .compactMap(\.self)
-  }
-
-  var isEmpty: Bool {
-    model == nil && effort == nil
   }
 }

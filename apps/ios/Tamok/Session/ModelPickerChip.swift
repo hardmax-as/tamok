@@ -36,7 +36,9 @@ struct ModelPickerChip: View {
             }
           }
         }
-        if session.model?.pendingChange != nil {
+        if let scheduled = session.model?.scheduled, scheduled.status != .applied {
+          ScheduledSwitchBadge(scheduled: scheduled, compact: compact)
+        } else if session.model?.pendingChange != nil {
           Image(systemName: "clock").font(.caption2)
         }
       }
@@ -48,8 +50,10 @@ struct ModelPickerChip: View {
     }
     .buttonStyle(.plain)
     .accessibilityLabel("\(identity.name) model and effort")
-    .accessibilityValue([label.title, label.effort, session.model?.pendingChange == nil ? nil : "Change pending"]
-      .compactMap(\.self).joined(separator: " · "))
+    .accessibilityValue([
+      label.title, label.effort, session.model?.pendingChange == nil ? nil : "Change pending",
+      session.model?.scheduled.flatMap(ScheduledSwitchBadge.spoken),
+    ].compactMap(\.self).joined(separator: " · "))
     .accessibilityShowsLargeContentViewer {
       Text(verbatim: [label.identifier ?? "Model unknown", label.effort].compactMap(\.self).joined(separator: " · "))
     }
@@ -74,6 +78,43 @@ struct ModelPickerChip: View {
 
   private func effortText(_ effort: String) -> some View {
     Text(verbatim: effort).font(.mono(.caption)).foregroundStyle(Palette.inkSecondary)
+  }
+}
+
+/// The switch waiting for the end of the turn ("→ opus · xhigh after this turn"), or one the host dropped. The chip
+/// opens the sheet, where it is cancelled or dismissed.
+struct ScheduledSwitchBadge: View {
+  let scheduled: ScheduledModelSwitch
+  var compact = false
+
+  var body: some View {
+    HStack(spacing: 3) {
+      Image(systemName: scheduled.status == .dropped ? "exclamationmark.circle" : "arrow.right.circle")
+        .font(.caption2)
+      if !compact || scheduled.status != .dropped {
+        ViewThatFits(in: .horizontal) {
+          Text(verbatim: full).fixedSize()
+          Text(verbatim: scheduled.plan.summary).fixedSize()
+          Color.clear.frame(width: 0, height: 0)
+        }
+      }
+    }
+    .font(.mono(.caption2))
+    .foregroundStyle(Palette.inkSecondary)
+    .accessibilityHidden(true)
+    .accessibilityIdentifier("session-model-scheduled")
+  }
+
+  private var full: String {
+    scheduled.status == .dropped ? "switch not applied" : "\(scheduled.plan.summary) after this turn"
+  }
+
+  static func spoken(_ scheduled: ScheduledModelSwitch) -> String? {
+    switch scheduled.status {
+    case .waiting, .applying: "\(scheduled.plan.summary) after this turn"
+    case .dropped: "Switch to \(scheduled.plan.summary) not applied"
+    case .applied: nil
+    }
   }
 }
 

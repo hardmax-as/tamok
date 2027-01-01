@@ -35,6 +35,10 @@ differ).
   auto-submits into a plain shell or a working/unknown/failed session, and holds short (< 3 words)
   or destructive phrases in draft for review. Lock Screen hands-free continues only a per-session
   mode armed in the foreground and pauses on any interruption.
+- **Model switch after the turn:** "Switch when this turn ends" on the model sheet is the explicit user action for
+  that one model and effort plan in that one session. The host types it only when the same agent and conversation
+  are idle with an empty input line, never into a working agent or an open prompt, and drops it if anything else
+  changed, after 15 minutes, or when the user cancels (`ModelScheduleTests`).
 - Default transport is direct over the tailnet; any relay or push service carries only what it
   must (for push: a generic "session X needs you" alert; any preview text is end-to-end encrypted
   to the paired device), and is opt-in and documented (`docs/PUSH-RELAY.md`).

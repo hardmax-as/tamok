@@ -19,6 +19,7 @@ struct ModelPickerPolicyTests {
       #expect(policy.primary == .switchNow)
       #expect(policy.secondary == .none)
       #expect(policy.readOnlyMessage == nil)
+      #expect(!policy.offersAfterTurn)
     }
   }
 
@@ -35,16 +36,16 @@ struct ModelPickerPolicyTests {
 
   @Test(arguments: ["claude", "gemini"])
   func permissionAndReadOnlyBlock(_ agent: String) {
-    var prompt = session(agent, .needsYou(reason: .permission), Self.ready)
+    var prompt = session(agent, .needsYou(reason: .permission), Self.ready.union(.scheduleModelSwitch))
     prompt.pendingPermission = PermissionRequest(
       id: "p1", kind: .toolUse, tool: "Bash", summary: "Run tests", detail: "swift test", askedAt: Date()
     )
     let blocked = evaluate(prompt, model: "opus")
-    #expect(!blocked.canSwitch)
+    #expect(!blocked.canSwitch && !blocked.offersAfterTurn)
     #expect(blocked.readOnlyMessage?.contains("pending request") == true)
 
-    let readOnly = evaluate(session(agent, .idle, [.readScreen, .readTranscript]), effort: "low")
-    #expect(!readOnly.canSwitch)
+    let readOnly = evaluate(session(agent, .idle, [.readScreen, .readTranscript, .scheduleModelSwitch]), effort: "low")
+    #expect(!readOnly.canSwitch && !readOnly.offersAfterTurn)
     #expect(readOnly.readOnlyMessage?.contains("read-only") == true)
   }
 
@@ -105,26 +106,60 @@ struct ModelPickerPolicyTests {
 
   // MARK: A busy agent
 
-  /// As before: a busy agent waits for the end of its turn; the sheet says so and sends nothing.
-  @Test(arguments: ["claude", "gemini"])
-  func busyAgentWaits(_ agent: String) {
-    let policy = evaluate(session(agent, .working, Self.ready), model: "opus", effort: "low")
-    #expect(!policy.canSwitch)
+  /// Gemini's input line cannot be checked, so the host never advertises `.scheduleModelSwitch` for it.
+  @Test func busyClaudeOnANewHostOffersSwitchWhenTheTurnEnds() {
+    let agent = "claude"
+    let caps: SessionCapabilities = [.readScreen, .sendText, .scheduleModelSwitch]
+    let policy = evaluate(session(agent, .working, caps), model: "opus", effort: "xhigh")
+    #expect(policy.primary == .afterTurn)
     #expect(policy.secondary == .none, "Only Codex offers an interrupt")
+    #expect(policy.offersAfterTurn)
+    #expect(policy.readOnlyMessage == nil)
+    // With nothing picked the choice shows, but cannot be tapped.
+    let empty = evaluate(session(agent, .working, caps))
+    #expect(empty.offersAfterTurn && !empty.canSwitch)
+  }
+
+  @Test(arguments: ["claude", "gemini"])
+  func busyAgentOnAnOlderHostOnlyWaits(_ agent: String) {
+    let policy = evaluate(session(agent, .working, [.readScreen, .sendText]), effort: "low")
+    #expect(!policy.canSwitch)
+    #expect(!policy.offersAfterTurn)
     #expect(policy.readOnlyMessage?.contains("finishes its current turn") == true)
   }
 
-  @Test func codexWhileWorkingOffersOnlyAnExplicitInterrupt() {
-    let policy = evaluate(session("codex", .working, [.sendText]), model: "gpt-6-sol")
-    #expect(policy.primary == .none)
-    #expect(policy.secondary == .interruptAndSwitch)
+  /// A newer hook says idle while the terminal still reports work: the host withholds `.switchModel` but can keep
+  /// the switch, so the sheet offers that instead of a dead end.
+  @Test func idleWithoutSwitchModelButWithScheduleOffersAfterTurn() {
+    let policy = evaluate(
+      session("claude", .needsYou(reason: .input), [.sendText, .scheduleModelSwitch]),
+      model: "opus"
+    )
+    #expect(policy.primary == .afterTurn)
+    #expect(policy.offersAfterTurn)
     #expect(policy.readOnlyMessage == nil)
   }
 
-  @Test func aPendingSwitchBlocksAnother() {
-    var row = session("claude", .idle, Self.ready)
+  @Test func codexWhileWorkingOffersAfterTurnAndAnExplicitInterrupt() {
+    let newer = evaluate(session("codex", .working, [.sendText, .scheduleModelSwitch]), model: "gpt-6-sol")
+    #expect(newer.primary == .afterTurn)
+    #expect(newer.secondary == .interruptAndSwitch)
+    let older = evaluate(session("codex", .working, [.sendText]), model: "gpt-6-sol")
+    #expect(older.primary == .none)
+    #expect(older.secondary == .interruptAndSwitch)
+    #expect(!older.offersAfterTurn)
+  }
+
+  @Test func aWaitingOrPendingSwitchBlocksAnother() {
+    var row = session("claude", .working, [.sendText, .scheduleModelSwitch])
     row.model = SessionModel(name: "claude-sonnet-5-5")
-    #expect(evaluate(row, effort: "low").primary == .switchNow)
+    row.model?.scheduled = ScheduledModelSwitch(
+      plan: ModelSwitchPlan(model: "opus"), scheduledAt: .now, expiresAt: .now.addingTimeInterval(900),
+      status: .waiting
+    )
+    #expect(!evaluate(row, effort: "low").canSwitch)
+    row.model?.scheduled?.status = .dropped
+    #expect(evaluate(row, effort: "low").primary == .afterTurn)
     row.model?.pendingChange = ModelChange(field: .model, value: "opus")
     #expect(!evaluate(row, effort: "low").canSwitch)
   }
