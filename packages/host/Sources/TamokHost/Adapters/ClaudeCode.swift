@@ -279,7 +279,7 @@ public actor ClaudeCodeEnricher {
     let activityLine = suppressedByActivePeer ? nil : tail?.activity.activityLine
     let subagents = suppressedByActivePeer
       ? nil : path.map { self.subagents(transcriptPath: $0, ends: tail?.subagentEnds ?? [:]) }
-    return AgentEnrichment(
+    var enrichment = AgentEnrichment(
       agent: .claude,
       agentSessionID: session.sessionId,
       title: title?.oneLine(limit: WireLimits.maxPreviewCharacters),
@@ -294,6 +294,8 @@ public actor ClaudeCodeEnricher {
       subagents: subagents,
       model: tail?.model
     )
+    enrichment.backgroundShellsAfterTurn = completedShell
+    return enrichment
   }
 
   /// Last activity for a transcript (herdr panes and other sources that know the session id).

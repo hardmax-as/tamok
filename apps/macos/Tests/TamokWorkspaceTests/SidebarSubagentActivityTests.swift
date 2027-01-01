@@ -59,4 +59,21 @@ struct SidebarSubagentActivityTests {
     #expect(fixture.workspace.workingAgentMarks(in: fixture.elsewhere.path).isEmpty)
     await fixture.cleanUp()
   }
+
+  /// Claude Code's turn ended but its background shells still run: the host reports the agent idle, so it takes input
+  /// and model switches, and `backgroundWork` keeps the sidebar ring on.
+  @Test func backgroundShellsKeepTheRingWhileTheAgentIsIdle() async throws {
+    let fixture = try await LoopbackHostFixture(prefix: "shell-ring")
+    var session = SessionSummary(
+      id: "keeper:r-0000000001", title: "Claude", agent: "claude", source: "keeper", cwd: fixture.worktree.path,
+      state: .idle, statusSource: .stateFile, updatedAt: Date(timeIntervalSince1970: 1_800_000_000)
+    )
+    session.backgroundWork = true
+    fixture.host.store.apply(.snapshot(seq: 1, sessions: [session]))
+    #expect(fixture.workspace.workingAgentMarks(in: fixture.worktree.path) == [.claude])
+    session.backgroundWork = nil
+    fixture.host.store.apply(.snapshot(seq: 2, sessions: [session]))
+    #expect(fixture.workspace.workingAgentMarks(in: fixture.worktree.path).isEmpty)
+    await fixture.cleanUp()
+  }
 }

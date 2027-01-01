@@ -26,6 +26,9 @@ struct CloseSessionTests {
     await source.add(makeSession("external", state: .idle, closeable: false))
     await source.add(makeSession("busy", state: .working, closeable: true))
     await source.add(makeSession("idle", state: .idle, closeable: true))
+    var shells = makeSession("shells", state: .idle, closeable: true)
+    shells.backgroundWork = true
+    await source.add(shells)
 
     let registry = SessionRegistry(refreshInterval: .seconds(60), stateDirectory: dir)
     await registry.register(source)
@@ -45,6 +48,12 @@ struct CloseSessionTests {
       try await registry.closeSession(sessionID: "fixture:busy", force: false)
     }
     #expect(await registry.session("fixture:busy") != nil)
+
+    // An idle agent with background shells still running counts as active: closing would end the shells.
+    await #expect(throws: WireError.self) {
+      try await registry.closeSession(sessionID: "fixture:shells", force: false)
+    }
+    #expect(await registry.session("fixture:shells") != nil)
 
     // Forced close terminates the busy session cleanly.
     try await registry.closeSession(sessionID: "fixture:busy", force: true)

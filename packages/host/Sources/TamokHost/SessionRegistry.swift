@@ -101,6 +101,8 @@ public actor SessionRegistry {
   var modelBusy: Set<String> = []
   var modelPending: [String: PendingModelSwitch] = [:]
   var modelConfirmed: [String: SessionModel] = [:]
+  /// Each row's state as its source reported it in the last `recompute`, before hook signals.
+  var modelSourceStates: [String: SessionState] = [:]
   var claudeStartModels: [String: SessionModel] = [:]
   var launchModels: [String: LaunchedSessionModel] = [:]
   private var log: DeltaLog
@@ -328,6 +330,8 @@ public actor SessionRegistry {
     let held = await broker?.held ?? []
     let current = now()
     var next = discoveredRowsWithHistory()
+    // What the source itself reports, before hooks: a model switch re-reads exactly this (`modelSession`).
+    modelSourceStates = next.mapValues(\.state)
     permissionWaitKeys = permissionWaits(in: next, previous: permissionWaitKeys, held: held)
     let missingIDs = permissionWaitKeys.filter { next[$0.key]?.agentSessionID == nil }
     let waits = Set(permissionWaitKeys.values)
