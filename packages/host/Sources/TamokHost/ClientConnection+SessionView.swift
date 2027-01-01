@@ -17,8 +17,8 @@ extension ClientConnection {
       await sendToPrompt(requestId: requestId, sessionId: sessionId, revision: revision, text: text)
     case let .broadcastText(requestId, sessionId, revision, text):
       await broadcast(requestId: requestId, sessionId: sessionId, revision: revision, text: text)
-    case let .setModel(requestId, sessionId, change):
-      await setModel(requestId: requestId, sessionId: sessionId, change: change)
+    case .setModel, .scheduleModelSwitch, .cancelModelSwitch:
+      await handleModel(frame)
     case let .interruptAndSend(requestId, sessionId, text, terminalInstance, recipient):
       await write(requestId: requestId, sessionId: sessionId, kind: .sendText, byteCount: text.utf8.count) {
         try Self.checkComposer(text)

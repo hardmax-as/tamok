@@ -9,4 +9,20 @@ public extension HostConnection {
       extraTimeout: .seconds(8)
     )
   }
+
+  func scheduleModelSwitch(_ plan: ModelSwitchPlan, sessionId: String) async throws(ConnectionError) {
+    let id = Self.requestId()
+    try await write(
+      .scheduleModelSwitch(requestId: id, sessionId: sessionId, plan: plan), id: id,
+      pending: PendingWrite(id: id, sessionId: sessionId, kind: .setModel, startedAt: now())
+    )
+  }
+
+  func cancelModelSwitch(sessionId: String) async throws(ConnectionError) {
+    let id = Self.requestId()
+    try await write(
+      .cancelModelSwitch(requestId: id, sessionId: sessionId), id: id,
+      pending: PendingWrite(id: id, sessionId: sessionId, kind: .setModel, startedAt: now())
+    )
+  }
 }

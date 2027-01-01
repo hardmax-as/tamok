@@ -28,3 +28,8 @@ public struct SessionParking: Codable, Equatable, Hashable, Sendable {
     return true
   }
 }
+
+public extension SessionCapabilities {
+  /// The host keeps parked and snoozed sessions (TAM-138, Parking.swift). Host-wide, not adapter-specific.
+  static let park = SessionCapabilities(rawValue: 1 << 16)
+}

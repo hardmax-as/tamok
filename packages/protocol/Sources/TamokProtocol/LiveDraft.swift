@@ -139,3 +139,8 @@ public extension SessionSummary {
     }
   }
 }
+
+public extension SessionCapabilities {
+  /// Mirror drafts only for supported agent input lines on writable terminals (TAM-133, LiveDraft.swift).
+  static let liveDraft = SessionCapabilities(rawValue: 1 << 7)
+}

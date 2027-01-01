@@ -39,8 +39,10 @@ extension SessionRegistry {
   }
 
   /// One switch at a time across every connection, including reconnects and other paired phones.
-  func beginModelSwitch(_ id: String) throws {
-    guard !modelBusy.contains(id), modelPending[id] == nil else {
+  func beginModelSwitch(_ id: String, forSchedule: Bool = false) throws {
+    // A kept switch being typed holds the session for its whole plan; a tap waits for it.
+    let scheduled = !forSchedule && modelSchedules.entries[id]?.switchState.status == .applying
+    guard !modelBusy.contains(id), modelPending[id] == nil, !scheduled else {
       throw WireError(
         code: .refused,
         message: "The previous switch is still awaiting confirmation. Check the terminal or send "
@@ -196,7 +198,13 @@ extension SessionRegistry {
       } else {
         session.capabilities.remove(.switchModel)
       }
+      if ModelCommand.canSchedule(session) {
+        session.capabilities.insert(.scheduleModelSwitch)
+      } else {
+        session.capabilities.remove(.scheduleModelSwitch)
+      }
       sessions[id] = session
     }
+    decorateModelSchedules(&sessions)
   }
 }

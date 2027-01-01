@@ -104,8 +104,8 @@ nonisolated extension ClientFrame {
     // Esc is what the Stop button sends. Someone must always be able to stop a running agent.
     case let .sendKey(_, _, key, _):
       key != .escape
-    // Both take something back: a resume nobody confirmed, and a phone's access to the Mac.
-    case .cancelResumeClaim, .revokeDevice:
+    // These take something back: a resume nobody confirmed, a phone's access to the Mac, a kept model switch.
+    case .cancelResumeClaim, .revokeDevice, .cancelModelSwitch:
       false
     case .resumeKeeper, .startManagedShell, .startSession, .startConfiguredSession, .startPermissionSession,
          .resumeSession, .sizeControl, .deleteAgentSearchIndex, .sendText, .sendToPrompt, .broadcastText, .sheetInput,
@@ -113,7 +113,7 @@ nonisolated extension ClientFrame {
          .push, .removeWorktree, .createGroup, .renameGroup, .setGroupTint, .deleteGroup, .reorderGroups,
          .reorderGroupsIfCurrent, .moveGroupMember, .updateSettings, .applyHooks, .restartHost, .installNjunis,
          .parkSession, .unparkSession, .archiveSession, .renameSession, .closeSession, .uploadAttachment,
-         .saveRepositoryAttachment, .setModel, .liveDraft, .submitLiveDraft:
+         .saveRepositoryAttachment, .setModel, .scheduleModelSwitch, .liveDraft, .submitLiveDraft:
       true
     }
   }

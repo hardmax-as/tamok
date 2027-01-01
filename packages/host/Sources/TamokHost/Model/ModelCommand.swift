@@ -23,6 +23,15 @@ enum ModelCommand {
       && sourceState.map(isReady) != false
   }
 
+  /// Whether the host can keep a switch for the end of the turn: an agent whose empty input line the host can verify
+  /// (`ModelInputLine`), in a writable terminal. Gemini's is not verified, so it is switched only by a tap. The state
+  /// does not matter; the switch itself still waits for `canSwitchLive`.
+  static func canSchedule(_ session: SessionSummary) -> Bool {
+    ["claude", "codex"].contains(session.agent)
+      && session.capabilities.contains(.sendText)
+      && session.codexConversationScope == nil
+  }
+
   /// Idle, or waiting for the next message: the only states in which a slash command reaches the agent's prompt.
   static func isReady(_ state: SessionState) -> Bool {
     state == .idle || state == .needsYou(reason: .input)

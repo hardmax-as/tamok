@@ -33,6 +33,7 @@ extension HostServer {
   /// attempt sometimes found the lock still taken under load: a process being spawned at that moment can hold a copy
   /// of the descriptor until it runs `exec`.
   public func run(onRunning: @escaping @Sendable (Int) async -> Void = { _ in }) async throws {
+    await startModelSchedules()
     try await withHookLease { address in
       try await Self.withEventLoops { eventLoops in
         do {

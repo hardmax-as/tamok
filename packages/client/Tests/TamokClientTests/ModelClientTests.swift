@@ -81,6 +81,41 @@ struct ModelClientTests {
     await connection.stop()
   }
 
+  @Test func keepingAndCancellingASwitchForTheEndOfTheTurnSendsOneFrameEach() async throws {
+    let factory = FakeHostFactory { _ in
+      (nil, { frame in
+        switch frame {
+        case .hello: [.snapshot(seq: 1, sessions: [Fixtures.session("a", .working)])]
+        case let .ping(nonce): [.pong(nonce: nonce)]
+        case let .scheduleModelSwitch(id, _, _), let .cancelModelSwitch(id, _): [.writeResult(
+            requestId: id,
+            error: nil
+          )]
+        default: []
+        }
+      })
+    }
+    let store = HostStore()
+    let connection = HostConnectionTests().makeConnection(factory, store: store)
+    await connection.start()
+    #expect(await eventually { store.connection.isLive })
+    let client = ConnectionHostClient(connection: connection)
+    let plan = ModelSwitchPlan(model: "opus", effort: "xhigh")
+    try await client.scheduleModelSwitch(plan, sessionId: "a")
+    try await client.cancelModelSwitch(sessionId: "a")
+    let transport = try #require(factory.all.first)
+    let sent = await transport.sent.compactMap { frame -> String? in
+      switch frame {
+      case let .scheduleModelSwitch(_, sessionId, sentPlan): sentPlan == plan ? "keep \(sessionId)" : nil
+      case let .cancelModelSwitch(_, sessionId): "cancel \(sessionId)"
+      case .setModel: "setModel"
+      default: nil
+      }
+    }
+    #expect(sent == ["keep a", "cancel a"])
+    await connection.stop()
+  }
+
   @Test func explicitTapSendsOneSettingAndKeepsTheObservedModel() async throws {
     let observed = SessionModel(name: "gpt-6-astra", effort: "high")
     let factory = FakeHostFactory { _ in

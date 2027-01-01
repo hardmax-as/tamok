@@ -54,6 +54,13 @@ struct ModelInputLineTests {
     #expect(ModelInputLine.read("\(line)\n\n\(rule)\n❯ \n\(rule)\n", agent: "claude") == expected)
   }
 
+  /// A layout Tamok cannot read does not change by waiting; only a drawn turn is "not yet".
+  @Test func onlyARunningTurnIsTransient() throws {
+    #expect(try ModelInputLine.isTransient(Fixture.text("real/screens/claude-working.txt"), agent: "claude"))
+    #expect(!ModelInputLine.isTransient("no composer here", agent: "claude"))
+    #expect(try !ModelInputLine.isTransient(Fixture.text("real/screens/claude-input-named-draft.txt"), agent: "claude"))
+  }
+
   @Test func oneStrayCharacterIsText() throws {
     let idle = try Fixture.text("real/screens/claude-idle.txt")
     #expect(ModelInputLine.read(idle.replacing("\n❯\n", with: "\n❯ 2\n"), agent: "claude") == .text)

@@ -2,6 +2,27 @@ import Foundation
 import TamokProtocol
 
 extension ClientConnection {
+  /// `ClientFrame.setModel`, `.scheduleModelSwitch` and `.cancelModelSwitch`: each audited, one `writeResult`.
+  func handleModel(_ frame: ClientFrame) async {
+    switch frame {
+    case let .setModel(requestId, sessionId, change):
+      await setModel(requestId: requestId, sessionId: sessionId, change: change)
+    case let .scheduleModelSwitch(requestId, sessionId, plan):
+      await write(
+        requestId: requestId, sessionId: sessionId, kind: .scheduleModelSwitch, byteCount: 0,
+        detail: plan.changes.map(\.field.rawValue).joined(separator: ",")
+      ) {
+        try await self.server.registry.scheduleModelSwitch(sessionId, plan: plan, deviceId: self.deviceId)
+      }
+    case let .cancelModelSwitch(requestId, sessionId):
+      await write(requestId: requestId, sessionId: sessionId, kind: .cancelModelSwitch, byteCount: 0) {
+        try await self.server.registry.cancelModelSwitch(sessionId)
+      }
+    default:
+      break
+    }
+  }
+
   func setModel(requestId: String, sessionId: String, change: ModelChange) async {
     let registry = server.registry
     var acquired = false
@@ -27,7 +48,7 @@ extension ClientConnection {
     var session = try await registry.modelSession(sessionId)
     let expectedAgent = session.agent
     // Validate everything before any terminal input, including an interrupt.
-    let text = try ModelCommand.text(agent: expectedAgent, change: change)
+    _ = try ModelCommand.text(agent: expectedAgent, change: change)
     guard session.pendingPermission == nil, !session.isPermissionPending else {
       throw WireError(code: .refused, message: "Resolve the pending request before switching model or effort.")
     }
@@ -36,40 +57,9 @@ extension ClientConnection {
       interrupted = try await interruptForSwitch(session, sessionId: sessionId)
       session = try await registry.modelSession(sessionId)
     }
-    try ModelCommand.requireReady(session, expectedAgent: expectedAgent)
-    let readsScreen = session.capabilities.contains(.readScreen)
-    let before = try await modelScreen(session, sessionId: sessionId)
-    let baseline = before.map { ModelScreen.confirmations($0.vt, agent: expectedAgent) } ?? []
-    // Recheck after the screen read; a permission prompt or a new turn may have arrived.
-    try await ModelCommand.requireReady(registry.modelSession(sessionId), expectedAgent: expectedAgent)
-    try ModelInputLine.requireEmpty(before?.vt, agent: expectedAgent, sentInput: interrupted)
-    try await requirePairedDevice()
-    if try await registry.setModelDirect(sessionId, change: change) {
-      return
-    }
-    await registry.markModelSent(sessionId, change: change, baseline: baseline)
-    // Keep pending even when the adapter throws: it may have delivered part of the write.
-    try await registry.send(text: text, sessionID: sessionId)
-    let deadline = ContinuousClock.now + .seconds(3)
-    repeat {
-      await registry.refreshSource(of: sessionId)
-      if readsScreen, await registry.session(sessionId)?.model?.pendingChange != nil {
-        // Reading the screen also publishes a matching confirmation to the registry.
-        _ = try await registry.screen(sessionID: sessionId)
-      }
-      if let current = await registry.session(sessionId)?.model, current.pendingChange == nil {
-        guard change.matches(current) else {
-          throw WireError(code: .refused, message: "The agent reported a different setting. Check the terminal.")
-        }
-        return
-      }
-      try await Task.sleep(for: .milliseconds(100))
-    } while ContinuousClock.now < deadline
-    throw WireError(
-      code: .needsConfirmation,
-      message: "Command sent; waiting for the agent to confirm. Check the terminal or send your "
-        + "next message. Further switches are blocked until a new setting is observed."
-    )
+    try await server.typeModelSwitch(
+      sessionId: sessionId, change: change, session: session, afterInterrupt: interrupted
+    ) { try await self.requirePairedDevice() }
   }
 
   /// Stops a working Codex turn; false when it ended by itself. The input line is checked first: a refused switch

@@ -40,6 +40,12 @@ enum ModelInputLine: Equatable {
     throw WireError(code: .refused, message: message, noSessionInput: !sentInput)
   }
 
+  /// The screen still draws the turn, as opposed to a draft or a layout Tamok cannot read (which does not change).
+  static func isTransient(_ screen: String?, agent: String) -> Bool {
+    guard ["claude", "codex"].contains(agent), let screen else { return false }
+    return read(screen, agent: agent) == .working
+  }
+
   static func read(_ vt: String, agent: String) -> Self {
     guard vt.utf8.count < WireLimits.maxScreenBytes else { return .unknown }
     let rows = Row.parse(vt)

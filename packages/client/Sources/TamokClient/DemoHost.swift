@@ -133,7 +133,7 @@ public actor DemoHost {
   static let noTestPush = WireError(code: .notSupported, message: "The demo host does not send notifications")
 
   // One case per client frame, like the host.
-  // swiftlint:disable:next cyclomatic_complexity
+  // swiftlint:disable:next cyclomatic_complexity function_body_length
   func handle(_ frame: ClientFrame) async {
     switch frame {
     case .readStartOptions, .resumeKeeper, .startManagedShell, .startSession, .startConfiguredSession,
@@ -152,7 +152,8 @@ public actor DemoHost {
     case .sendKey, .sheetInput, .paste:
       await handleKeyboard(frame)
     case .readSendReceipt, .sendToPrompt, .interruptAndSend, .sendQueuedNow, .deliverReviewedQueue,
-         .setModel, .sizeControl, .liveDraft, .submitLiveDraft, .readTranscriptPage:
+         .setModel, .scheduleModelSwitch, .cancelModelSwitch, .sizeControl, .liveDraft, .submitLiveDraft,
+         .readTranscriptPage:
       await handleSessionView(frame)
     case let .answerPermission(requestId, sessionId, permissionId, decision):
       await handleAnswer(requestId: requestId, sessionId: sessionId, permissionId: permissionId, decision: decision)

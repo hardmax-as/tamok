@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The bundled host can keep a model and effort switch from Tamok for iPhone for the end of the agent's turn. It types the commands only when the same agent and conversation are idle with an empty input line, each confirmed before the next and audited as the phone's, and drops the switch if anything else changed, after 15 minutes, or when the phone cancels it.
 - A Claude Code session whose turn has ended while background shells it started still run now counts as waiting for you, not working. Model and effort switches from the phone work again there (the bundled host refused them), **Stop** no longer sends Esc to an agent that has no turn to stop, and the phone gets its usual "done" state. The sidebar ring keeps turning while the shells run, and closing such a session from the phone still asks first.
 - The phone is offered a model or effort switch only when the bundled host will accept it. Before, a newer "waiting for input" signal from Claude Code could enable **Switch** while the terminal still reported work, and the host then refused.
 - A switch is refused when Claude Code's screen shows a turn in progress, as an extra check before `/model` or `/effort` is typed.

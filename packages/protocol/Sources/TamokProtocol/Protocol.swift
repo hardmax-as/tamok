@@ -55,10 +55,6 @@ public struct SessionCapabilities: OptionSet, Codable, Hashable, Sendable {
   public static let sendText = SessionCapabilities(rawValue: 1 << 2)
   public static let sendKeys = SessionCapabilities(rawValue: 1 << 3)
   public static let answerPermission = SessionCapabilities(rawValue: 1 << 4)
-  /// Mirror drafts only for supported agent input lines on writable terminals (TAM-133, LiveDraft.swift).
-  public static let liveDraft = SessionCapabilities(rawValue: 1 << 7)
-  /// The host keeps parked and snoozed sessions (TAM-138, Parking.swift). Host-wide, not adapter-specific.
-  public static let park = SessionCapabilities(rawValue: 1 << 16)
   /// Managed terminal (such as Tamok Rosta) that a paired client may explicitly close after confirmation.
   public static let closeSession = SessionCapabilities(rawValue: 1 << 22)
 }
@@ -311,6 +307,9 @@ public enum ClientFrame: Codable, Equatable, Sendable {
     operationId: String
   )
   case setModel(requestId: String, sessionId: String, change: ModelChange)
+  /// Apply `plan` when the turn ends (SessionModel.swift); cancel drops it or clears its outcome. Audited, one result.
+  case scheduleModelSwitch(requestId: String, sessionId: String, plan: ModelSwitchPlan)
+  case cancelModelSwitch(requestId: String, sessionId: String)
   /// Live typing (TAM-133, LiveDraft.swift): one edit of the composer's draft, typed into the terminal's input
   /// line without Enter while the user edits. Sent only for a session with `.liveDraft`, only while its composer
   /// has focus in the foreground. Has its own rate limit, is audited without the text, one `writeResult`.

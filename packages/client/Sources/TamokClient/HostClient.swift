@@ -20,6 +20,9 @@ public protocol HostClient: AnyObject {
   func subscribe(sessionId: String) async
   func unsubscribe(sessionId: String) async
   func setModel(_ change: ModelChange, sessionId: String) async throws(ConnectionError)
+  /// Keep a switch for the end of the turn, or drop it (HostClient+Model.swift).
+  func scheduleModelSwitch(_ plan: ModelSwitchPlan, sessionId: String) async throws(ConnectionError)
+  func cancelModelSwitch(sessionId: String) async throws(ConnectionError)
   func broadcast(_ text: String, sessionId: String, revision: UUID, liveID: UUID) async throws(ConnectionError)
   func sendText(_ text: String, sessionId: String) async throws(ConnectionError)
   func sheetInput(
@@ -172,10 +175,6 @@ public extension HostClient {
     throw .notConnected
   }
 
-  func setModel(_: ModelChange, sessionId _: String) async throws(ConnectionError) {
-    throw .notConnected
-  }
-
   func ensureConnectedAfterForeground(fromBackground: Bool) async {
     if fromBackground {
       await reconnect()
@@ -301,10 +300,6 @@ public final class ConnectionHostClient: HostClient {
 
   public func readTerminalHistory(sessionId: String) async throws(ConnectionError) -> TerminalHistory? {
     try await connection.readTerminalHistory(sessionId: sessionId)
-  }
-
-  public func setModel(_ change: ModelChange, sessionId: String) async throws(ConnectionError) {
-    try await connection.setModel(change, sessionId: sessionId)
   }
 
   public func answer(

@@ -70,7 +70,8 @@ extension DemoHost {
         requestId: id,
         error: WireError(code: .notSupported, message: "Size control unavailable")
       ))
-    case let .setModel(requestId, _, _):
+    case let .setModel(requestId, _, _), let .scheduleModelSwitch(requestId, _, _),
+         let .cancelModelSwitch(requestId, _):
       await emit(.writeResult(requestId: requestId, error: WireError(
         code: .notSupported, message: "Connect to a host to change the session model."
       )))

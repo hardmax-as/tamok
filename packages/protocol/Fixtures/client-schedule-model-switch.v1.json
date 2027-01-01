@@ -1,0 +1,27 @@
+[
+  {
+    "scheduleModelSwitch" : {
+      "plan" : {
+        "effort" : "xhigh",
+        "model" : "opus"
+      },
+      "requestId" : "k1",
+      "sessionId" : "fixture:auth"
+    }
+  },
+  {
+    "scheduleModelSwitch" : {
+      "plan" : {
+        "effort" : "low"
+      },
+      "requestId" : "k2",
+      "sessionId" : "fixture:auth"
+    }
+  },
+  {
+    "cancelModelSwitch" : {
+      "requestId" : "c1",
+      "sessionId" : "fixture:auth"
+    }
+  }
+]

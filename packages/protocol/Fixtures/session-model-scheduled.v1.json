@@ -1,0 +1,14 @@
+{
+  "effort" : "high",
+  "name" : "claude-sonnet-5-5",
+  "observedAt" : "2026-11-27T16:00:00Z",
+  "scheduled" : {
+    "expiresAt" : "2026-11-27T16:15:00Z",
+    "plan" : {
+      "effort" : "xhigh",
+      "model" : "opus"
+    },
+    "scheduledAt" : "2026-11-27T16:00:00Z",
+    "status" : "waiting"
+  }
+}

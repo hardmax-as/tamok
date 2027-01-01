@@ -103,6 +103,8 @@ public actor SessionRegistry {
   var modelConfirmed: [String: SessionModel] = [:]
   /// Each row's state as its source reported it in the last `recompute`, before hook signals.
   var modelSourceStates: [String: SessionState] = [:]
+  /// Switches kept for the end of the turn (SessionRegistry+ModelSchedule.swift), and their outcome for a while.
+  var modelSchedules = ModelSchedules()
   var claudeStartModels: [String: SessionModel] = [:]
   var launchModels: [String: LaunchedSessionModel] = [:]
   private var log: DeltaLog
@@ -181,6 +183,7 @@ public actor SessionRegistry {
 
   public func stop() {
     started = false
+    modelSchedules.runner = nil
     tasks.forEach { $0.cancel() }
     tasks.removeAll()
     changeTasks.values.forEach { $0.cancel() }

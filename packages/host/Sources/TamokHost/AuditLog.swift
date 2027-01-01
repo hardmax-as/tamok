@@ -22,6 +22,9 @@ public struct AuditEntry: Codable, Equatable, Sendable {
     /// size of the typed text and `detail` the number of backspaces; never the text. Send is logged as `sendText`.
     case liveDraft
     case setModel
+    /// `ClientFrame.scheduleModelSwitch` / `.cancelModelSwitch`: keeping or dropping a switch for the end of the turn.
+    /// Types nothing; the commands it later types are logged as `setModel` with detail "… after turn".
+    case scheduleModelSwitch, cancelModelSwitch
     /// `ClientFrame.commit` (TAM-23): `byteCount` is the message's size; the message and paths are not kept.
     case commit
     /// `ClientFrame.push` (TAM-23).

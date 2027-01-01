@@ -252,8 +252,8 @@ final class ClientConnection {
     case let .sheetInput(requestId, sessionId, revision, input):
       await handleSheetInput(input, requestId: requestId, sessionId: sessionId, revision: revision)
     case .sendToPrompt, .broadcastText, .interruptAndSend, .sendQueuedNow, .deliverReviewedQueue, .paste,
-         .readSubagent, .uploadAttachment, .saveRepositoryAttachment, .readFile, .setModel, .liveDraft,
-         .submitLiveDraft:
+         .readSubagent, .uploadAttachment, .saveRepositoryAttachment, .readFile, .setModel, .scheduleModelSwitch,
+         .cancelModelSwitch, .liveDraft, .submitLiveDraft:
       await handleSessionView(frame)
     case .readPullRequest, .readChanges, .readDiff, .readBranchDiff, .commit, .commitFiles, .push, .readStartOptions,
          .resumeKeeper, .startManagedShell, .startSession, .startConfiguredSession, .startPermissionSession,
@@ -377,6 +377,8 @@ extension ClientConnection {
     switch error {
     case let error as WireError:
       error
+    case let error as ModelSwitchNotReady:
+      error.refusal
     case SourceError.notSupported:
       WireError(code: .notSupported, message: "This session does not support that")
     case let SourceError.readOnly(reason):

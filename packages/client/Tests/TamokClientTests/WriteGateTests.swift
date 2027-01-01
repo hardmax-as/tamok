@@ -17,7 +17,7 @@ struct WriteGateTests {
     "readApprovalPage", "readTerminalHistory", "readSendReceipt", "readSubagent", "readTranscriptPage", "readChanges",
     "readPullRequest", "readDiff", "readBranchDiff", "readRepoLogo", "readWorktreeCleanup", "listGroups",
     "readLocalModels", "readSettings", "planHooks", "readNjunisInstallStatus", "readFile", "cancelResumeClaim",
-    "revokeDevice",
+    "revokeDevice", "cancelModelSwitch",
   ]
 
   /// Frames without a golden fixture. All of them are sent below.
