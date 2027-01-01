@@ -58,8 +58,8 @@ enum ModelInputLine: Equatable {
     // The live status line sits just above the composer (a task list can push it up), the interrupt hint below it.
     let above = rows[max(0, prompt - 1 - maxStatusDistance) ..< prompt - 1]
     let below = rows[(bottom + 1)...].prefix(maxFooterRows)
-    if above.contains(where: { ScreenDialog.isActivity($0.text) })
-      || below.contains(where: { $0.text.contains("esc to interrupt") })
+    if above.contains(where: { isSpinnerLine($0.text) }) || below
+      .contains(where: { $0.text.contains("esc to interrupt") })
     {
       return .working
     }
@@ -75,6 +75,12 @@ enum ModelInputLine: Equatable {
   private static func codex(_ rows: [Row]) -> Self {
     guard let prompt = rows.last(where: \.startsAtFirstColumn), prompt.text.hasPrefix("›") else { return .unknown }
     return prompt.hasHint && !prompt.hasTypedText ? .empty : .text
+  }
+
+  /// Claude Code's live status line ("✳ Hullaballooing… (6s · ↓ 86 tokens)", "* Thinking… (esc to interrupt)"), read
+  /// as the inbox does (`ScreenDialog.isActivity`). A reply ("⏺ Still running…") or a list bullet is not one.
+  private static func isSpinnerLine(_ text: String) -> Bool {
+    !text.hasPrefix("⏺") && !text.hasPrefix("•") && ScreenDialog.isActivity(text)
   }
 
   /// A full-width rule from the first column. The top one can carry the session's name near its right end.

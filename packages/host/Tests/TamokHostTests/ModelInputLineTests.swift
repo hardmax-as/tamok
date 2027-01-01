@@ -43,6 +43,17 @@ struct ModelInputLineTests {
     #expect(ModelInputLine.read("✶ Tinkering… (1s · thinking)\n\n\(rule)\n❯ \n\(rule)\n", agent: "claude") == .working)
   }
 
+  /// Every spinner glyph and status form counts; a finished reply that ends in "…" does not.
+  @Test(arguments: [
+    ("* Thinking… (esc to interrupt)", ModelInputLine.working), ("✺ Pondering…", .working),
+    ("✹ Crafting… (3s · ↓ 12 tokens)", .working), ("⏺ Tests keep running in the background…", .empty),
+    ("• Still compiling…", .empty),
+  ])
+  func statusLinesAboveTheComposer(_ line: String, _ expected: ModelInputLine) {
+    let rule = String(repeating: "─", count: 60)
+    #expect(ModelInputLine.read("\(line)\n\n\(rule)\n❯ \n\(rule)\n", agent: "claude") == expected)
+  }
+
   @Test func oneStrayCharacterIsText() throws {
     let idle = try Fixture.text("real/screens/claude-idle.txt")
     #expect(ModelInputLine.read(idle.replacing("\n❯\n", with: "\n❯ 2\n"), agent: "claude") == .text)
