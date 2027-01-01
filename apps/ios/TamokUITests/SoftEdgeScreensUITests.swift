@@ -96,7 +96,7 @@ final class SoftEdgeScreensUITests: TimedUITestCase {
     app.navigationBars.buttons.element(boundBy: 0).tapWhenReady()
     InboxUITestNavigation.openSession(app, "demo-notes")
     element(app, "session-model-chip").tapWhenReady()
-    let modelSetting = element(app, "model-setting")
+    let modelSetting = element(app, "model-current")
     XCTAssertTrue(modelSetting.waitForExistence(timeout: 5))
     shot(app, "edge-model-picker")
     app.buttons["Done"].firstMatch.tapWhenReady()

@@ -2,255 +2,270 @@ import SwiftUI
 import TamokClient
 import TamokProtocol
 
-/// One setting and one explicit action at a time. The host confirms before allowing another switch.
+/// Model and effort on one page. The user picks either or both; one tap applies what changed, model first, then
+/// effort, each confirmed by the agent before the next. A busy agent waits until its turn ends.
 struct ModelPickerSheet: View {
   let sessionId: String
   let store: HostStore
   let client: (any HostClient)?
   @Environment(\.dismiss) private var dismiss
-  @State private var field: ModelChange.Field = .model
-  @State private var selected = ""
+  /// nil keeps the current setting; "other" is a custom model typed below.
+  @State private var model: String?
   @State private var other = ""
+  @State private var effort: String?
   @State private var isSending = false
   @State private var result: String?
   @State private var asksInterrupt = false
+
+  /// `model` and `effort` preselect a choice (snapshots); the sheet normally opens with nothing picked.
+  init(sessionId: String, store: HostStore, client: (any HostClient)?, model: String? = nil, effort: String? = nil) {
+    self.sessionId = sessionId
+    self.store = store
+    self.client = client
+    _model = State(initialValue: model)
+    _effort = State(initialValue: effort)
+  }
 
   private var session: SessionSummary? {
     store.sessions[sessionId]
   }
 
-  private var agent: String {
+  var agent: String {
     session?.agent ?? ""
   }
 
-  private var value: String {
-    selected == "other" ? other : selected
+  var label: ComposerModelLabel {
+    ComposerModelLabel(agent: agent, model: session?.model)
   }
 
-  private var current: String? {
-    let label = ComposerModelLabel(agent: agent, model: session?.model)
-    return field == .model ? label.identifier : label.effort
+  private var chosenModel: String? {
+    model == "other" ? (other.isEmpty ? nil : other) : model
   }
 
-  private var policy: ModelPickerPolicy {
-    ModelPickerPolicy.evaluate(ModelPickerPolicy.Input(
-      session: session,
-      field: field,
-      value: value,
-      current: current,
-      isLive: store.connection.isLive,
-      hasClient: client != nil,
-      isSending: isSending
+  private var policy: ModelSheetPolicy {
+    ModelSheetPolicy.evaluate(ModelSheetPolicy.Input(
+      session: session, model: chosenModel, effort: effort, customModel: model == "other",
+      isLive: store.connection.isLive, hasClient: client != nil, isSending: isSending
     ))
   }
 
-  private var canSwitch: Bool {
-    policy.canSwitch
-  }
-
-  private var footerText: String {
-    if field == .model, agent == "codex" {
-      return "Applies to this session only. Codex also selects the model's default effort. "
-        + "Change effort with a separate tap."
-    }
-    if field == .model, agent == "claude" {
-      return "Sends /model to the idle Claude Code session. Each change must be confirmed before the next."
-    }
-    if field == .model, agent == "gemini" {
-      return "Sends /model to the idle Gemini session. Each change must be confirmed before the next."
-    }
-    return "Applies to this session only. Each change must be confirmed before the next."
+  var locked: Bool {
+    isSending || session?.model?.pendingChange != nil
   }
 
   var body: some View {
     NavigationStack {
       Form {
-        Section {
-          Picker("Setting", selection: $field) {
-            Text("Model").tag(ModelChange.Field.model)
-            Text("Effort").tag(ModelChange.Field.effort)
-          }
-          .pickerStyle(.segmented)
-          .accessibilityIdentifier("model-setting")
-          .disabled(isSending || session?.model?.pendingChange != nil)
-          Text(verbatim: "Current: \(String((current ?? "CLI default").prefix(128)))")
-            .font(.mono(.footnote))
-          choices
-          if selected == "other" {
-            TextField("Model identifier", text: $other)
-              .textInputAutocapitalization(.never)
-              .autocorrectionDisabled()
-              .onChange(of: other) { _, value in other = String(value.prefix(ModelChange.maxNameBytes)) }
-              .accessibilityIdentifier("model-other")
-              .disabled(isSending || session?.model?.pendingChange != nil)
-            Text(agent == "gemini"
-              ? "Letters, digits, dots, underscores, slashes and hyphens. Start with a letter or digit."
-              : "Letters, digits, dots, underscores, slashes, colons and hyphens. Start with a letter or digit.")
-              .font(.footnote)
-          }
-        } footer: {
-          Text(footerText)
-        }
-        if let note = policy.readOnlyMessage, session?.model?.pendingChange == nil {
-          Section {
-            Text(note).accessibilityIdentifier("model-readonly-note")
-          }
-        }
-        Section {
-          if session?.model?.pendingChange != nil {
-            Text(
-              "Waiting for confirmation. Check the terminal or send your next message so the "
-                + "agent records its settings."
-            )
-            .accessibilityIdentifier("model-pending")
-          }
-          if let result {
-            Text(verbatim: result).accessibilityIdentifier("model-result")
-          }
-          Button(policy.requiresInterrupt ? "Interrupt and switch…" : "Switch") {
-            if policy.requiresInterrupt {
-              asksInterrupt = true
-            } else {
-              Task { await send(interrupt: false) }
-            }
-          }
-          .disabled(!canSwitch)
-          .accessibilityIdentifier("model-switch")
-          if isSending {
-            ProgressView("Confirming change…")
-          }
-        }
+        modelSection
+        effortSection
+        changesSection
+        actionSection
       }
       .font(.hanken(.body))
       .tint(Palette.ink)
       .navigationTitle("Model and effort")
       .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-      .onChange(of: field) { _, _ in selected = ""; other = ""; result = nil }
       .confirmationDialog("Interrupt the agent and switch?", isPresented: $asksInterrupt, titleVisibility: .visible) {
-        Button("Interrupt and switch", role: .destructive) { Task { await send(interrupt: true) } }
-          .disabled(!canSwitch)
+        Button("Interrupt and switch", role: .destructive) { Task { await apply(.interruptAndSwitch) } }
+          .disabled(policy.secondary != .interruptAndSwitch)
       } message: {
-        Text("The change is sent only after the agent stops. If it keeps working, the switch is refused.")
+        Text("Esc stops the current turn first. The change is sent only after the agent stops.")
       }
     }
   }
 
-  private var choices: some View {
-    let builtIn = field == .model ? ModelChange.models(for: agent) : ModelChange.efforts(for: agent)
-    let options = current.map { builtIn.contains($0) ? builtIn : [$0] + builtIn } ?? builtIn
-    return VStack(alignment: .leading, spacing: 0) {
-      ForEach(options, id: \.self) { option in
-        Button {
-          selected = option
-        } label: {
-          HStack {
-            Text(verbatim: option).font(.mono(.body))
-            if option == current {
-              Text("Current").font(.caption)
-            }
-            Spacer()
-            if option == selected {
-              Image(systemName: "checkmark")
-            }
-          }
-          .padding(.vertical, 9)
-          .contentShape(Rectangle())
+  // MARK: Sections
+
+  private var modelSection: some View {
+    Section {
+      Text(verbatim: "Current: \(String((label.identifier ?? "unknown").prefix(128)))")
+        .font(.mono(.footnote))
+        .accessibilityIdentifier("model-current")
+      ForEach(modelOptions, id: \.self) { option in
+        optionRow(
+          option,
+          isCurrent: ModelSheetPolicy.isCurrent(model: option, current: label.identifier),
+          isSelected: model == option
+        ) { model = model == option ? nil : option }
+      }
+      Button("Other…") { model = model == "other" ? nil : "other" }
+        .accessibilityIdentifier("model-option-other")
+        .disabled(locked)
+      if model == "other" {
+        TextField("Model identifier", text: $other)
+          .textInputAutocapitalization(.never)
+          .autocorrectionDisabled()
+          .onChange(of: other) { _, value in other = String(value.prefix(ModelChange.maxNameBytes)) }
+          .accessibilityIdentifier("model-other")
+          .disabled(locked)
+        Text(agent == "gemini"
+          ? "Letters, digits, dots, underscores, slashes and hyphens. Start with a letter or digit."
+          : "Letters, digits, dots, underscores, slashes, colons and hyphens. Start with a letter or digit.")
+          .font(.footnote)
+      }
+    } header: {
+      Text("Model")
+    }
+  }
+
+  private var effortSection: some View {
+    Section {
+      Text(verbatim: "Current: \(label.effort ?? "not reported")")
+        .font(.mono(.footnote))
+        .accessibilityIdentifier("effort-current")
+      ForEach(ModelChange.efforts(for: agent), id: \.self) { option in
+        optionRow(option, isCurrent: option == label.effort, isSelected: effort == option) {
+          effort = effort == option ? nil : option
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("model-option-\(option)")
-        .disabled(isSending || session?.model?.pendingChange != nil)
       }
-      if field == .model {
-        Button("Other…") { selected = "other" }
-          .buttonStyle(.plain)
-          .accessibilityIdentifier("model-option-other")
-          .padding(.vertical, 9)
-          .disabled(isSending || session?.model?.pendingChange != nil)
+    } header: {
+      Text("Effort")
+    } footer: {
+      if label.effort == nil {
+        Text("The agent has not reported its effort in this conversation yet.")
       }
     }
   }
 
-  private func send(interrupt: Bool) async {
-    guard canSwitch, let client else { return }
+  private var changesSection: some View {
+    Section {
+      if policy.plan.isEmpty {
+        Text(ModelSheetPolicy.hasInvalidModel(chosenModel, agent: agent)
+          ? "Enter a valid model identifier."
+          : "Pick a model, an effort or both. Nothing changes until you tap below.")
+          .foregroundStyle(Palette.inkSecondary)
+          .accessibilityIdentifier("model-changes-none")
+      }
+      if let value = policy.plan.model {
+        changeRow("Model", from: label.identifier ?? "unknown", to: value, id: "model-change-model")
+      }
+      if let value = policy.plan.effort {
+        changeRow("Effort", from: label.effort ?? "not reported", to: value, id: "model-change-effort")
+      }
+    } header: {
+      Text("Will change")
+    } footer: {
+      Text(ModelSheetPolicy.footer(agent: agent))
+    }
+  }
+
+  private var actionSection: some View {
+    Section {
+      if let note = policy.readOnlyMessage, session?.model?.pendingChange == nil {
+        Text(note).accessibilityIdentifier("model-readonly-note")
+      }
+      if session?.model?.pendingChange != nil {
+        Text("Waiting for confirmation. Check the terminal or send your next message so the agent records its "
+          + "settings.")
+          .accessibilityIdentifier("model-pending")
+      }
+      if let result {
+        Text(verbatim: result).accessibilityIdentifier("model-result")
+      }
+      Button(policy.plan.model != nil && policy.plan.effort != nil ? "Switch model and effort" : "Switch") {
+        Task { await apply(.switchNow) }
+      }
+      .disabled(policy.primary != .switchNow)
+      .accessibilityIdentifier("model-switch")
+      if session?.agent == "codex", session?.state == .working {
+        Button("Interrupt and switch…") { asksInterrupt = true }
+          .disabled(policy.secondary != .interruptAndSwitch)
+          .accessibilityIdentifier("model-interrupt-switch")
+      }
+      if isSending {
+        ProgressView("Confirming change…")
+      }
+    }
+  }
+
+  // MARK: Actions
+
+  private func apply(_ action: ModelSheetPolicy.Action) async {
+    let current = policy
+    guard let client, action != .none, action == current.primary || action == current.secondary else { return }
     isSending = true
     result = nil
     defer { isSending = false }
-    let change = ModelChange(field: field, value: value, interrupt: interrupt)
-    do {
-      try await client.setModel(change, sessionId: sessionId)
-      result = "Change confirmed by the agent."
-    } catch {
-      result = error.message
-    }
+    result = await ModelSwitchSequence.run(
+      current.plan, interrupt: action == .interruptAndSwitch, sessionId: sessionId, client: client
+    )
+    resetSelection()
+  }
+
+  private func resetSelection() {
+    model = nil
+    other = ""
+    effort = nil
   }
 }
 
-/// Pure gating rules for `ModelPickerSheet`. Never enables live switching for busy, read-only or
-/// permission-blocked Claude Code and Gemini sessions, and requires explicit `.switchModel` from the host.
-struct ModelPickerPolicy: Equatable, Sendable {
-  struct Input: Sendable {
-    let session: SessionSummary?
-    let field: ModelChange.Field
-    let value: String
-    let current: String?
-    let isLive: Bool
-    let hasClient: Bool
-    let isSending: Bool
+extension ModelPickerSheet {
+  var modelOptions: [String] {
+    let builtIn = ModelChange.models(for: agent)
+    guard let current = label.identifier,
+          !builtIn.contains(where: { ModelSheetPolicy.isCurrent(model: $0, current: current) }) else { return builtIn }
+    return [current] + builtIn
   }
 
-  let canSwitch: Bool
-  let requiresInterrupt: Bool
-  let readOnlyMessage: String?
-
-  static func evaluate(_ input: Input) -> Self {
-    guard let session = input.session else {
-      return Self(canSwitch: false, requiresInterrupt: false, readOnlyMessage: nil)
+  func optionRow(
+    _ option: String, isCurrent: Bool, isSelected: Bool, toggle: @escaping () -> Void
+  ) -> some View {
+    Button(action: toggle) {
+      HStack {
+        Text(verbatim: option).font(.mono(.body))
+        if isCurrent {
+          Text("Current").font(.caption).foregroundStyle(Palette.inkSecondary)
+        }
+        Spacer()
+        if isSelected {
+          Image(systemName: "checkmark").accessibilityLabel("Selected")
+        }
+      }
+      .contentShape(Rectangle())
     }
-    let agent = session.agent
-    let isCodex = agent == "codex"
-    guard ["claude", "codex", "gemini"].contains(agent) else {
-      return blocked("Model switching is not supported for this agent.")
-    }
-    if session.pendingPermission != nil || session.isPermissionPending {
-      return blocked(isCodex ? nil : "Resolve the pending request before switching model or effort.")
-    }
-    guard session.capabilities.contains(.sendText), session.codexConversationScope == nil else {
-      return blocked(isCodex ? nil : "This session is read-only. Connect to a writable terminal to switch models.")
-    }
-    let ready = isSelectionReady(input, session: session)
-    if isCodex {
-      let allowed = [SessionState.idle, .needsYou(reason: .input), .working].contains(session.state)
-      return Self(canSwitch: ready && allowed, requiresInterrupt: session.state == .working, readOnlyMessage: nil)
-    }
-    return idleOnlyPolicy(session: session, ready: ready)
+    .buttonStyle(.plain)
+    .accessibilityIdentifier("model-option-\(option)")
+    .accessibilityAddTraits(isSelected ? .isSelected : [])
+    .disabled(locked)
   }
 
-  private static func idleOnlyPolicy(session: SessionSummary, ready: Bool) -> Self {
-    if session.state == .working {
-      return blocked("Wait until the agent finishes its current turn before switching model or effort.")
+  func changeRow(_ title: String, from: String, to: String, id: String) -> some View {
+    HStack(alignment: .firstTextBaseline) {
+      Text(title)
+      Spacer()
+      Text(verbatim: "\(String(from.prefix(64))) → \(String(to.prefix(64)))")
+        .font(.mono(.footnote))
+        .multilineTextAlignment(.trailing)
     }
-    guard session.state == .idle || session.state == .needsYou(reason: .input) else {
-      return blocked("Wait for the agent's input prompt before switching model or effort.")
-    }
-    guard session.capabilities.contains(.switchModel) else {
-      return blocked("Live model switching is unavailable on this host for this session.")
-    }
-    return Self(canSwitch: ready, requiresInterrupt: false, readOnlyMessage: nil)
+    .accessibilityElement(children: .combine)
+    .accessibilityIdentifier(id)
   }
+}
 
-  private static func isSelectionReady(_ input: Input, session: SessionSummary) -> Bool {
-    let validValue = if input.field == .effort {
-      ModelChange.efforts(for: session.agent).contains(input.value)
-    } else if session.agent == "gemini" {
-      ModelChange.validStrictName(input.value)
-    } else {
-      ModelChange.validName(input.value)
+/// Types the plan's changes one at a time and stops at the first that is not confirmed.
+enum ModelSwitchSequence {
+  static func run(
+    _ plan: ModelSwitchPlan, interrupt: Bool, sessionId: String, client: any HostClient
+  ) async -> String {
+    var done: [String] = []
+    for (index, change) in plan.changes.enumerated() {
+      do {
+        let request = ModelChange(field: change.field, value: change.value, interrupt: interrupt && index == 0)
+        try await client.setModel(request, sessionId: sessionId)
+        done.append(change.field == .model ? "model \(change.value)" : "effort \(change.value)")
+      } catch {
+        let skipped = plan.changes.dropFirst(index + 1).map(\.field.rawValue)
+        var parts: [String] = []
+        if !done.isEmpty {
+          parts.append("Switched \(done.joined(separator: " and ")).")
+        }
+        parts.append(error.message)
+        if !skipped.isEmpty {
+          parts.append("The \(skipped.joined(separator: " and ")) change was not sent.")
+        }
+        return parts.joined(separator: " ")
+      }
     }
-    return input.isLive && input.hasClient && !input.isSending
-      && session.model?.pendingChange == nil && validValue && input.value != input.current
-  }
-
-  private static func blocked(_ message: String?) -> Self {
-    Self(canSwitch: false, requiresInterrupt: false, readOnlyMessage: message)
+    return done.count > 1 ? "Both changes confirmed by the agent." : "Change confirmed by the agent."
   }
 }

@@ -33,3 +33,5 @@ You can also search past conversations directly from **Find in Sidebar (<kbd>⇧
 ## Live model &amp; reasoning-effort switching
 
 When a writable **Claude Code**, **Codex**, or **Google Antigravity (`agy`)** session is ready at its prompt, you can switch the active model or reasoning effort directly from the session header (on both Mac and iPhone) without restarting the conversation or losing context.
+
+On the iPhone, model and effort are on one page: pick either or both, and one tap sends the model first, then the effort, each confirmed by the agent before the next. While the agent works, the switch waits until its turn ends. A Claude Code session whose turn has ended while background shells still run counts as ready. Claude Code also saves a model or effort chosen this way as its default for new sessions.

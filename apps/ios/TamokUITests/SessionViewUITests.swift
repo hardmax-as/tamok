@@ -257,7 +257,7 @@ final class SessionViewUITests: TimedUITestCase {
     XCTAssertLessThanOrEqual(chip.frame.maxX, element(app, "composer-stop").frame.minX)
     shot(app, "large-text-terminal-model")
     chip.tap()
-    XCTAssertTrue(element(app, "model-setting").waitForExistence(timeout: 5))
+    XCTAssertTrue(element(app, "model-current").waitForExistence(timeout: 5))
     app.buttons["Done"].tapWhenReady()
     app.buttons["Changes"].tapWhenReady()
     XCTAssertEqual(menu.value as? String, "Changes")

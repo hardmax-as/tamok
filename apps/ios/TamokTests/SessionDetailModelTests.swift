@@ -25,6 +25,7 @@ final class FakeHostClient: HostClient {
     case submitLive(LiveDraft, typed: Bool, interrupt: Bool, String)
     /// Send now on a queued message (TAM-184).
     case sendNow(String)
+    case setModel(ModelChange, String)
   }
 
   private(set) var calls: [Call] = []
@@ -159,6 +160,11 @@ final class FakeHostClient: HostClient {
 
   func paste(_ text: String, sessionId: String) async throws(ConnectionError) {
     calls.append(.paste(text, sessionId))
+    try failIfNeeded()
+  }
+
+  func setModel(_ change: ModelChange, sessionId: String) async throws(ConnectionError) {
+    calls.append(.setModel(change, sessionId))
     try failIfNeeded()
   }
 
